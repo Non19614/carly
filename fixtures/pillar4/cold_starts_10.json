@@ -1,0 +1,76 @@
+{
+  "status": "COMPLETED",
+  "updatedAt": "2026-12-15T13:22:13.803Z",
+  "completed": 10,
+  "target": 10,
+  "successes": 5,
+  "wilson95": {
+    "p": 50,
+    "low": 23.66,
+    "high": 76.34
+  },
+  "totalColdStartMs": {
+    "min": 92952,
+    "p50": 118116,
+    "p95": 140755,
+    "max": 140755,
+    "mean": 115473.6
+  },
+  "trials": [
+    {
+      "run": 1,
+      "ok": false,
+      "elapsedMs": 241350,
+      "error": "page.waitForSelector: Timeout 240000ms exceeded.\nCall log:\n  - waiting for locator('#btn-pay-wasm') to be visible\n"
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "totalColdStartMs": 140755
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "totalColdStartMs": 106015
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "totalColdStartMs": 92952
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "totalColdStartMs": 118116
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "totalColdStartMs": 119530
+    },
+    {
+      "run": 7,
+      "ok": false,
+      "elapsedMs": 240958,
+      "error": "page.waitForSelector: Timeout 240000ms exceeded.\nCall log:\n  - waiting for locator('#btn-pay-wasm') to be visible\n"
+    },
+    {
+      "run": 8,
+      "ok": false,
+      "elapsedMs": 10843,
+      "error": "page.waitForSelector: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator('#btn-setup-wasm') to be visible\n"
+    },
+    {
+      "run": 9,
+      "ok": false,
+      "elapsedMs": 10810,
+      "error": "page.waitForSelector: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator('#btn-setup-wasm') to be visible\n"
+    },
+    {
+      "run": 10,
+      "ok": false,
+      "elapsedMs": 10815,
+      "error": "page.waitForSelector: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator('#btn-setup-wasm') to be visible\n"
+    }
+  ]
+}

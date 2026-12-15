@@ -67,3 +67,23 @@ Fixture: [m2_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 
 - **Remaining M2 acceptance item (not claimed until deployed):** Deploying `web/` (with COOP/COEP headers) + `server/index.mjs` + public WSS `fnn v0.10.1` Hub to an **always-on public HTTPS host** so an external judge can open a public URL unaided.
 - **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); M2 uses parallel Passkey + WASM boot + one-click testnet faucet funding (`103.1 s` total verified) + prominent `[DEMO HOSTED BUYER NODE]` toggle (`~60 ms`).
+
+---
+
+## 4. Railway Trial Resource Caps & Daily Credit Usage Log
+
+- **Per-service caps:** `hub` capped at **0.5 vCPU / 512 MB RAM** (0.5 GB volume); `app` capped at **0.5 vCPU / 512 MB RAM**.
+- **Run check:** `node scripts/railway-usage-check.mjs`
+
+| Date (UTC) | Plan | Used | Credit | Remaining |
+| --- | --- | --- | --- | --- |
+| 2026-12-15 | HOBBY (Trial=true) | $0.4543 | $5.00 | $4.5457 (9.1% used) |
+
+### 10-Run Browser WASM Cold-Start Benchmark (`2026-12-15`, Live CKB Testnet)
+Fixture: [cold_starts_10.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/pillar4/cold_starts_10.json) (`scripts/measure-10-cold-starts.mjs`, 10 fresh Chrome contexts, Passkey + WASM boot + `/api/faucet` + 1-hop 500 CKB channel open → `ChannelReady`)
+
+- **Success rate:** **5/10 (50.0%)**, Wilson 95% CI **`[23.66%, 76.34%]`** (below 90% GO threshold — directly validates why M2 defaults to **Instant Lock via `[DEMO HOSTED BUYER NODE]` + background browser WASM channel opening** rather than blocking checkout on cold-start L1 confirmation!).
+- **Successful cold-start latencies (`n = 5`, Runs 2–6):** min **`92.95 s`** (`92,952 ms`), p50 **`118.12 s`** (`118,116 ms`), p95/max **`140.76 s`** (`140,755 ms`), mean **`115.47 s`** (`115,473.6 ms`).
+- **Observed failure modes (`5/10`):**
+  - **Runs 1 & 7 (2/10):** Exceeded 240s timeout waiting for `ChannelReady` on CKB Testnet (faucet confirmation / L1 block lag).
+  - **Runs 8–10 (3/10):** Timed out at 10s waiting for `#btn-setup-wasm` (coincided with Vite dev-server HMR reloads in `nodes/carly-web.log`; production static build `web/dist` served by Caddy eliminates dev HMR).
