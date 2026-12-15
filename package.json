@@ -13,6 +13,7 @@
     "@ckb-ccc/core": "^1.25.0",
     "@nervosnetwork/fiber-js": "^0.10.1",
     "playwright": "^1.66.0",
+    "qrcode": "^1.5.4",
     "vite": "^8.4.3",
     "yaml": "^2.9.1"
   }
