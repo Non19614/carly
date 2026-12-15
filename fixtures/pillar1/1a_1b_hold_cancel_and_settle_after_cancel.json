@@ -1,0 +1,265 @@
+{
+  "sha256Hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+  "inv": {
+    "node": "hub",
+    "method": "new_invoice",
+    "request": [
+      {
+        "amount": "0x3b9aca00",
+        "description": "Pillar 1a cancel hold invoice",
+        "currency": "Fibt",
+        "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+        "hash_algorithm": "sha256",
+        "expiry": "0x258"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 23,
+      "result": {
+        "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkad4wthrn3gx8vm8cj938kwca7mkn2myawmax0futpmsmndhq4kem62e85d2np7u5lr3juzykt749rh7yqpn3hdak5ccl8uzl0etlzwpxmzfmlzjl95qmnxx87jfuhvfwrchhntdnqytwdznm3e4m36ya0hrtncpkl99k4q0jry9kth2mdkml9hamfjypz6ya2cemkjk2t7a6p3ysu3c6f79vy99hvpg6asrks42y2z0vklaaueycyn5asgdacz2v3wvd3t22c7u6yd7tnq6u4mafzw7crxakl5suey7sqet6nhtj8wfqa6fmvf3wyjrpy0wfdu0axeldtk5dj5ret3f0m8gpm39pg2",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "0413141d10080d1d18020a0c110e0c0d110b0a0a181e1c1a040d1e0b13001a1c151b1d09020e1e1803061d161f14101c19041e1000190b1a13170b12070e09001d1a091b0c09110e04120301040f0e090d1c0f1d06191f0d0b16140d121403190b11090f1b070801",
+          "data": {
+            "timestamp": "0x1a27976d0c1",
+            "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+            "attrs": [
+              {
+                "description": "Pillar 1a cancel hold invoice"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "timestamp": "2026-12-15T11:29:19.555Z"
+  },
+  "pay": {
+    "node": "buyer",
+    "method": "send_payment",
+    "request": [
+      {
+        "invoice": "fibt10000000001p6gkayt3ahwgfw0pmm6vkad4wthrn3gx8vm8cj938kwca7mkn2myawmax0futpmsmndhq4kem62e85d2np7u5lr3juzykt749rh7yqpn3hdak5ccl8uzl0etlzwpxmzfmlzjl95qmnxx87jfuhvfwrchhntdnqytwdznm3e4m36ya0hrtncpkl99k4q0jry9kth2mdkml9hamfjypz6ya2cemkjk2t7a6p3ysu3c6f79vy99hvpg6asrks42y2z0vklaaueycyn5asgdacz2v3wvd3t22c7u6yd7tnq6u4mafzw7crxakl5suey7sqet6nhtj8wfqa6fmvf3wyjrpy0wfdu0axeldtk5dj5ret3f0m8gpm39pg2"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 24,
+      "result": {
+        "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+        "payment_preimage": null,
+        "status": "Created",
+        "created_at": "0x1a27976d0c4",
+        "last_updated_at": "0x1a27976d0c4",
+        "failed_error": null,
+        "fee": "0x0",
+        "custom_records": null
+      }
+    },
+    "timestamp": "2026-12-15T11:29:19.561Z"
+  },
+  "held": {
+    "matched": true,
+    "status": "Received",
+    "elapsedMs": 253,
+    "last": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 26,
+        "result": {
+          "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkad4wthrn3gx8vm8cj938kwca7mkn2myawmax0futpmsmndhq4kem62e85d2np7u5lr3juzykt749rh7yqpn3hdak5ccl8uzl0etlzwpxmzfmlzjl95qmnxx87jfuhvfwrchhntdnqytwdznm3e4m36ya0hrtncpkl99k4q0jry9kth2mdkml9hamfjypz6ya2cemkjk2t7a6p3ysu3c6f79vy99hvpg6asrks42y2z0vklaaueycyn5asgdacz2v3wvd3t22c7u6yd7tnq6u4mafzw7crxakl5suey7sqet6nhtj8wfqa6fmvf3wyjrpy0wfdu0axeldtk5dj5ret3f0m8gpm39pg2",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "0413141d10080d1d18020a0c110e0c0d110b0a0a181e1c1a040d1e0b13001a1c151b1d09020e1e1803061d161f14101c19041e1000190b1a13170b12070e09001d1a091b0c09110e04120301040f0e090d1c0f1d06191f0d0b16140d121403190b11090f1b070801",
+            "data": {
+              "timestamp": "0x1a27976d0c1",
+              "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+              "attrs": [
+                {
+                  "description": "Pillar 1a cancel hold invoice"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Received"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:19.814Z"
+    }
+  },
+  "cancel": {
+    "node": "hub",
+    "method": "cancel_invoice",
+    "request": [
+      {
+        "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 27,
+      "result": {
+        "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkad4wthrn3gx8vm8cj938kwca7mkn2myawmax0futpmsmndhq4kem62e85d2np7u5lr3juzykt749rh7yqpn3hdak5ccl8uzl0etlzwpxmzfmlzjl95qmnxx87jfuhvfwrchhntdnqytwdznm3e4m36ya0hrtncpkl99k4q0jry9kth2mdkml9hamfjypz6ya2cemkjk2t7a6p3ysu3c6f79vy99hvpg6asrks42y2z0vklaaueycyn5asgdacz2v3wvd3t22c7u6yd7tnq6u4mafzw7crxakl5suey7sqet6nhtj8wfqa6fmvf3wyjrpy0wfdu0axeldtk5dj5ret3f0m8gpm39pg2",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "0413141d10080d1d18020a0c110e0c0d110b0a0a181e1c1a040d1e0b13001a1c151b1d09020e1e1803061d161f14101c19041e1000190b1a13170b12070e09001d1a091b0c09110e04120301040f0e090d1c0f1d06191f0d0b16140d121403190b11090f1b070801",
+          "data": {
+            "timestamp": "0x1a27976d0c1",
+            "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+            "attrs": [
+              {
+                "description": "Pillar 1a cancel hold invoice"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+              }
+            ]
+          }
+        },
+        "status": "Cancelled"
+      }
+    },
+    "timestamp": "2026-12-15T11:29:19.816Z"
+  },
+  "cancelledInv": {
+    "matched": true,
+    "status": "Cancelled",
+    "elapsedMs": 2,
+    "last": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 28,
+        "result": {
+          "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkad4wthrn3gx8vm8cj938kwca7mkn2myawmax0futpmsmndhq4kem62e85d2np7u5lr3juzykt749rh7yqpn3hdak5ccl8uzl0etlzwpxmzfmlzjl95qmnxx87jfuhvfwrchhntdnqytwdznm3e4m36ya0hrtncpkl99k4q0jry9kth2mdkml9hamfjypz6ya2cemkjk2t7a6p3ysu3c6f79vy99hvpg6asrks42y2z0vklaaueycyn5asgdacz2v3wvd3t22c7u6yd7tnq6u4mafzw7crxakl5suey7sqet6nhtj8wfqa6fmvf3wyjrpy0wfdu0axeldtk5dj5ret3f0m8gpm39pg2",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "0413141d10080d1d18020a0c110e0c0d110b0a0a181e1c1a040d1e0b13001a1c151b1d09020e1e1803061d161f14101c19041e1000190b1a13170b12070e09001d1a091b0c09110e04120301040f0e090d1c0f1d06191f0d0b16140d121403190b11090f1b070801",
+            "data": {
+              "timestamp": "0x1a27976d0c1",
+              "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+              "attrs": [
+                {
+                  "description": "Pillar 1a cancel hold invoice"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Cancelled"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:19.818Z"
+    }
+  },
+  "failedPay": {
+    "matched": true,
+    "status": "Failed",
+    "elapsedMs": 256,
+    "last": {
+      "node": "buyer",
+      "method": "get_payment",
+      "request": [
+        {
+          "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 30,
+        "result": {
+          "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+          "payment_preimage": null,
+          "status": "Failed",
+          "created_at": "0x1a27976d0c4",
+          "last_updated_at": "0x1a27976d1d5",
+          "failed_error": "InvoiceCancelled",
+          "fee": "0x0",
+          "custom_records": null
+        }
+      },
+      "timestamp": "2026-12-15T11:29:20.074Z"
+    }
+  },
+  "settleAfterCancel": {
+    "node": "hub",
+    "method": "settle_invoice",
+    "request": [
+      {
+        "payment_hash": "0xb67a5d10faf0f6f0ad6f15a44611f65497a4aacec05aa0b3fa745ac8227f3b47",
+        "payment_preimage": "0xeb336c059c7fd9b6f2e1240c9fd19332a0487b89b772c141ee67135fdf4ff288"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 31,
+      "error": {
+        "code": -32000,
+        "message": "Invoice is already cancelled"
+      }
+    },
+    "timestamp": "2026-12-15T11:29:20.076Z"
+  }
+}

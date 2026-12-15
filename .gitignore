@@ -1,0 +1,15 @@
+# Keys, node data, and local binaries (NEVER commit keys)
+.env
+.env.*
+*.key
+**/ckb/key
+**/fiber/sk
+**/fiber/store
+**/store/
+nodes/
+tools/
+node_modules/
+.DS_Store
+*.log
+*.tar.gz
+data/

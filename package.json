@@ -1,0 +1,19 @@
+{
+  "name": "ckb-",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@ckb-ccc/core": "^1.25.0",
+    "@nervosnetwork/fiber-js": "^0.10.1",
+    "playwright": "^1.66.0",
+    "vite": "^8.4.3",
+    "yaml": "^2.9.1"
+  }
+}

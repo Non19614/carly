@@ -1,0 +1,278 @@
+{
+  "status": "RUNNING",
+  "startedAt": "2026-12-15T12:15:22.381Z",
+  "finalExpiryDeltaMs": 9600000,
+  "lockedCount": 30,
+  "holds": [
+    {
+      "i": 1,
+      "hash": "0x06a57a3b23a6bae88e745070823eceaa7a1176273545758185d3af9ec5888e85",
+      "lockedAt": 1797336922559,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 2,
+      "hash": "0x86f234b18e56a4e0564e4b68f2f233ff74ef2f1584526c1a7000991649767a05",
+      "lockedAt": 1797336922723,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 3,
+      "hash": "0xdddc657194aa1d50b1949c8660e112b84e5bc58ee588c87e2d0e839ee938c57c",
+      "lockedAt": 1797336922891,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 4,
+      "hash": "0x122e29ccdb6d8075c917740b2b08e72ab189c184632f38cfdbb64f855952b6b2",
+      "lockedAt": 1797336923059,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 5,
+      "hash": "0x597c204f441ec739d6f0bd02d4f9b7d28b2fbd8ffacc51c8325c352d61ea88e6",
+      "lockedAt": 1797336923224,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 6,
+      "hash": "0xa38116b48aeb981e56293f0b074bc2ade4b40e04886e8229ef08b2435be498e7",
+      "lockedAt": 1797336923395,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 7,
+      "hash": "0x30bd39228016f93822ce869d65eacaac98c1ccd128e59f40e100518ad8378b7e",
+      "lockedAt": 1797336923565,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 8,
+      "hash": "0xf8fe9b0185179b3712f7bbeae01186249b5dd08843d5047acef94c4c64e655d8",
+      "lockedAt": 1797336923730,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 9,
+      "hash": "0x87ee93f5dbef799a5cc5117bfb85aa68822a599a1b7a52ea7a16b93735626cb6",
+      "lockedAt": 1797336923894,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 10,
+      "hash": "0x421fd5adb263d7e81bff0aef888a698117b767f7da8ddecfdd3c236a9eb9d8d3",
+      "lockedAt": 1797336924056,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 11,
+      "hash": "0xc4d5d8ec1033ac8478ef5430241130add8542771109b959180d3199a1e6bc642",
+      "lockedAt": 1797336924219,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 12,
+      "hash": "0xfe0c68ef67b3b7c7d56c4ad7f53929c798798fd8dddbc7d7beef0d7d5d874c8e",
+      "lockedAt": 1797336924385,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 13,
+      "hash": "0xed8a3437659e53c1bf851a7857659be2e8dbc5652c41f7833bce391a2a0a695c",
+      "lockedAt": 1797336924542,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 14,
+      "hash": "0x8690b2cf81bd0c78e3ad80725219587cdbbfbfa5c17b4cb751b4dff34a816353",
+      "lockedAt": 1797336924700,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 15,
+      "hash": "0x83a43969fb4f6ac4d2747fb5a2932a19ee54ba1489133aa93468d3100dfa2522",
+      "lockedAt": 1797336924857,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 16,
+      "hash": "0xe246a8be0de24134bbc5c393340ac1baa1303c71be8a58a4e812d0b5d7f6be4c",
+      "lockedAt": 1797336925020,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 17,
+      "hash": "0xac9f148b723d35907ad00c26ff8c4e9424e40517e99ac924d6c81ddc399c774e",
+      "lockedAt": 1797336925186,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 18,
+      "hash": "0xea3b17b06512643d94d2a175ddab22e65e7f4da6ad2b0a9f913f2dc2f7780c71",
+      "lockedAt": 1797336925354,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 19,
+      "hash": "0xd8f92a409d18c7d4536e997d72aee3126e668667fe62fbe85bf5efc70fd7e6f6",
+      "lockedAt": 1797336925517,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 20,
+      "hash": "0x78f4db45784557ca6737241c37f1ab7e227f99fcccce9e14903b83c7a650be4a",
+      "lockedAt": 1797336925676,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 21,
+      "hash": "0xbb50a38f35343caba65e24c3450ca7f44693cf2777baeb497d3529b9e0e2bd8a",
+      "lockedAt": 1797336925834,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 22,
+      "hash": "0x22c95f6a55c7af2ee434ae4fa4825e1c4e49aa4283924028c4a2238165e9dabb",
+      "lockedAt": 1797336925992,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 23,
+      "hash": "0x61d15121b5371734370fdd953a2c1c8db73596e726ee5f2562f417f93f083e32",
+      "lockedAt": 1797336926151,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 24,
+      "hash": "0xb170d67962976e7f024ec28e95f4d07b778dc8a1aa6286142453eea1e7b9bbe2",
+      "lockedAt": 1797336926311,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 25,
+      "hash": "0x7f73a00472775fe64482e78ab8ceb0c859800f3cdc51cae64bc18f28fd323094",
+      "lockedAt": 1797336926470,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 26,
+      "hash": "0x269e41be7869cd05d7e90e10c2c8d893eb44b6600b5dffa28a929a117cd56d5c",
+      "lockedAt": 1797336926630,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 27,
+      "hash": "0x73b2abcfbd9bac3ebf223b5a58c3ae1b08e06600c71a462e12be17736f7118f6",
+      "lockedAt": 1797336926788,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 28,
+      "hash": "0x9ed5fec0b9e58bd7046746941dcab9cb322ee61015183689ee1f30b1b2fd85f1",
+      "lockedAt": 1797336926952,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 29,
+      "hash": "0xe9dfa09234b7157ab3f9b6d9009e4bc809a3f6313ba096a4d41188103153d3ee",
+      "lockedAt": 1797336927118,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    },
+    {
+      "i": 30,
+      "hash": "0xac6cd71a04c8856c3f98b0662e996ed36aa4211b35502b8787d23a15ac17c470",
+      "lockedAt": 1797336927279,
+      "refundedAt": null,
+      "buyerStatus": "Inflight",
+      "sellerStatus": "Received",
+      "buyerError": null
+    }
+  ]
+}

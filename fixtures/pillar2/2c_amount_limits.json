@@ -1,0 +1,35 @@
+[
+  {
+    "label": "zero (0 shannons)",
+    "amountHex": "0x0",
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": false,
+    "sendPaymentError": {
+      "code": -32000,
+      "message": "InvalidParameter: Failed to validate payment request: \"amount must be greater than 0\""
+    }
+  },
+  {
+    "label": "1 shannon (0.00000001 CKB)",
+    "amountHex": "0x1",
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": true,
+    "sendPaymentError": null,
+    "held": true,
+    "finalBuyerStatus": "Inflight",
+    "feeHex": "0x1"
+  },
+  {
+    "label": "above_channel_balance (15,000 CKB)",
+    "amountHex": "0x15d3ef79800",
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": false,
+    "sendPaymentError": {
+      "code": -32000,
+      "message": "Send payment error: Failed to build route, Insufficient balance: max outbound liquidity 975990000000 is insufficient, required amount: 1500000000000"
+    }
+  }
+]

@@ -1,0 +1,218 @@
+{
+  "sha256Hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+  "inv": {
+    "node": "hub",
+    "method": "new_invoice",
+    "request": [
+      {
+        "amount": "0x3b9aca00",
+        "description": "Pillar 1a Sha256 hold invoice",
+        "currency": "Fibt",
+        "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+        "hash_algorithm": "sha256",
+        "expiry": "0x258"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 15,
+      "result": {
+        "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkm47y7dnazleh6mdw0yf7n2h6jqussz0q77t8qgtxqsl23mlzgkhpm84eqn6xd47we708uuewgghp8ucfvle56fwhyj37cs74pfg33wjfavnjpqnfqcgn4stetzs5ntkykpe7sup7g3rqhs5qcysh84q2qmq4udvxzmt83nw28j2dj0wynfqgyf63j2uqw9yjwseln6qt4vk3ln2c4yvx2wt0qfswv4p4egzrmmrt42tl0tzt97dx7q5drt3eyfx5yqtzy6wfc0u9lxswarxp5hfstaxu7wytyjlqkw54hnnrr6m60vycgu2gwha7tl7z5f7057em9ytja8vv8t9fdwljzslhqpcg50d7",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "140d030b11190409061404000b02041a0e09180f1c051f06100e1d030601141709100b1d061c1e0e040b04121f00160e141517131303031a1b1a0f0c0418081c0a080e171d1e0b1f1e0214091e0f141e191b05040b121d070c0c070b05090d0e1f1202101f170001",
+          "data": {
+            "timestamp": "0x1a27976ceb3",
+            "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+            "attrs": [
+              {
+                "description": "Pillar 1a Sha256 hold invoice"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "timestamp": "2026-12-15T11:29:19.029Z"
+  },
+  "pay": {
+    "node": "buyer",
+    "method": "send_payment",
+    "request": [
+      {
+        "invoice": "fibt10000000001p6gkayt3ahwgfw0pmm6vkm47y7dnazleh6mdw0yf7n2h6jqussz0q77t8qgtxqsl23mlzgkhpm84eqn6xd47we708uuewgghp8ucfvle56fwhyj37cs74pfg33wjfavnjpqnfqcgn4stetzs5ntkykpe7sup7g3rqhs5qcysh84q2qmq4udvxzmt83nw28j2dj0wynfqgyf63j2uqw9yjwseln6qt4vk3ln2c4yvx2wt0qfswv4p4egzrmmrt42tl0tzt97dx7q5drt3eyfx5yqtzy6wfc0u9lxswarxp5hfstaxu7wytyjlqkw54hnnrr6m60vycgu2gwha7tl7z5f7057em9ytja8vv8t9fdwljzslhqpcg50d7"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 16,
+      "result": {
+        "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+        "payment_preimage": null,
+        "status": "Created",
+        "created_at": "0x1a27976ceb6",
+        "last_updated_at": "0x1a27976ceb6",
+        "failed_error": null,
+        "fee": "0x0",
+        "custom_records": null
+      }
+    },
+    "timestamp": "2026-12-15T11:29:19.034Z"
+  },
+  "held": {
+    "matched": true,
+    "status": "Received",
+    "elapsedMs": 256,
+    "last": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 18,
+        "result": {
+          "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkm47y7dnazleh6mdw0yf7n2h6jqussz0q77t8qgtxqsl23mlzgkhpm84eqn6xd47we708uuewgghp8ucfvle56fwhyj37cs74pfg33wjfavnjpqnfqcgn4stetzs5ntkykpe7sup7g3rqhs5qcysh84q2qmq4udvxzmt83nw28j2dj0wynfqgyf63j2uqw9yjwseln6qt4vk3ln2c4yvx2wt0qfswv4p4egzrmmrt42tl0tzt97dx7q5drt3eyfx5yqtzy6wfc0u9lxswarxp5hfstaxu7wytyjlqkw54hnnrr6m60vycgu2gwha7tl7z5f7057em9ytja8vv8t9fdwljzslhqpcg50d7",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "140d030b11190409061404000b02041a0e09180f1c051f06100e1d030601141709100b1d061c1e0e040b04121f00160e141517131303031a1b1a0f0c0418081c0a080e171d1e0b1f1e0214091e0f141e191b05040b121d070c0c070b05090d0e1f1202101f170001",
+            "data": {
+              "timestamp": "0x1a27976ceb3",
+              "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+              "attrs": [
+                {
+                  "description": "Pillar 1a Sha256 hold invoice"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Received"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:19.290Z"
+    }
+  },
+  "settle": {
+    "node": "hub",
+    "method": "settle_invoice",
+    "request": [
+      {
+        "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+        "payment_preimage": "0x46d737159599ca068db13ebbc81acb2b9cd81e197e034278a3d085b7a995a5f3"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 19,
+      "result": {}
+    },
+    "timestamp": "2026-12-15T11:29:19.293Z"
+  },
+  "paidInv": {
+    "matched": true,
+    "status": "Paid",
+    "elapsedMs": 255,
+    "last": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 21,
+        "result": {
+          "invoice_address": "fibt10000000001p6gkayt3ahwgfw0pmm6vkm47y7dnazleh6mdw0yf7n2h6jqussz0q77t8qgtxqsl23mlzgkhpm84eqn6xd47we708uuewgghp8ucfvle56fwhyj37cs74pfg33wjfavnjpqnfqcgn4stetzs5ntkykpe7sup7g3rqhs5qcysh84q2qmq4udvxzmt83nw28j2dj0wynfqgyf63j2uqw9yjwseln6qt4vk3ln2c4yvx2wt0qfswv4p4egzrmmrt42tl0tzt97dx7q5drt3eyfx5yqtzy6wfc0u9lxswarxp5hfstaxu7wytyjlqkw54hnnrr6m60vycgu2gwha7tl7z5f7057em9ytja8vv8t9fdwljzslhqpcg50d7",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "140d030b11190409061404000b02041a0e09180f1c051f06100e1d030601141709100b1d061c1e0e040b04121f00160e141517131303031a1b1a0f0c0418081c0a080e171d1e0b1f1e0214091e0f141e191b05040b121d070c0c070b05090d0e1f1202101f170001",
+            "data": {
+              "timestamp": "0x1a27976ceb3",
+              "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+              "attrs": [
+                {
+                  "description": "Pillar 1a Sha256 hold invoice"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Paid"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:19.548Z"
+    }
+  },
+  "paidPay": {
+    "matched": true,
+    "status": "Success",
+    "elapsedMs": 3,
+    "last": {
+      "node": "buyer",
+      "method": "get_payment",
+      "request": [
+        {
+          "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 22,
+        "result": {
+          "payment_hash": "0x12bfeb784ae6b05e12d04984164021e51391a51fc0399e970effbc6265fffe98",
+          "payment_preimage": "0x46d737159599ca068db13ebbc81acb2b9cd81e197e034278a3d085b7a995a5f3",
+          "status": "Success",
+          "created_at": "0x1a27976ceb6",
+          "last_updated_at": "0x1a27976cfc4",
+          "failed_error": null,
+          "fee": "0x0",
+          "custom_records": null
+        }
+      },
+      "timestamp": "2026-12-15T11:29:19.551Z"
+    }
+  }
+}

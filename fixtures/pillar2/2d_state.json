@@ -1,0 +1,193 @@
+{
+  "preimage": "0xaa974fab3899d7fb3f098c60de08046c4167062310944a5babb3f8fc87c2c60b",
+  "hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+  "inv": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt10000000001pcg7uy03dewgfw0pmm6vhr4nrtnj7td2mcmu54vpnxrf84tm67uehmwyarskqt2yfhlqehhtez6vleyy8mkt8wr9cy9nsdphfx5ghnjges5kdgx9zvpu2yue25dsmm5pddgy2lccekfyfmap7w8dp2xlzm3fpdf7mv4ywfw9rxc06334qk37m25z5xdcq8uy7t7qdgg6qtzgfkp4n6ul4eldunvmv9me3adqn7mc2utrj74fezvahjswsx4uqtacs6hx0dw829sz0klskamt5xeefvxjcq6tnwjkc4gjf0cch6cu5q7wc2fvja43cskylhhsan8dmhpr55gcpsl599qc9uqdmzzv60qcpvvf2ay",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x3b9aca00",
+        "signature": "0b1d18101a17060f0d0e070a0510020f161f10161d1b0b14061919090c061218001a0b130e121618150812090f1818171a181c14001e0e180a090c121d1511181016041f1717101d13070d1b1701031414081801101f1405050018051c000d1b02020c1a0f001801",
+        "data": {
+          "timestamp": "0x1a2797907f3",
+          "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+          "attrs": [
+            {
+              "description": "Pillar 2d seller offline test"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pay": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+      "payment_preimage": null,
+      "status": "Created",
+      "created_at": "0x1a2797907f8",
+      "last_updated_at": "0x1a2797907f8",
+      "failed_error": null,
+      "fee": "0xf4240",
+      "custom_records": null
+    }
+  },
+  "gi_before_kill": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt10000000001pcg7uy03dewgfw0pmm6vhr4nrtnj7td2mcmu54vpnxrf84tm67uehmwyarskqt2yfhlqehhtez6vleyy8mkt8wr9cy9nsdphfx5ghnjges5kdgx9zvpu2yue25dsmm5pddgy2lccekfyfmap7w8dp2xlzm3fpdf7mv4ywfw9rxc06334qk37m25z5xdcq8uy7t7qdgg6qtzgfkp4n6ul4eldunvmv9me3adqn7mc2utrj74fezvahjswsx4uqtacs6hx0dw829sz0klskamt5xeefvxjcq6tnwjkc4gjf0cch6cu5q7wc2fvja43cskylhhsan8dmhpr55gcpsl599qc9uqdmzzv60qcpvvf2ay",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x3b9aca00",
+        "signature": "0b1d18101a17060f0d0e070a0510020f161f10161d1b0b14061919090c061218001a0b130e121618150812090f1818171a181c14001e0e180a090c121d1511181016041f1717101d13070d1b1701031414081801101f1405050018051c000d1b02020c1a0f001801",
+        "data": {
+          "timestamp": "0x1a2797907f3",
+          "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+          "attrs": [
+            {
+              "description": "Pillar 2d seller offline test"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+            }
+          ]
+        }
+      },
+      "status": "Received"
+    }
+  },
+  "gp_before_kill": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+      "payment_preimage": null,
+      "status": "Inflight",
+      "created_at": "0x1a2797907f8",
+      "last_updated_at": "0x1a2797907f8",
+      "failed_error": null,
+      "fee": "0xf4240",
+      "custom_records": null
+    }
+  },
+  "while_seller_offline": {
+    "sellerDown": true,
+    "buyerPayment": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+        "payment_preimage": null,
+        "status": "Inflight",
+        "created_at": "0x1a2797907f8",
+        "last_updated_at": "0x1a2797907f8",
+        "failed_error": null,
+        "fee": "0xf4240",
+        "custom_records": null
+      }
+    }
+  },
+  "after_seller_restart": {
+    "giAfterRestart": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "invoice_address": "fibt10000000001pcg7uy03dewgfw0pmm6vhr4nrtnj7td2mcmu54vpnxrf84tm67uehmwyarskqt2yfhlqehhtez6vleyy8mkt8wr9cy9nsdphfx5ghnjges5kdgx9zvpu2yue25dsmm5pddgy2lccekfyfmap7w8dp2xlzm3fpdf7mv4ywfw9rxc06334qk37m25z5xdcq8uy7t7qdgg6qtzgfkp4n6ul4eldunvmv9me3adqn7mc2utrj74fezvahjswsx4uqtacs6hx0dw829sz0klskamt5xeefvxjcq6tnwjkc4gjf0cch6cu5q7wc2fvja43cskylhhsan8dmhpr55gcpsl599qc9uqdmzzv60qcpvvf2ay",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "0b1d18101a17060f0d0e070a0510020f161f10161d1b0b14061919090c061218001a0b130e121618150812090f1818171a181c14001e0e180a090c121d1511181016041f1717101d13070d1b1701031414081801101f1405050018051c000d1b02020c1a0f001801",
+          "data": {
+            "timestamp": "0x1a2797907f3",
+            "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+            "attrs": [
+              {
+                "description": "Pillar 2d seller offline test"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+              }
+            ]
+          }
+        },
+        "status": "Received"
+      }
+    },
+    "settleRes": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {}
+    },
+    "giFinal": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "invoice_address": "fibt10000000001pcg7uy03dewgfw0pmm6vhr4nrtnj7td2mcmu54vpnxrf84tm67uehmwyarskqt2yfhlqehhtez6vleyy8mkt8wr9cy9nsdphfx5ghnjges5kdgx9zvpu2yue25dsmm5pddgy2lccekfyfmap7w8dp2xlzm3fpdf7mv4ywfw9rxc06334qk37m25z5xdcq8uy7t7qdgg6qtzgfkp4n6ul4eldunvmv9me3adqn7mc2utrj74fezvahjswsx4uqtacs6hx0dw829sz0klskamt5xeefvxjcq6tnwjkc4gjf0cch6cu5q7wc2fvja43cskylhhsan8dmhpr55gcpsl599qc9uqdmzzv60qcpvvf2ay",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "0b1d18101a17060f0d0e070a0510020f161f10161d1b0b14061919090c061218001a0b130e121618150812090f1818171a181c14001e0e180a090c121d1511181016041f1717101d13070d1b1701031414081801101f1405050018051c000d1b02020c1a0f001801",
+          "data": {
+            "timestamp": "0x1a2797907f3",
+            "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+            "attrs": [
+              {
+                "description": "Pillar 2d seller offline test"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+              }
+            ]
+          }
+        },
+        "status": "Paid"
+      }
+    },
+    "gpFinal": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "payment_hash": "0xf64bde2cb4b030085adea1989269304c8b0f0ad1290bc98f275d935cdb4e3b7f",
+        "payment_preimage": "0xaa974fab3899d7fb3f098c60de08046c4167062310944a5babb3f8fc87c2c60b",
+        "status": "Success",
+        "created_at": "0x1a2797907f8",
+        "last_updated_at": "0x1a279796644",
+        "failed_error": null,
+        "fee": "0xf4240",
+        "custom_records": null
+      }
+    }
+  }
+}

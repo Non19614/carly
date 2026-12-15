@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-15T11:33:37.719Z",
+  "topology": "buyer -> hub -> seller (CKB Testnet, fnn v0.10.1)",
+  "path1_hold_settle": {
+    "n": 30,
+    "successes": 30,
+    "wilson95": {
+      "p": 100,
+      "low": 88.65,
+      "high": 100
+    },
+    "lockMs": {
+      "min": 55,
+      "p50": 55,
+      "p95": 56,
+      "max": 57,
+      "mean": 55.4
+    },
+    "settleMs": {
+      "min": 52,
+      "p50": 53,
+      "p95": 54,
+      "max": 54,
+      "mean": 53.2
+    }
+  },
+  "path2_hold_cancel": {
+    "n": 30,
+    "successes": 30,
+    "wilson95": {
+      "p": 100,
+      "low": 88.65,
+      "high": 100
+    },
+    "lockMs": {
+      "min": 55,
+      "p50": 55,
+      "p95": 57,
+      "max": 57,
+      "mean": 55.5
+    },
+    "cancelMs": {
+      "min": 52,
+      "p50": 53,
+      "p95": 55,
+      "max": 59,
+      "mean": 53.5
+    }
+  },
+  "path3A_unpaid_invoice_expiry": {
+    "n": 30,
+    "successes": 30,
+    "wilson95": {
+      "p": 100,
+      "low": 88.65,
+      "high": 100
+    }
+  },
+  "path3B_held_tlc_expiry_160m": {
+    "status": "DEVIATION_NOT_RUN_IN_SESSION",
+    "reason": "fnn v0.10.1 enforces MIN_TLC_EXPIRY_DELTA = 9,600,000 ms (160 minutes). True TLC expiry cannot complete in < 160 min; reproducible script provided at scripts/pillar3-tlc-expire-160m.mjs."
+  }
+}

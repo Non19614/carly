@@ -1,0 +1,415 @@
+{
+  "unpaid": {
+    "h1": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3",
+    "inv1": {
+      "node": "hub",
+      "method": "new_invoice",
+      "request": [
+        {
+          "amount": "0x3b9aca00",
+          "description": "Pillar 1a unpaid expiry test (5s)",
+          "currency": "Fibt",
+          "payment_hash": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3",
+          "hash_algorithm": "sha256",
+          "expiry": "0x5"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 43,
+        "result": {
+          "invoice_address": "fibt10000000001p6c5av2jpk7gfw0pmm6vhp5lwxrns0xl8vm2jjqgn2586jkpjqnrgjkgulqnddy8atuw2rysqaffqhyae9vx7asj8r07p7nxk5h09cc4pz4sy4wn9j35s2dgak6ev0vvm3ncyg5pstsaymjwwdwf70qajpchp7awdya4fcc7dm7v3fz0akerlzapupkh3g04zpduvh0fpdaa40dfp49ng32v5klkcg9v2c0kr3hqmv5527fxagxdnz73mkl9kgjrr34052v5yvt37s72c8ndctctt0t6ed0he59dahlm639rashtfxsadj0lt8ccjv2w0qeqkz0g35ac4gajdsg9a6xdnfg7xrrhnxku8lglwpxaz66c54ffqpwujjf8",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "1e0a1807130d180b180b0b0f0b1a190d0f171914050d1d171f1b1a1105031d10170b0906101d0d120f1f0b071818120c0a0e0f00190016020f0811141d1815081d120d1008051d1a060d1309081e060303171306161c071f081f0e01061d021a1a18141509090001",
+            "data": {
+              "timestamp": "0x1a27976d4e2",
+              "payment_hash": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3",
+              "attrs": [
+                {
+                  "description": "Pillar 1a unpaid expiry test (5s)"
+                },
+                {
+                  "expiry_time": "0x5"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "timestamp": "2026-12-15T11:29:20.611Z"
+    },
+    "statusAfterExpiryUnpaid": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 44,
+        "result": {
+          "invoice_address": "fibt10000000001p6c5av2jpk7gfw0pmm6vhp5lwxrns0xl8vm2jjqgn2586jkpjqnrgjkgulqnddy8atuw2rysqaffqhyae9vx7asj8r07p7nxk5h09cc4pz4sy4wn9j35s2dgak6ev0vvm3ncyg5pstsaymjwwdwf70qajpchp7awdya4fcc7dm7v3fz0akerlzapupkh3g04zpduvh0fpdaa40dfp49ng32v5klkcg9v2c0kr3hqmv5527fxagxdnz73mkl9kgjrr34052v5yvt37s72c8ndctctt0t6ed0he59dahlm639rashtfxsadj0lt8ccjv2w0qeqkz0g35ac4gajdsg9a6xdnfg7xrrhnxku8lglwpxaz66c54ffqpwujjf8",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "1e0a1807130d180b180b0b0f0b1a190d0f171914050d1d171f1b1a1105031d10170b0906101d0d120f1f0b071818120c0a0e0f00190016020f0811141d1815081d120d1008051d1a060d1309081e060303171306161c071f081f0e01061d021a1a18141509090001",
+            "data": {
+              "timestamp": "0x1a27976d4e2",
+              "payment_hash": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3",
+              "attrs": [
+                {
+                  "description": "Pillar 1a unpaid expiry test (5s)"
+                },
+                {
+                  "expiry_time": "0x5"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Expired"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:27.614Z"
+    },
+    "payAfterExpiry": {
+      "node": "buyer",
+      "method": "send_payment",
+      "request": [
+        {
+          "invoice": "fibt10000000001p6c5av2jpk7gfw0pmm6vhp5lwxrns0xl8vm2jjqgn2586jkpjqnrgjkgulqnddy8atuw2rysqaffqhyae9vx7asj8r07p7nxk5h09cc4pz4sy4wn9j35s2dgak6ev0vvm3ncyg5pstsaymjwwdwf70qajpchp7awdya4fcc7dm7v3fz0akerlzapupkh3g04zpduvh0fpdaa40dfp49ng32v5klkcg9v2c0kr3hqmv5527fxagxdnz73mkl9kgjrr34052v5yvt37s72c8ndctctt0t6ed0he59dahlm639rashtfxsadj0lt8ccjv2w0qeqkz0g35ac4gajdsg9a6xdnfg7xrrhnxku8lglwpxaz66c54ffqpwujjf8"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 45,
+        "error": {
+          "code": -32000,
+          "message": "InvalidParameter: Failed to validate payment request: \"invoice is expired\""
+        }
+      },
+      "timestamp": "2026-12-15T11:29:27.617Z"
+    },
+    "settleAfterExpiryUnpaid": {
+      "node": "hub",
+      "method": "settle_invoice",
+      "request": [
+        {
+          "payment_hash": "0x0df557a279223cae200afe1c17f73037d725e35b4d01b54326963281163a99c3",
+          "payment_preimage": "0x3bf4c5933700b83dc03262bbe053c0b18db1572b751e0c8904eea825c56a8320"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 46,
+        "error": {
+          "code": -32000,
+          "message": "Invoice is already expired"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:27.619Z"
+    }
+  },
+  "heldPastInvoiceExpiry": {
+    "h2": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+    "inv2": {
+      "node": "hub",
+      "method": "new_invoice",
+      "request": [
+        {
+          "amount": "0x3b9aca00",
+          "description": "Pillar 1a held-past-invoice-expiry test (6s)",
+          "currency": "Fibt",
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+          "hash_algorithm": "sha256",
+          "expiry": "0x6"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 47,
+        "result": {
+          "invoice_address": "fibt10000000001puy0wz86v4jgfw0pnm6vkdu6e706800dpz0msvqhsq57acr393d3sqyuqw950vun0tgvvydkq04lk749rtndedyfpfd4fv8ekqa2xljnh0e7z8d27wqgss2sd7mkul42m2h4xrldjn4jvkq5n73lqxe6pxxc9fq3qwurzvwdp3n37hhrkm3n7ay6j5a66kym7m5ryh0f9vqfx39ydm74d3c4kwcmntapzjt2ghkeyatygx2xep0y8euuxwktk7a0tlyqqvys393azedgpjefvm0hu60qqkxge387w7dpnewuc69g20mgr3e8a8r8zeygxfr6glx89njuys6z3yvgw39naxkq6k2ewa0n0053dpcd29520hejpyxwqmhulf8hm4zsp4ucy0m",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "1606081911071e0e1e0d0113190e1c181a05080a0f1b08031119071d070307021904080609031a081f06070513121c04101a0211040c080e1105131d0616001a160a190e1d0f130f0f14110d01180d0a05140a0f1719120104060e001b171c1f0907171b15021001",
+            "data": {
+              "timestamp": "0x1a27976f044",
+              "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+              "attrs": [
+                {
+                  "description": "Pillar 1a held-past-invoice-expiry test (6s)"
+                },
+                {
+                  "expiry_time": "0x6"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "timestamp": "2026-12-15T11:29:27.621Z"
+    },
+    "pay2": {
+      "node": "buyer",
+      "method": "send_payment",
+      "request": [
+        {
+          "invoice": "fibt10000000001puy0wz86v4jgfw0pnm6vkdu6e706800dpz0msvqhsq57acr393d3sqyuqw950vun0tgvvydkq04lk749rtndedyfpfd4fv8ekqa2xljnh0e7z8d27wqgss2sd7mkul42m2h4xrldjn4jvkq5n73lqxe6pxxc9fq3qwurzvwdp3n37hhrkm3n7ay6j5a66kym7m5ryh0f9vqfx39ydm74d3c4kwcmntapzjt2ghkeyatygx2xep0y8euuxwktk7a0tlyqqvys393azedgpjefvm0hu60qqkxge387w7dpnewuc69g20mgr3e8a8r8zeygxfr6glx89njuys6z3yvgw39naxkq6k2ewa0n0053dpcd29520hejpyxwqmhulf8hm4zsp4ucy0m"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 48,
+        "result": {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+          "payment_preimage": null,
+          "status": "Created",
+          "created_at": "0x1a27976f046",
+          "last_updated_at": "0x1a27976f046",
+          "failed_error": null,
+          "fee": "0x0",
+          "custom_records": null
+        }
+      },
+      "timestamp": "2026-12-15T11:29:27.626Z"
+    },
+    "held2": {
+      "matched": true,
+      "status": "Received",
+      "elapsedMs": 253,
+      "last": {
+        "node": "hub",
+        "method": "get_invoice",
+        "request": [
+          {
+            "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe"
+          }
+        ],
+        "response": {
+          "jsonrpc": "2.0",
+          "id": 50,
+          "result": {
+            "invoice_address": "fibt10000000001puy0wz86v4jgfw0pnm6vkdu6e706800dpz0msvqhsq57acr393d3sqyuqw950vun0tgvvydkq04lk749rtndedyfpfd4fv8ekqa2xljnh0e7z8d27wqgss2sd7mkul42m2h4xrldjn4jvkq5n73lqxe6pxxc9fq3qwurzvwdp3n37hhrkm3n7ay6j5a66kym7m5ryh0f9vqfx39ydm74d3c4kwcmntapzjt2ghkeyatygx2xep0y8euuxwktk7a0tlyqqvys393azedgpjefvm0hu60qqkxge387w7dpnewuc69g20mgr3e8a8r8zeygxfr6glx89njuys6z3yvgw39naxkq6k2ewa0n0053dpcd29520hejpyxwqmhulf8hm4zsp4ucy0m",
+            "invoice": {
+              "currency": "Fibt",
+              "amount": "0x3b9aca00",
+              "signature": "1606081911071e0e1e0d0113190e1c181a05080a0f1b08031119071d070307021904080609031a081f06070513121c04101a0211040c080e1105131d0616001a160a190e1d0f130f0f14110d01180d0a05140a0f1719120104060e001b171c1f0907171b15021001",
+              "data": {
+                "timestamp": "0x1a27976f044",
+                "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+                "attrs": [
+                  {
+                    "description": "Pillar 1a held-past-invoice-expiry test (6s)"
+                  },
+                  {
+                    "expiry_time": "0x6"
+                  },
+                  {
+                    "final_htlc_minimum_expiry_delta": "0x927c00"
+                  },
+                  {
+                    "hash_algorithm": "sha256"
+                  },
+                  {
+                    "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                  }
+                ]
+              }
+            },
+            "status": "Received"
+          }
+        },
+        "timestamp": "2026-12-15T11:29:27.879Z"
+      }
+    },
+    "statusAfterExpiryHeld": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 51,
+        "result": {
+          "invoice_address": "fibt10000000001puy0wz86v4jgfw0pnm6vkdu6e706800dpz0msvqhsq57acr393d3sqyuqw950vun0tgvvydkq04lk749rtndedyfpfd4fv8ekqa2xljnh0e7z8d27wqgss2sd7mkul42m2h4xrldjn4jvkq5n73lqxe6pxxc9fq3qwurzvwdp3n37hhrkm3n7ay6j5a66kym7m5ryh0f9vqfx39ydm74d3c4kwcmntapzjt2ghkeyatygx2xep0y8euuxwktk7a0tlyqqvys393azedgpjefvm0hu60qqkxge387w7dpnewuc69g20mgr3e8a8r8zeygxfr6glx89njuys6z3yvgw39naxkq6k2ewa0n0053dpcd29520hejpyxwqmhulf8hm4zsp4ucy0m",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "1606081911071e0e1e0d0113190e1c181a05080a0f1b08031119071d070307021904080609031a081f06070513121c04101a0211040c080e1105131d0616001a160a190e1d0f130f0f14110d01180d0a05140a0f1719120104060e001b171c1f0907171b15021001",
+            "data": {
+              "timestamp": "0x1a27976f044",
+              "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+              "attrs": [
+                {
+                  "description": "Pillar 1a held-past-invoice-expiry test (6s)"
+                },
+                {
+                  "expiry_time": "0x6"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Received"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:35.884Z"
+    },
+    "buyerStatusAfterExpiryHeld": {
+      "node": "buyer",
+      "method": "get_payment",
+      "request": [
+        {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 52,
+        "result": {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+          "payment_preimage": null,
+          "status": "Inflight",
+          "created_at": "0x1a27976f046",
+          "last_updated_at": "0x1a27976f046",
+          "failed_error": null,
+          "fee": "0x0",
+          "custom_records": null
+        }
+      },
+      "timestamp": "2026-12-15T11:29:35.888Z"
+    },
+    "settleAfterExpiryHeld": {
+      "node": "hub",
+      "method": "settle_invoice",
+      "request": [
+        {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+          "payment_preimage": "0x290bfd8f36587bb28f0f8e6883ccf203f93cc203261a4620a7b48a63aa92a80b"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 53,
+        "result": {}
+      },
+      "timestamp": "2026-12-15T11:29:35.890Z"
+    },
+    "finalInv2": {
+      "node": "hub",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 54,
+        "result": {
+          "invoice_address": "fibt10000000001puy0wz86v4jgfw0pnm6vkdu6e706800dpz0msvqhsq57acr393d3sqyuqw950vun0tgvvydkq04lk749rtndedyfpfd4fv8ekqa2xljnh0e7z8d27wqgss2sd7mkul42m2h4xrldjn4jvkq5n73lqxe6pxxc9fq3qwurzvwdp3n37hhrkm3n7ay6j5a66kym7m5ryh0f9vqfx39ydm74d3c4kwcmntapzjt2ghkeyatygx2xep0y8euuxwktk7a0tlyqqvys393azedgpjefvm0hu60qqkxge387w7dpnewuc69g20mgr3e8a8r8zeygxfr6glx89njuys6z3yvgw39naxkq6k2ewa0n0053dpcd29520hejpyxwqmhulf8hm4zsp4ucy0m",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x3b9aca00",
+            "signature": "1606081911071e0e1e0d0113190e1c181a05080a0f1b08031119071d070307021904080609031a081f06070513121c04101a0211040c080e1105131d0616001a160a190e1d0f130f0f14110d01180d0a05140a0f1719120104060e001b171c1f0907171b15021001",
+            "data": {
+              "timestamp": "0x1a27976f044",
+              "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+              "attrs": [
+                {
+                  "description": "Pillar 1a held-past-invoice-expiry test (6s)"
+                },
+                {
+                  "expiry_time": "0x6"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+                }
+              ]
+            }
+          },
+          "status": "Received"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:35.892Z"
+    },
+    "finalPay2": {
+      "matched": true,
+      "status": "Success",
+      "elapsedMs": 258,
+      "last": {
+        "node": "buyer",
+        "method": "get_payment",
+        "request": [
+          {
+            "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe"
+          }
+        ],
+        "response": {
+          "jsonrpc": "2.0",
+          "id": 56,
+          "result": {
+            "payment_hash": "0x49f24d279af5a16302e4656cd7f69e6c6cc59185f1fd4f5a4600a3a20b6d83fe",
+            "payment_preimage": "0x290bfd8f36587bb28f0f8e6883ccf203f93cc203261a4620a7b48a63aa92a80b",
+            "status": "Success",
+            "created_at": "0x1a27976f046",
+            "last_updated_at": "0x1a279771096",
+            "failed_error": null,
+            "fee": "0x0",
+            "custom_records": null
+          }
+        },
+        "timestamp": "2026-12-15T11:29:36.150Z"
+      }
+    }
+  }
+}

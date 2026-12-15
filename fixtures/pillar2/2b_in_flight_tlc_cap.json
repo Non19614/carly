@@ -1,0 +1,8 @@
+{
+  "maxSucceededInFlight": 90,
+  "rejectedAtAttempt": 91,
+  "rejectionError": {
+    "code": -32000,
+    "message": "Send payment error: Failed to build route, PathFind error: no path found"
+  }
+}

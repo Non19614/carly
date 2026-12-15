@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-15T11:39:40.741Z",
+  "environment": "Desktop Google Chrome (Playwright, macOS ARM64)",
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "%cERROR%c crates/fiber-lib/src/fiber/graph.rs:2762%c no path found from Pubkey(02aa12134b2b89d55da2354603f66991c0e09ae02a55d9423d2d0caf35309b5eff) to Pubkey(02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909) for amount: Some(100000000) max_fee_amount: Some(500000) color: white; padding: 0 3px; background: darkred; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cERROR%c crates/fiber-lib/src/fiber/payment.rs:1661%c build_payment_routes failed to build route: PathFind error: no path found color: white; padding: 0 3px; background: darkred; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cERROR%c crates/fiber-lib/src/fiber/payment.rs:1176%c Failed to send payment: SendPaymentError(\"Failed to build route, PathFind error: no path found\") color: white; padding: 0 3px; background: darkred; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cERROR%c crates/fiber-lib/src/rpc/payment.rs:232%c rpc request failed error=\"Send payment error: Failed to build route, PathFind error: no path found\" color: white; padding: 0 3px; background: darkred; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "ErrorObject { code: ServerError(-32000), message: \"Send payment error: Failed to build route, PathFind error: no path found\", data: None }"
+  ],
+  "pageErrors": [],
+  "crossOriginIsolated": true,
+  "passkey": {
+    "ok": true,
+    "credentialIdLen": 32,
+    "signatureLen": 71
+  },
+  "nodeStart": {
+    "elapsedMs": 2720,
+    "version": "0.10.1",
+    "pubkey": "02aa12134b2b89d55da2354603f66991c0e09ae02a55d9423d2d0caf35309b5eff",
+    "default_funding_lock_script": {
+      "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+      "hash_type": "type",
+      "args": "0x97777903f97305638daf15d58b63e3edd6de75a5"
+    }
+  },
+  "testnetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqvhwaus87tnq43cmtc46k9k8cld6m08tfgr0vyl3",
+  "openChannel": {
+    "ok": true,
+    "channel_id": "0xa086f144b1126a3023b4f1a59b19f62472be86f8a5002f8c1c5612783b19d723",
+    "elapsedMs": 80430,
+    "channel": {
+      "channel_id": "0xa086f144b1126a3023b4f1a59b19f62472be86f8a5002f8c1c5612783b19d723",
+      "is_public": false,
+      "is_acceptor": false,
+      "is_one_way": false,
+      "channel_outpoint": "0x6f8d5f35beff93c285ea225e0232139ca44aca9418f94e47e47344005a2b1ed600000000",
+      "pubkey": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2",
+      "state": {
+        "state_name": "ChannelReady"
+      },
+      "local_balance": "0x9502f9000",
+      "offered_tlc_balance": "0x0",
+      "remote_balance": "0x0",
+      "received_tlc_balance": "0x0",
+      "pending_tlcs": [],
+      "latest_commitment_transaction_hash": "0x4d67620f4a0c8633e9c6dd83f25c7a4ba56ce3519bf05ee36dc19ce87c5990ad",
+      "created_at": "0x1a27980d2c8",
+      "enabled": true,
+      "tlc_expiry_delta": "0xdbba00",
+      "tlc_fee_proportional_millionths": "0x3e8"
+    }
+  },
+  "gracefulReloadRecovery": {
+    "stopRes": {
+      "stopped": true,
+      "elapsedMs": 14
+    },
+    "restartMs": 2552,
+    "recoveredChannelCount": 1,
+    "recoveredChannelReady": true,
+    "channels": [
+      {
+        "channel_id": "0xa086f144b1126a3023b4f1a59b19f62472be86f8a5002f8c1c5612783b19d723",
+        "state": "ChannelReady",
+        "local_balance": "0x9502f9000"
+      }
+    ]
+  },
+  "hardReloadRecovery": {
+    "restartMs": 2491,
+    "recoveredChannelCount": 1,
+    "recoveredChannelReady": true
+  },
+  "payments50": {
+    "n": 50,
+    "successes": 50,
+    "failures": 0,
+    "wilson95": {
+      "p": 100,
+      "low": 92.87,
+      "high": 100
+    },
+    "latencyMs": {
+      "min": 130,
+      "p50": 132,
+      "p95": 143,
+      "max": 161,
+      "mean": 134.1
+    },
+    "failureDetails": []
+  },
+  "holdAndSettle1Hop": {
+    "ok": true,
+    "status": "Success",
+    "lockMs": 189,
+    "settleMs": 177
+  },
+  "holdAndSettle2Hop": {
+    "ok": false,
+    "error": "Error: page.evaluate: Error: ErrorObject { code: ServerError(-32000), message: \"Send payment error: Failed to build route, PathFind error: no path found\", data: None }\n    at oC.invokeWorker (http://localhost:5173/@fs/Users/mac/Desktop/Hackathons/ckb%20/node_modules/@nervosnetwork/fiber-js/dist/index.js?v=1bdd5244:370:2719)"
+  },
+  "backgroundedTab": {
+    "locked": true,
+    "visibilityWhileBackgrounded": "visible",
+    "settleWhileBackgrounded": {
+      "ok": true,
+      "status": "Success",
+      "settleMs": 164,
+      "visibilityState": "visible"
+    }
+  }
+}

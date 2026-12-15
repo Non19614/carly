@@ -1,0 +1,219 @@
+{
+  "sha256Hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+  "amountHex": "0x2540be400",
+  "inv": {
+    "node": "seller",
+    "method": "new_invoice",
+    "request": [
+      {
+        "amount": "0x2540be400",
+        "description": "Pillar 1d multi-hop buyer->hub->seller hold",
+        "currency": "Fibt",
+        "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+        "hash_algorithm": "sha256",
+        "expiry": "0x258"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 58,
+      "result": {
+        "invoice_address": "fibt100000000001puq07qgzt4kgfw0pnm6vkerjkctrsjne5sqn7v90847x03rhvmhqjmwuk0d97d9ugfvmnt9t48djsu9fjr59lm25t3z75qvjay8u30cmh8ufnm99cu2sjqgxxenej2d5upf8v86kh3kvr256cf3rg4l9z08xlgj8t86xc8pgj408qjkxy20u0qdpq2z7lh5ydx8wvsypetstrwfmmmrwhu5xhgknyqdlwfajm6m84hh9adml0m82prapjfsw7d8z46u9q7a5e0axzdwhdkway43ujh5tqsues7aylz53wxupvgtrsuzcejqmftkfz53rxzv52l8aceeaq7s887k2c2ueuxxnrxr8q9s5rplkjezsvg5d53pejcft5g9g3saldn9qpg5t469",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x2540be400",
+          "signature": "101c19101e1d041f0214110e061c010c080b03101c02181912001b090b16090214110306020c140a1f071d1819191d001e1007071e160a180a1c191c060613030603070005101403011f16121902100c08140d141101191218090b1408050811101d1f0d13050001",
+          "data": {
+            "timestamp": "0x1a27977119f",
+            "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+            "attrs": [
+              {
+                "description": "Pillar 1d multi-hop buyer->hub->seller hold"
+              },
+              {
+                "expiry_time": "0x258"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "timestamp": "2026-12-15T11:29:36.160Z"
+  },
+  "pay": {
+    "node": "buyer",
+    "method": "send_payment",
+    "request": [
+      {
+        "invoice": "fibt100000000001puq07qgzt4kgfw0pnm6vkerjkctrsjne5sqn7v90847x03rhvmhqjmwuk0d97d9ugfvmnt9t48djsu9fjr59lm25t3z75qvjay8u30cmh8ufnm99cu2sjqgxxenej2d5upf8v86kh3kvr256cf3rg4l9z08xlgj8t86xc8pgj408qjkxy20u0qdpq2z7lh5ydx8wvsypetstrwfmmmrwhu5xhgknyqdlwfajm6m84hh9adml0m82prapjfsw7d8z46u9q7a5e0axzdwhdkway43ujh5tqsues7aylz53wxupvgtrsuzcejqmftkfz53rxzv52l8aceeaq7s887k2c2ueuxxnrxr8q9s5rplkjezsvg5d53pejcft5g9g3saldn9qpg5t469"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 59,
+      "result": {
+        "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+        "payment_preimage": null,
+        "status": "Created",
+        "created_at": "0x1a2797711a2",
+        "last_updated_at": "0x1a2797711a2",
+        "failed_error": null,
+        "fee": "0x989680",
+        "custom_records": null
+      }
+    },
+    "timestamp": "2026-12-15T11:29:36.167Z"
+  },
+  "held": {
+    "matched": true,
+    "status": "Received",
+    "elapsedMs": 255,
+    "last": {
+      "node": "seller",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 61,
+        "result": {
+          "invoice_address": "fibt100000000001puq07qgzt4kgfw0pnm6vkerjkctrsjne5sqn7v90847x03rhvmhqjmwuk0d97d9ugfvmnt9t48djsu9fjr59lm25t3z75qvjay8u30cmh8ufnm99cu2sjqgxxenej2d5upf8v86kh3kvr256cf3rg4l9z08xlgj8t86xc8pgj408qjkxy20u0qdpq2z7lh5ydx8wvsypetstrwfmmmrwhu5xhgknyqdlwfajm6m84hh9adml0m82prapjfsw7d8z46u9q7a5e0axzdwhdkway43ujh5tqsues7aylz53wxupvgtrsuzcejqmftkfz53rxzv52l8aceeaq7s887k2c2ueuxxnrxr8q9s5rplkjezsvg5d53pejcft5g9g3saldn9qpg5t469",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x2540be400",
+            "signature": "101c19101e1d041f0214110e061c010c080b03101c02181912001b090b16090214110306020c140a1f071d1819191d001e1007071e160a180a1c191c060613030603070005101403011f16121902100c08140d141101191218090b1408050811101d1f0d13050001",
+            "data": {
+              "timestamp": "0x1a27977119f",
+              "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+              "attrs": [
+                {
+                  "description": "Pillar 1d multi-hop buyer->hub->seller hold"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+                }
+              ]
+            }
+          },
+          "status": "Received"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:36.422Z"
+    }
+  },
+  "sellerSettle": {
+    "node": "seller",
+    "method": "settle_invoice",
+    "request": [
+      {
+        "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+        "payment_preimage": "0xfefcee21cc951dd3c2d27e4135656a5dd6feed6008a875b89cdc6f6254d9da87"
+      }
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 62,
+      "result": {}
+    },
+    "timestamp": "2026-12-15T11:29:36.426Z"
+  },
+  "paidInv": {
+    "matched": true,
+    "status": "Paid",
+    "elapsedMs": 255,
+    "last": {
+      "node": "seller",
+      "method": "get_invoice",
+      "request": [
+        {
+          "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 64,
+        "result": {
+          "invoice_address": "fibt100000000001puq07qgzt4kgfw0pnm6vkerjkctrsjne5sqn7v90847x03rhvmhqjmwuk0d97d9ugfvmnt9t48djsu9fjr59lm25t3z75qvjay8u30cmh8ufnm99cu2sjqgxxenej2d5upf8v86kh3kvr256cf3rg4l9z08xlgj8t86xc8pgj408qjkxy20u0qdpq2z7lh5ydx8wvsypetstrwfmmmrwhu5xhgknyqdlwfajm6m84hh9adml0m82prapjfsw7d8z46u9q7a5e0axzdwhdkway43ujh5tqsues7aylz53wxupvgtrsuzcejqmftkfz53rxzv52l8aceeaq7s887k2c2ueuxxnrxr8q9s5rplkjezsvg5d53pejcft5g9g3saldn9qpg5t469",
+          "invoice": {
+            "currency": "Fibt",
+            "amount": "0x2540be400",
+            "signature": "101c19101e1d041f0214110e061c010c080b03101c02181912001b090b16090214110306020c140a1f071d1819191d001e1007071e160a180a1c191c060613030603070005101403011f16121902100c08140d141101191218090b1408050811101d1f0d13050001",
+            "data": {
+              "timestamp": "0x1a27977119f",
+              "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+              "attrs": [
+                {
+                  "description": "Pillar 1d multi-hop buyer->hub->seller hold"
+                },
+                {
+                  "expiry_time": "0x258"
+                },
+                {
+                  "final_htlc_minimum_expiry_delta": "0x927c00"
+                },
+                {
+                  "hash_algorithm": "sha256"
+                },
+                {
+                  "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+                }
+              ]
+            }
+          },
+          "status": "Paid"
+        }
+      },
+      "timestamp": "2026-12-15T11:29:36.681Z"
+    }
+  },
+  "paidPay": {
+    "matched": true,
+    "status": "Success",
+    "elapsedMs": 2,
+    "last": {
+      "node": "buyer",
+      "method": "get_payment",
+      "request": [
+        {
+          "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4"
+        }
+      ],
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 65,
+        "result": {
+          "payment_hash": "0xabeb4410908fe34256e88a6744417282f68fa270d5de105623626c4e05f304b4",
+          "payment_preimage": "0xfefcee21cc951dd3c2d27e4135656a5dd6feed6008a875b89cdc6f6254d9da87",
+          "status": "Success",
+          "created_at": "0x1a2797711a2",
+          "last_updated_at": "0x1a2797712bb",
+          "failed_error": null,
+          "fee": "0x989680",
+          "custom_records": null
+        }
+      },
+      "timestamp": "2026-12-15T11:29:36.683Z"
+    }
+  }
+}

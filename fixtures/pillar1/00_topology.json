@@ -1,0 +1,50 @@
+{
+  "buyer": {
+    "version": "0.10.1",
+    "commit_hash": "d9b6bbd 2026-11-14",
+    "pubkey": "03d28252158eaf66815fbcf712b3806e184ee81a5cb196c5dead9f70b74c7f5360",
+    "tlc_expiry_delta": "0xdbba00",
+    "channels": [
+      {
+        "channel_id": "0x4716972cb81fc11a7dc3caa5e26427fe373dc6bfed7f10d290edefb41b7dd9eb",
+        "state": "ChannelReady",
+        "local_balance": "0xe680992c00",
+        "remote_balance": "0x0"
+      }
+    ]
+  },
+  "hub": {
+    "version": "0.10.1",
+    "commit_hash": "d9b6bbd 2026-11-14",
+    "pubkey": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2",
+    "tlc_expiry_delta": "0xdbba00",
+    "channels": [
+      {
+        "channel_id": "0x0f28e8824361a28b6a42e27f777ae765d412080bd6d6337230b44c6cdd391f3f",
+        "state": "ChannelReady",
+        "local_balance": "0xe680992c00",
+        "remote_balance": "0x0"
+      },
+      {
+        "channel_id": "0x4716972cb81fc11a7dc3caa5e26427fe373dc6bfed7f10d290edefb41b7dd9eb",
+        "state": "ChannelReady",
+        "local_balance": "0x0",
+        "remote_balance": "0xe680992c00"
+      }
+    ]
+  },
+  "seller": {
+    "version": "0.10.1",
+    "commit_hash": "d9b6bbd 2026-11-14",
+    "pubkey": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909",
+    "tlc_expiry_delta": "0xdbba00",
+    "channels": [
+      {
+        "channel_id": "0x0f28e8824361a28b6a42e27f777ae765d412080bd6d6337230b44c6cdd391f3f",
+        "state": "ChannelReady",
+        "local_balance": "0x0",
+        "remote_balance": "0xe680992c00"
+      }
+    ]
+  }
+}

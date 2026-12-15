@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-15T11:30:21.866Z",
+  "expiry_delta": [
+    {
+      "label": "below_min (MIN-1)",
+      "deltaMs": 9599999,
+      "deltaHours": 2.6667,
+      "invoiceAccepted": false,
+      "invoiceError": {
+        "code": -32000,
+        "message": "final_expiry_delta must be greater than or equal to 9600000"
+      }
+    },
+    {
+      "label": "at_min (160m)",
+      "deltaMs": 9600000,
+      "deltaHours": 2.6667,
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": true,
+      "sendPaymentError": null,
+      "heldOnSeller": true,
+      "heldStatus": "Received"
+    },
+    {
+      "label": "same_day_12h",
+      "deltaMs": 43200000,
+      "deltaHours": 12,
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": true,
+      "sendPaymentError": null,
+      "heldOnSeller": true,
+      "heldStatus": "Received"
+    },
+    {
+      "label": "7_days",
+      "deltaMs": 604800000,
+      "deltaHours": 168,
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": true,
+      "sendPaymentError": null,
+      "heldOnSeller": true,
+      "heldStatus": "Received"
+    },
+    {
+      "label": "max_minus_hub_delta (14d - 4h - 60s)",
+      "deltaMs": 1195140000,
+      "deltaHours": 331.9833,
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": false,
+      "sendPaymentError": {
+        "code": -32000,
+        "message": "Send payment error: Failed to build route, PathFind error: no path found"
+      }
+    },
+    {
+      "label": "at_max (14d) 2-hop",
+      "deltaMs": 1209600000,
+      "deltaHours": 336,
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": false,
+      "sendPaymentError": {
+        "code": -32000,
+        "message": "Send payment error: Failed to build route, PathFind error: no path found"
+      }
+    },
+    {
+      "label": "above_max (14d + 1ms)",
+      "deltaMs": 1209600001,
+      "deltaHours": 336,
+      "invoiceAccepted": false,
+      "invoiceError": {
+        "code": -32000,
+        "message": "final_expiry_delta must be less than or equal to 1209600000"
+      }
+    }
+  ],
+  "in_flight_tlc_cap": {
+    "maxSucceededInFlight": 90,
+    "rejectedAtAttempt": 91,
+    "rejectionError": {
+      "code": -32000,
+      "message": "Send payment error: Failed to build route, PathFind error: no path found"
+    }
+  },
+  "amount_limits": [
+    {
+      "label": "zero (0 shannons)",
+      "amountHex": "0x0",
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": false,
+      "sendPaymentError": {
+        "code": -32000,
+        "message": "InvalidParameter: Failed to validate payment request: \"amount must be greater than 0\""
+      }
+    },
+    {
+      "label": "1 shannon (0.00000001 CKB)",
+      "amountHex": "0x1",
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": true,
+      "sendPaymentError": null,
+      "held": true,
+      "finalBuyerStatus": "Inflight",
+      "feeHex": "0x1"
+    },
+    {
+      "label": "above_channel_balance (15,000 CKB)",
+      "amountHex": "0x15d3ef79800",
+      "invoiceAccepted": true,
+      "invoiceError": null,
+      "sendPaymentAccepted": false,
+      "sendPaymentError": {
+        "code": -32000,
+        "message": "Send payment error: Failed to build route, Insufficient balance: max outbound liquidity 975990000000 is insufficient, required amount: 1500000000000"
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-15T12:31:38.122Z",
+  "topology": "buyer -> hub-hosted-seller (1-hop primary Carly architecture, CKB Testnet fnn v0.10.1; alongside 30 active 160m holds)",
+  "path1_hold_settle_100": {
+    "n": 100,
+    "successes": 100,
+    "failures": 0,
+    "wilson95": {
+      "p": 100,
+      "low": 96.3,
+      "high": 100
+    },
+    "lockMs": {
+      "min": 32,
+      "p50": 33,
+      "p95": 36,
+      "max": 41,
+      "mean": 33.2
+    },
+    "settleMs": {
+      "min": 26,
+      "p50": 27,
+      "p95": 28,
+      "max": 29,
+      "mean": 27.4
+    }
+  },
+  "path2_hold_cancel_100": {
+    "n": 100,
+    "successes": 100,
+    "failures": 0,
+    "wilson95": {
+      "p": 100,
+      "low": 96.3,
+      "high": 100
+    },
+    "lockMs": {
+      "min": 32,
+      "p50": 33,
+      "p95": 35,
+      "max": 39,
+      "mean": 32.8
+    },
+    "cancelMs": {
+      "min": 27,
+      "p50": 28,
+      "p95": 29,
+      "max": 57,
+      "mean": 28.6
+    }
+  },
+  "path3A_unpaid_expiry_100": {
+    "n": 100,
+    "successes": 100,
+    "failures": 0,
+    "wilson95": {
+      "p": 100,
+      "low": 96.3,
+      "high": 100
+    }
+  }
+}

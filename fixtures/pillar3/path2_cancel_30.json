@@ -1,0 +1,235 @@
+{
+  "n": 30,
+  "successes": 30,
+  "wilson95": {
+    "p": 100,
+    "low": 88.65,
+    "high": 100
+  },
+  "lockMs": {
+    "min": 55,
+    "p50": 55,
+    "p95": 57,
+    "max": 57,
+    "mean": 55.5
+  },
+  "cancelMs": {
+    "min": 52,
+    "p50": 53,
+    "p95": 55,
+    "max": 59,
+    "mean": 53.5
+  },
+  "trials": [
+    {
+      "i": 1,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 52,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 2,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 3,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 4,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 5,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 6,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 7,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 8,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 9,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 10,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 11,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 12,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 13,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 14,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 15,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 16,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 17,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 18,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 19,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 20,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 21,
+      "ok": true,
+      "lockMs": 57,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 22,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 23,
+      "ok": true,
+      "lockMs": 57,
+      "cancelMs": 55,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 24,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 25,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 26,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 52,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 27,
+      "ok": true,
+      "lockMs": 55,
+      "cancelMs": 53,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 28,
+      "ok": true,
+      "lockMs": 56,
+      "cancelMs": 59,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 29,
+      "ok": true,
+      "lockMs": 57,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    },
+    {
+      "i": 30,
+      "ok": true,
+      "lockMs": 57,
+      "cancelMs": 54,
+      "failedError": "InvoiceCancelled"
+    }
+  ]
+}

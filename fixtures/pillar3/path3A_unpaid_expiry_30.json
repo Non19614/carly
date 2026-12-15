@@ -1,0 +1,191 @@
+{
+  "n": 30,
+  "successes": 30,
+  "wilson95": {
+    "p": 100,
+    "low": 88.65,
+    "high": 100
+  },
+  "trials": [
+    {
+      "i": 1,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 2,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 3,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 4,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 5,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 6,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 7,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 8,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 9,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 10,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 11,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 12,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 13,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 14,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 15,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 16,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 17,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 18,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 19,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 20,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 21,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 22,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 23,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 24,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 25,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 26,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 27,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 28,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 29,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    },
+    {
+      "i": 30,
+      "ok": true,
+      "status": "Expired",
+      "payRejected": true
+    }
+  ]
+}

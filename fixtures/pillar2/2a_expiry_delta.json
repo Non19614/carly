@@ -1,0 +1,79 @@
+[
+  {
+    "label": "below_min (MIN-1)",
+    "deltaMs": 9599999,
+    "deltaHours": 2.6667,
+    "invoiceAccepted": false,
+    "invoiceError": {
+      "code": -32000,
+      "message": "final_expiry_delta must be greater than or equal to 9600000"
+    }
+  },
+  {
+    "label": "at_min (160m)",
+    "deltaMs": 9600000,
+    "deltaHours": 2.6667,
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": true,
+    "sendPaymentError": null,
+    "heldOnSeller": true,
+    "heldStatus": "Received"
+  },
+  {
+    "label": "same_day_12h",
+    "deltaMs": 43200000,
+    "deltaHours": 12,
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": true,
+    "sendPaymentError": null,
+    "heldOnSeller": true,
+    "heldStatus": "Received"
+  },
+  {
+    "label": "7_days",
+    "deltaMs": 604800000,
+    "deltaHours": 168,
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": true,
+    "sendPaymentError": null,
+    "heldOnSeller": true,
+    "heldStatus": "Received"
+  },
+  {
+    "label": "max_minus_hub_delta (14d - 4h - 60s)",
+    "deltaMs": 1195140000,
+    "deltaHours": 331.9833,
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": false,
+    "sendPaymentError": {
+      "code": -32000,
+      "message": "Send payment error: Failed to build route, PathFind error: no path found"
+    }
+  },
+  {
+    "label": "at_max (14d) 2-hop",
+    "deltaMs": 1209600000,
+    "deltaHours": 336,
+    "invoiceAccepted": true,
+    "invoiceError": null,
+    "sendPaymentAccepted": false,
+    "sendPaymentError": {
+      "code": -32000,
+      "message": "Send payment error: Failed to build route, PathFind error: no path found"
+    }
+  },
+  {
+    "label": "above_max (14d + 1ms)",
+    "deltaMs": 1209600001,
+    "deltaHours": 336,
+    "invoiceAccepted": false,
+    "invoiceError": {
+      "code": -32000,
+      "message": "final_expiry_delta must be less than or equal to 1209600000"
+    }
+  }
+]

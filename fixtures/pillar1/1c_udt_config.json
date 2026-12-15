@@ -1,0 +1,8 @@
+{
+  "mintTxHash": "0x9ab3e30e388226879231a4fafbc167c1397051b81cee728f4bac4d6bf7be6355",
+  "udt_type_script": {
+    "code_hash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+    "hash_type": "type",
+    "args": "0xb1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000"
+  }
+}

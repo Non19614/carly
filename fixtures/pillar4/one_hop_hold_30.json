@@ -1,0 +1,262 @@
+{
+  "date": "2026-12-15T12:15:24.702Z",
+  "design": "Primary: Hub-hosted seller (1-hop browser WASM -> hub)",
+  "coldStart": {
+    "pageLoadMs": 748,
+    "wasmBootMs": 2961,
+    "buyerTestnetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqgj73vkw89kzqlp0lkl5y8jm5rsuu06rhg2g206y",
+    "fundingMechanism": "L1 CKB cells owned by browser WASM ckbKey (or external JoyID/CCC signer via openChannelWithExternalFunding)",
+    "l1FundingConfirmMs": 26452,
+    "fundedCkb": 10000,
+    "channelOpenConfirmMs": 92361,
+    "channelId": "0xf588cdad4c178693bb6c6181759ff27a58351c5a0c05a206943a55ec97c9014b",
+    "totalColdStartFromFundedWalletMs": 96070,
+    "totalColdStartIncludingFaucetMs": 122522
+  },
+  "wrongPreimageAttack": {
+    "wrongPreimageRejected": true,
+    "wrongPreimageError": {
+      "code": -32000,
+      "message": "Hash mismatch"
+    },
+    "realPreimageSucceeded": true,
+    "realSettleMs": 157
+  },
+  "holdSettle30": {
+    "n": 30,
+    "successes": 30,
+    "failures": 0,
+    "wilson95": {
+      "p": 100,
+      "low": 88.65,
+      "high": 100
+    },
+    "lockMs": {
+      "min": 183,
+      "p50": 188,
+      "p95": 190,
+      "max": 195,
+      "mean": 187.4
+    },
+    "settleMs": {
+      "min": 104,
+      "p50": 105,
+      "p95": 124,
+      "max": 143,
+      "mean": 107.5
+    },
+    "failureDetails": [],
+    "trials": [
+      {
+        "i": 1,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 195,
+        "settleMs": 106
+      },
+      {
+        "i": 2,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 185,
+        "settleMs": 105
+      },
+      {
+        "i": 3,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 190,
+        "settleMs": 105
+      },
+      {
+        "i": 4,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 186,
+        "settleMs": 105
+      },
+      {
+        "i": 5,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 187,
+        "settleMs": 106
+      },
+      {
+        "i": 6,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 189,
+        "settleMs": 105
+      },
+      {
+        "i": 7,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 186,
+        "settleMs": 105
+      },
+      {
+        "i": 8,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 187,
+        "settleMs": 143
+      },
+      {
+        "i": 9,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 183,
+        "settleMs": 105
+      },
+      {
+        "i": 10,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 107
+      },
+      {
+        "i": 11,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 189,
+        "settleMs": 105
+      },
+      {
+        "i": 12,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 105
+      },
+      {
+        "i": 13,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 186,
+        "settleMs": 105
+      },
+      {
+        "i": 14,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 184,
+        "settleMs": 115
+      },
+      {
+        "i": 15,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 104
+      },
+      {
+        "i": 16,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 186,
+        "settleMs": 124
+      },
+      {
+        "i": 17,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 184,
+        "settleMs": 105
+      },
+      {
+        "i": 18,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 187,
+        "settleMs": 104
+      },
+      {
+        "i": 19,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 105
+      },
+      {
+        "i": 20,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 186,
+        "settleMs": 105
+      },
+      {
+        "i": 21,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 105
+      },
+      {
+        "i": 22,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 187,
+        "settleMs": 106
+      },
+      {
+        "i": 23,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 189,
+        "settleMs": 106
+      },
+      {
+        "i": 24,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 189,
+        "settleMs": 105
+      },
+      {
+        "i": 25,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 105
+      },
+      {
+        "i": 26,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 108
+      },
+      {
+        "i": 27,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 185,
+        "settleMs": 105
+      },
+      {
+        "i": 28,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 189,
+        "settleMs": 105
+      },
+      {
+        "i": 29,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 188,
+        "settleMs": 105
+      },
+      {
+        "i": 30,
+        "ok": true,
+        "status": "Success",
+        "lockMs": 190,
+        "settleMs": 106
+      }
+    ]
+  }
+}

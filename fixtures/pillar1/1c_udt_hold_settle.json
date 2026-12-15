@@ -1,0 +1,145 @@
+{
+  "udtChanId": "0x14c88461b6cba89decffa62e1b94fa207d6019017123e97ee4af5388c488697a",
+  "openRes": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "temporary_channel_id": "0x3a1e3fc532157fded62f88363205e72c19df80e4cd8503da973a3e17b4d0e5b5"
+    }
+  },
+  "hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+  "inv": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt1000000001p9rvzth3aelczxzat8lhtuvqhu7fmrk3qf9cjfe9xkel239c599dzvahnp0nyx43rtzwv2cz4dgrwfaemn78dwvfetapkxttjr5sy22xh7gadf7aqaawjsuc7enw5uescgf0apgr2h9t4na7h94fxmsj3ejztykhh42euv99sshtfqpt8tmwd3wz5zmypl0q7sjhnv33cekmcfskfrrnwg27l3wwgktazd5zfc20hvvy7wsytnzxgyljc3g9w6mnv9tpyf02jw9ls0q2grz20y3hr9xqmfsannk9700pn55x94qxlglleemvweq6266thq9x20elg5d7nc7yr55pg9hpgcm0qct47d6ck8kym3jv006l2j0k0kgv7w3tf9r7553qq3q9ddkvlggz8e7ge2fqxsnaqw59vf70x0z7kl45frm5hewmdvh0p2g8nw04zxmxggtu6l977nrkt6pgvhmtx3hxaph2p9rxxqht4rggpy4ucha",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x5f5e100",
+        "signature": "1100050d0d160c1f08080207191e08190a09000610131d000e14050c091e0f060f021e161f151409031b1417190e1b0d0c170f010a0807130e0f1502061b0608080b1c1a1f051e1e1303160b1a01080c171b0b061117061d01170a010503060600170b1503080801",
+        "data": {
+          "timestamp": "0x1a2797cb772",
+          "payment_hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+          "attrs": [
+            {
+              "description": "Pillar 1c UDT hold invoice"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "udt_script": "0x5900000010000000300000003100000025c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb0124000000b1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pay": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+      "payment_preimage": null,
+      "status": "Created",
+      "created_at": "0x1a2797cb776",
+      "last_updated_at": "0x1a2797cb776",
+      "failed_error": null,
+      "fee": "0x0",
+      "custom_records": null
+    }
+  },
+  "held": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt1000000001p9rvzth3aelczxzat8lhtuvqhu7fmrk3qf9cjfe9xkel239c599dzvahnp0nyx43rtzwv2cz4dgrwfaemn78dwvfetapkxttjr5sy22xh7gadf7aqaawjsuc7enw5uescgf0apgr2h9t4na7h94fxmsj3ejztykhh42euv99sshtfqpt8tmwd3wz5zmypl0q7sjhnv33cekmcfskfrrnwg27l3wwgktazd5zfc20hvvy7wsytnzxgyljc3g9w6mnv9tpyf02jw9ls0q2grz20y3hr9xqmfsannk9700pn55x94qxlglleemvweq6266thq9x20elg5d7nc7yr55pg9hpgcm0qct47d6ck8kym3jv006l2j0k0kgv7w3tf9r7553qq3q9ddkvlggz8e7ge2fqxsnaqw59vf70x0z7kl45frm5hewmdvh0p2g8nw04zxmxggtu6l977nrkt6pgvhmtx3hxaph2p9rxxqht4rggpy4ucha",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x5f5e100",
+        "signature": "1100050d0d160c1f08080207191e08190a09000610131d000e14050c091e0f060f021e161f151409031b1417190e1b0d0c170f010a0807130e0f1502061b0608080b1c1a1f051e1e1303160b1a01080c171b0b061117061d01170a010503060600170b1503080801",
+        "data": {
+          "timestamp": "0x1a2797cb772",
+          "payment_hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+          "attrs": [
+            {
+              "description": "Pillar 1c UDT hold invoice"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "udt_script": "0x5900000010000000300000003100000025c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb0124000000b1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+            }
+          ]
+        }
+      },
+      "status": "Received"
+    }
+  },
+  "settle": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {}
+  },
+  "paidInv": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt1000000001p9rvzth3aelczxzat8lhtuvqhu7fmrk3qf9cjfe9xkel239c599dzvahnp0nyx43rtzwv2cz4dgrwfaemn78dwvfetapkxttjr5sy22xh7gadf7aqaawjsuc7enw5uescgf0apgr2h9t4na7h94fxmsj3ejztykhh42euv99sshtfqpt8tmwd3wz5zmypl0q7sjhnv33cekmcfskfrrnwg27l3wwgktazd5zfc20hvvy7wsytnzxgyljc3g9w6mnv9tpyf02jw9ls0q2grz20y3hr9xqmfsannk9700pn55x94qxlglleemvweq6266thq9x20elg5d7nc7yr55pg9hpgcm0qct47d6ck8kym3jv006l2j0k0kgv7w3tf9r7553qq3q9ddkvlggz8e7ge2fqxsnaqw59vf70x0z7kl45frm5hewmdvh0p2g8nw04zxmxggtu6l977nrkt6pgvhmtx3hxaph2p9rxxqht4rggpy4ucha",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x5f5e100",
+        "signature": "1100050d0d160c1f08080207191e08190a09000610131d000e14050c091e0f060f021e161f151409031b1417190e1b0d0c170f010a0807130e0f1502061b0608080b1c1a1f051e1e1303160b1a01080c171b0b061117061d01170a010503060600170b1503080801",
+        "data": {
+          "timestamp": "0x1a2797cb772",
+          "payment_hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+          "attrs": [
+            {
+              "description": "Pillar 1c UDT hold invoice"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "udt_script": "0x5900000010000000300000003100000025c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb0124000000b1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "0324bd65cdae06ae424864f2d0cbb7cab755c3c48e18f10c2dc03448a156b14aa2"
+            }
+          ]
+        }
+      },
+      "status": "Paid"
+    }
+  },
+  "paidPay": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0xd619781001ee50ff08f4492c1d8bea0cb7a5b3c862797aa85e845593f12d76db",
+      "payment_preimage": "0x52b696924985763dc7c5b70eb59c78548ce95d190dc61c717bbbba804ba3aae1",
+      "status": "Success",
+      "created_at": "0x1a2797cb776",
+      "last_updated_at": "0x1a2797cbaad",
+      "failed_error": null,
+      "fee": "0x0",
+      "custom_records": null
+    }
+  }
+}

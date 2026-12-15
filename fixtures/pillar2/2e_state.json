@@ -1,0 +1,194 @@
+{
+  "preimage": "0x7081203db37ed5bc85b9175b4446c5a07b2d4818700e9ed979a7a26857aae891",
+  "hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+  "inv": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt10000000001peqmuswpnckgfw0pnm6vkth8efmhv79dr2puc7p9ee2kj0ljwcjzchr93k4xzmvvtp9pztt0ud68jkprarllchxx6hk48e39kqshyjdzu5rawrta75t75eemnf2krhywkhfaaue8t48ydzcrrd9p95uzqa2039cc7y9m9ys3zwkr26qmmx40cc53gwqkxcd6yc9nn8dhun5gll9tdah78lgnlmqmu5xtmnc0a9mqcefaczwy09jjlyyy9rwj3mv28m9sdsla36qze73aqdva42dj2u0lgh5a3fn723wj8mwc8my6hdnt5c63khprgd5ld30qpyay7ydqdpqc0vlfnm2amvnu586sqlcdp42c00v7cq09uhsz",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x3b9aca00",
+        "signature": "1f1d111a0002191e111d000d0c1d150a0d120a1c0f1f0817141d1109131e0a110e12071b0e18071b041a170d130b14181a1116170103080d141f0d110f0001041d041e040d000d0100180f0c1f09131b0a1d1b0c131c14071a10001f180d01150a180f0f0c1e1800",
+        "data": {
+          "timestamp": "0x1a279796a34",
+          "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+          "attrs": [
+            {
+              "description": "Pillar 2e hub offline mid-hold test"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pay": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+      "payment_preimage": null,
+      "status": "Created",
+      "created_at": "0x1a279796a36",
+      "last_updated_at": "0x1a279796a36",
+      "failed_error": null,
+      "fee": "0xf4240",
+      "custom_records": null
+    }
+  },
+  "gi_before_kill": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "invoice_address": "fibt10000000001peqmuswpnckgfw0pnm6vkth8efmhv79dr2puc7p9ee2kj0ljwcjzchr93k4xzmvvtp9pztt0ud68jkprarllchxx6hk48e39kqshyjdzu5rawrta75t75eemnf2krhywkhfaaue8t48ydzcrrd9p95uzqa2039cc7y9m9ys3zwkr26qmmx40cc53gwqkxcd6yc9nn8dhun5gll9tdah78lgnlmqmu5xtmnc0a9mqcefaczwy09jjlyyy9rwj3mv28m9sdsla36qze73aqdva42dj2u0lgh5a3fn723wj8mwc8my6hdnt5c63khprgd5ld30qpyay7ydqdpqc0vlfnm2amvnu586sqlcdp42c00v7cq09uhsz",
+      "invoice": {
+        "currency": "Fibt",
+        "amount": "0x3b9aca00",
+        "signature": "1f1d111a0002191e111d000d0c1d150a0d120a1c0f1f0817141d1109131e0a110e12071b0e18071b041a170d130b14181a1116170103080d141f0d110f0001041d041e040d000d0100180f0c1f09131b0a1d1b0c131c14071a10001f180d01150a180f0f0c1e1800",
+        "data": {
+          "timestamp": "0x1a279796a34",
+          "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+          "attrs": [
+            {
+              "description": "Pillar 2e hub offline mid-hold test"
+            },
+            {
+              "final_htlc_minimum_expiry_delta": "0x927c00"
+            },
+            {
+              "hash_algorithm": "sha256"
+            },
+            {
+              "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+            }
+          ]
+        }
+      },
+      "status": "Received"
+    }
+  },
+  "gp_before_kill": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+      "payment_preimage": null,
+      "status": "Inflight",
+      "created_at": "0x1a279796a36",
+      "last_updated_at": "0x1a279796a36",
+      "failed_error": null,
+      "fee": "0xf4240",
+      "custom_records": null
+    }
+  },
+  "while_hub_offline": {
+    "hubDown": true,
+    "settleWhileHubDown": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {}
+    },
+    "giWhileDown": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "invoice_address": "fibt10000000001peqmuswpnckgfw0pnm6vkth8efmhv79dr2puc7p9ee2kj0ljwcjzchr93k4xzmvvtp9pztt0ud68jkprarllchxx6hk48e39kqshyjdzu5rawrta75t75eemnf2krhywkhfaaue8t48ydzcrrd9p95uzqa2039cc7y9m9ys3zwkr26qmmx40cc53gwqkxcd6yc9nn8dhun5gll9tdah78lgnlmqmu5xtmnc0a9mqcefaczwy09jjlyyy9rwj3mv28m9sdsla36qze73aqdva42dj2u0lgh5a3fn723wj8mwc8my6hdnt5c63khprgd5ld30qpyay7ydqdpqc0vlfnm2amvnu586sqlcdp42c00v7cq09uhsz",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "1f1d111a0002191e111d000d0c1d150a0d120a1c0f1f0817141d1109131e0a110e12071b0e18071b041a170d130b14181a1116170103080d141f0d110f0001041d041e040d000d0100180f0c1f09131b0a1d1b0c131c14071a10001f180d01150a180f0f0c1e1800",
+          "data": {
+            "timestamp": "0x1a279796a34",
+            "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+            "attrs": [
+              {
+                "description": "Pillar 2e hub offline mid-hold test"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+              }
+            ]
+          }
+        },
+        "status": "Received"
+      }
+    },
+    "gpWhileDown": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+        "payment_preimage": null,
+        "status": "Inflight",
+        "created_at": "0x1a279796a36",
+        "last_updated_at": "0x1a279796a36",
+        "failed_error": null,
+        "fee": "0xf4240",
+        "custom_records": null
+      }
+    }
+  },
+  "after_hub_restart": {
+    "elapsedMs": 11709,
+    "giFinal": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "invoice_address": "fibt10000000001peqmuswpnckgfw0pnm6vkth8efmhv79dr2puc7p9ee2kj0ljwcjzchr93k4xzmvvtp9pztt0ud68jkprarllchxx6hk48e39kqshyjdzu5rawrta75t75eemnf2krhywkhfaaue8t48ydzcrrd9p95uzqa2039cc7y9m9ys3zwkr26qmmx40cc53gwqkxcd6yc9nn8dhun5gll9tdah78lgnlmqmu5xtmnc0a9mqcefaczwy09jjlyyy9rwj3mv28m9sdsla36qze73aqdva42dj2u0lgh5a3fn723wj8mwc8my6hdnt5c63khprgd5ld30qpyay7ydqdpqc0vlfnm2amvnu586sqlcdp42c00v7cq09uhsz",
+        "invoice": {
+          "currency": "Fibt",
+          "amount": "0x3b9aca00",
+          "signature": "1f1d111a0002191e111d000d0c1d150a0d120a1c0f1f0817141d1109131e0a110e12071b0e18071b041a170d130b14181a1116170103080d141f0d110f0001041d041e040d000d0100180f0c1f09131b0a1d1b0c131c14071a10001f180d01150a180f0f0c1e1800",
+          "data": {
+            "timestamp": "0x1a279796a34",
+            "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+            "attrs": [
+              {
+                "description": "Pillar 2e hub offline mid-hold test"
+              },
+              {
+                "final_htlc_minimum_expiry_delta": "0x927c00"
+              },
+              {
+                "hash_algorithm": "sha256"
+              },
+              {
+                "payee_public_key": "02c2475567acb34a23e5cb6f5238a28bf370db85e22fd7326039868200bbeef909"
+              }
+            ]
+          }
+        },
+        "status": "Paid"
+      }
+    },
+    "gpFinal": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "payment_hash": "0x3720fa7fd272014b6de35ff429af372e8aaac1e374ea6b10f14e36863ed2a4bb",
+        "payment_preimage": "0x7081203db37ed5bc85b9175b4446c5a07b2d4818700e9ed979a7a26857aae891",
+        "status": "Success",
+        "created_at": "0x1a279796a36",
+        "last_updated_at": "0x1a27979f86a",
+        "failed_error": null,
+        "fee": "0xf4240",
+        "custom_records": null
+      }
+    }
+  }
+}
