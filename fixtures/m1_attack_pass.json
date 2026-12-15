@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-15T12:33:16.975Z",
+  "milestone": "M1",
+  "api": "http://127.0.0.1:4000",
+  "attacks": {
+    "A1_bounds_check": {
+      "pass": true,
+      "tooShortError": "deliveryWindowMs (9540000ms) is below Fiber protocol minimum of 9600000ms (160 minutes)",
+      "tooLongError": "deliveryWindowMs (1126800000ms) exceeds safe maximum of 1123200000ms (312 hours / 13 days)"
+    },
+    "A2_block_secret_leak_on_invoice": {
+      "pass": true,
+      "error": "SECURITY_VIOLATION: Never send delivery secret S when creating a hold invoice; send only paymentHash = sha256(S)."
+    },
+    "A3_zero_server_secret_while_locked": {
+      "pass": true,
+      "lockMs": 62
+    },
+    "A4_wrong_code_rejected": {
+      "pass": true,
+      "fiberCode": -32000,
+      "error": "Hash mismatch",
+      "statusAfter": "LOCKED"
+    },
+    "A5_missing_code_rejected": {
+      "pass": true,
+      "error": "deliveryCode or preimageHex is required"
+    },
+    "A6_valid_base32_code_settles": {
+      "pass": true,
+      "lockMs": 62,
+      "settleMs": 54
+    },
+    "A7_double_settle_replay_rejected": {
+      "pass": true,
+      "fiberCode": -32000,
+      "error": "Invoice is already paid"
+    },
+    "A8_cancel_and_post_cancel_settle_rejected": {
+      "pass": true,
+      "cancelMs": 3,
+      "postCancelError": "Invoice is already cancelled"
+    },
+    "A9_event_hash_chain_integrity": {
+      "pass": true,
+      "eventCount": 8
+    }
+  },
+  "fiberVersion": "0.10.1"
+}
