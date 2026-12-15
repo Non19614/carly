@@ -4,6 +4,8 @@
 
 ## 1. Primary Topology — One-Hop Hub-Hosted Seller + Browser WASM Buyer
 
+> **Custody Disclosure (`[DISCLOSED]`):** Buyer **locked** funds are **non-custodial**—neither Carly nor the seller can claim them without `S`. Once `S` is revealed and the hold invoice settles, the **seller's settled balance is a hosted balance on Carly's Hub `[DISCLOSED]`** until withdrawn/swept.
+
 Our Pillar 4 feasibility test proved that a browser WASM light node (`@nervosnetwork/fiber-js@0.10.1`) opening a private channel to Carly's Hub cannot route 2-hop payments without trampoline routing (`PathFind error: no path found`), whereas **1-hop payments from Browser WASM → Hub-Hosted Seller** succeeded **30/30 (100%, p50 188ms lock / 105ms settle)** with full cryptographic preimage exclusivity (`Hash mismatch` on wrong preimage).
 
 ```mermaid
@@ -80,7 +82,26 @@ Measured in [one_hop_hold_30.json](file:///Users/mac/Desktop/Hackathons/ckb%20/f
 
 ---
 
-## 5. Sponsor & Infrastructure Parts Table
+## 5. Seller Protection Design Note (Open Decision — Trade-Offs Only)
+
+> **Status: OPEN DESIGN DECISION.** Do not implement a seller-protection policy until one or more options below are chosen.
+
+**The Buyer-Withholds-Code Risk:**
+Because Carly's core hold-invoice loop gives the buyer exclusive custody of delivery secret `S` (`H = sha256(S)`), a malicious or negligent buyer can impose two distinct losses on an honest seller:
+1. **Dispatch griefing / no-show:** The buyer locks funds, the seller packs and pays a dispatch rider, and the buyer disappears or refuses delivery until `final_expiry_delta` expires and the full hold auto-refunds.
+2. **Take-and-withhold (free-item attack):** The buyer receives the parcel at the doorstep (or via a third-party rider/security guard) and refuses to reveal `S`, letting the TLC expire so the buyer keeps both the item and the refunded funds.
+
+Pure Fiber hold invoices cannot cryptographically prove physical handover. Below are three design options and what each costs the buyer:
+
+| Option | How It Works | What It Protects Seller Against | What It Costs the Buyer | Protocol / Operational Trade-Off |
+| --- | --- | --- | --- | --- |
+| **A. Non-refundable dispatch deposit** | Split checkout into a small Stage-1 hold (`H₁`, shipping/dispatch fee) settled before rider pickup, and a Stage-2 goods hold (`H₂`) settled on doorstep reveal of `S₂` (reuses M5 staged holds). | Covers forward + reverse shipping on no-shows/griefing. Does **not** prevent take-and-withhold on the item value (`H₂`). | **Unprotected prepayment loss on `H₁`:** if a scam seller never dispatches (or ships a fake item), the buyer permanently loses the deposit. Adds a second unlock step to checkout. | Preserves strict Invariant 1 on `H₂`, but weakens "zero money at risk before delivery" on `H₁`. |
+| **B. Handover evidence from a delivery partner** | A contracted logistics/dispatch partner verifies physical handover (photo, recipient OTP, or rider scan) and releases a co-custodied preimage or triggers settlement as an oracle. | Directly mitigates take-and-withhold at the doorstep if the rider withholds the parcel until handover is recorded. | **Breaks or weakens Invariant 1 (buyer preimage exclusivity):** buyer must trust the delivery partner not to collude with the seller or trigger settlement for a wrong/damaged item. | Introduces a trusted third party (oracle/custodian) and restricts sellers to integrated courier networks rather than arbitrary Lagos riders. |
+| **C. Public withheld-code record** | Keep strict buyer-only `S`, and record expired holds where the seller submitted dispatch proof on a public hash-chained ledger keyed by buyer identity/pubkey (extending M7). Sellers check buyer expiry rate before shipping. | Deters repeat griefers and serial withholders over time. Does **not** stop a first-time attacker using a fresh burner wallet (sybil). | **Privacy & false-positive reputation risk:** buyers either link purchases to a persistent pseudonymous history (or face seller rejection on fresh wallets) and risk unfair negative marks when a seller never actually delivered. | Preserves strict Invariant 1 and zero third-party custody, but cannot cryptographically distinguish "seller never delivered" from "buyer withheld `S`". |
+
+---
+
+## 6. Sponsor & Infrastructure Parts Table
 
 | Layer | Technology | Live vs Mock |
 | --- | --- | --- |
