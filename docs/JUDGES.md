@@ -4,7 +4,7 @@
 
 > **One-sentence invariant:** Neither Carly nor the seller can claim locked funds without the buyer's delivery code `S` (`sha256(S) == payment_hash`); wrong codes fail, cancellation refunds immediately, and unrevealed codes expire and refund automatically.
 > **Custody Disclosure (`[DISCLOSED]`):** Buyer **locked** funds are **non-custodial**; once settled, the **seller's settled balance is a hosted balance on our Hub `[DISCLOSED]`** until withdrawn.
-> **Seller Protection Defaults:** Option A (**Dispatch Deposit**, M4) + Option C (**Public Withheld-Code Record**) are defaults; Option B (single-code without deposit) is opt-in and explicitly labelled **`[WEAKER]`**.
+> **Seller Protection Defaults:** Option A (**Dispatch Deposit**, M4 — buyer-held `S₁` hold or seller-held upfront delivery fee) + Option C (**Public Withheld-Code Record**) are defaults; Option B (**Courier-Evidence-Only Release**) is opt-in and explicitly labelled **`[WEAKER — TRUSTS COURIER EVIDENCE]`**.
 
 ---
 

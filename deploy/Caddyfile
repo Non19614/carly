@@ -1,0 +1,33 @@
+# Carly VPS Reverse Proxy (Caddy — Automatic HTTPS + COOP/COEP + TLS WebSocket to fnn Hub)
+# Replace {$CARLY_DOMAIN} with your domain (e.g. carly.yourdomain.com)
+
+{$CARLY_DOMAIN} {
+    encode gzip zstd
+
+    # Required for SharedArrayBuffer / @nervosnetwork/fiber-js WASM multithreading
+    header {
+        Cross-Origin-Opener-Policy "same-origin"
+        Cross-Origin-Embedder-Policy "require-corp"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Carly Escrow API (includes per-IP rate limits & /api/health uptime log)
+    handle /api/* {
+        reverse_proxy 127.0.0.1:4000
+    }
+
+    # TLS WebSocket proxy to fnn v0.10.1 Hub P2P WebSocket listener (port 8238)
+    # Browser WASM nodes connect to: /dns4/{$CARLY_DOMAIN}/tcp/443/wss/p2p/<HUB_PEER_ID>
+    handle /fiber-ws* {
+        uri strip_prefix /fiber-ws
+        reverse_proxy 127.0.0.1:8238
+    }
+
+    # Static Vite production build of Carly Web App
+    handle {
+        root * /opt/carly/web/dist
+        try_files {path} /index.html
+        file_server
+    }
+}

@@ -202,7 +202,9 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
   const tFund0 = Date.now();
   let bal = await client.getBalanceSingle(lock);
   if (bal === 0n) {
-    await api("POST", "/api/faucet", { address: addr });
+    const fundRes = await api("POST", "/api/faucet", { address: addr });
+    coldStartState.channelStrategy = `Funding source: ${fundRes.source || "testnet-faucet"}`;
+    onUpdate();
     for (let i = 0; i < 60; i++) {
       bal = await client.getBalanceSingle(lock);
       if (bal > 0n) break;
@@ -299,7 +301,7 @@ async function renderCreateView() {
           <label>Seller Protection Mode</label>
           <select name="protectionMode">
             <option value="A+C" selected>Default: Dispatch Deposit (M4) + Public Withheld-Code Record (Recommended)</option>
-            <option value="B">Opt-in: Single-Code Mode [WEAKER — No Dispatch Deposit]</option>
+            <option value="B">Opt-in: Courier-Evidence-Only Mode [WEAKER — Trusts Courier Evidence]</option>
           </select>
         </div>
         <div class="btn-row">
@@ -447,6 +449,11 @@ async function renderBuyerView(orderId) {
             </div>
             <div class="btn-row">
               <button class="btn btn-warn" id="btn-pay-demo">Lock ${order.amountCkb} CKB via [DEMO HOSTED BUYER NODE]</button>
+              ${
+                !wasmReadyChannel
+                  ? `<button class="btn btn-info" id="btn-instant-plus-bg">Instant Lock + Open My Browser Wallet in Background</button>`
+                  : ""
+              }
             </div>
           `
           }
@@ -550,6 +557,33 @@ async function renderBuyerView(orderId) {
         } catch (err) {
           stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
           btnPayDemo.disabled = false;
+        }
+      };
+    }
+
+    const btnInstantBg = document.getElementById("btn-instant-plus-bg");
+    if (btnInstantBg) {
+      btnInstantBg.onclick = async () => {
+        const stEl = document.getElementById("pay-status");
+        btnInstantBg.disabled = true;
+        stEl.innerHTML = `<div class="banner banner-info">Locking instantly via [DEMO HOSTED BUYER NODE] and opening your own browser WASM channel in background...</div>`;
+        // Fire background browser WASM channel setup; auto-switch to browser wallet when ready!
+        runPasskeyAndPreopenChannel(() => {
+          if (coldStartState.step === 3 && wasmReadyChannel) {
+            walletMode = "browser";
+          }
+          render();
+        }).catch((e) => {
+          coldStartState.error = e.message;
+        });
+        try {
+          await api("POST", `/api/orders/${order.id}/invoice`, { paymentHash: secret.paymentHashHex });
+          const { order: locked } = await api("POST", `/api/orders/${order.id}/demo-buyer-pay`);
+          Object.assign(order, locked);
+          render();
+        } catch (err) {
+          stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          btnInstantBg.disabled = false;
         }
       };
     }

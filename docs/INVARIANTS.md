@@ -28,7 +28,9 @@ Every Carly invariant is defined as **(1) Rule**, **(2) Enforcement Layer**, and
   3. Lock 30 holds at `final_expiry_delta = 9,600,000 ms` (160 min), never reveal `S`, never cancel → All 30 TLCs must auto-expire and refund buyer. *(Running live in background: `scripts/pillar3-tlc-expire-160m.mjs`.)*
 
 ## Invariant 4 — Seller Protection Defaults & Staged Escrow Independence (M4 Dispatch Deposit + M5 Milestones)
-- **Rule:** Carly's default seller protection combines **Option A (Dispatch Deposit — moved into M4)** and **Option C (Public Withheld-Code Record on `/verify`)**; **Option B (single-code honor mode without deposit)** is opt-in and explicitly labelled **`[WEAKER — NO DISPATCH DEPOSIT]`**. In every multi-stage escrow (Stage 1 Dispatch Deposit `S₁` + Stage 2 Delivery `S₂`, or service milestones), revealing `S₁` settles **only** Stage 1 (`H₁ = sha256(S₁)`) and **never** unlocks Stage 2 (`H₂ = sha256(S₂)`), because `S₁` and `S₂` are independent CSPRNG secrets.
+- **Rule:** Carly's default seller protection combines **Option A (Dispatch Deposit — moved into M4)** and **Option C (Public Withheld-Code Record on `/verify`)**; **Option B (Courier-Evidence-Only Release)** is opt-in and explicitly labelled **`[WEAKER — TRUSTS COURIER EVIDENCE]`**.
+  - **Dispatch-deposit secret custody (`S₁`):** If the **buyer** holds `S₁` and reveals it on dispatch confirmation (prior to final inspection `S₂`), Stage 1 is a conditional dispatch hold; if the **seller** holds `S₁` (settling immediately on dispatch without buyer reveal), Stage 1 is explicitly modeled as an **upfront non-refundable delivery-fee payment**, not an escrow.
+  - In every multi-stage escrow (`H₁ = sha256(S₁)` + `H₂ = sha256(S₂)`), revealing `S₁` settles **only** Stage 1 and **never** unlocks Stage 2.
 - **Enforcement:** Distinct `payment_hash` values (`H₁ ≠ H₂`) and separate Fiber hold invoices per stage.
 - **Attacking Test:** Lock Stage 1 (`H₁`) and Stage 2 (`H₂`) → reveal `S₁` and settle Stage 1 → attempt `settle_invoice(H₂, S₁)` → **Must fail** with `-32000 Hash mismatch`; Stage 2 must remain `Received` until `S₂` is revealed or Stage 2 is cancelled/expired.
 
@@ -52,21 +54,11 @@ Every Carly invariant is defined as **(1) Rule**, **(2) Enforcement Layer**, and
 
 ---
 
-## Seller Protection Design Note (Boundary of Invariant 1 — Open Decision)
-
-> **Status: OPEN DESIGN DECISION.** Listed for trade-off review only; no option is selected yet.
+## Seller Protection Design Decision (Adopted Defaults: A + C; Opt-in: B `[WEAKER]`)
 
 **Invariant Boundary (Buyer-Withholds-Code Risk):**
-Invariant 1 (*Delivery-Code Preimage Exclusivity*) guarantees that no seller or hub can claim locked funds without the buyer's secret `S`. The symmetric exposure is that **nothing in Fiber's TLC prevents a buyer from withholding `S` after the seller incurs dispatch costs—or after physical handover—and waiting for `final_expiry_delta` to auto-refund the full hold.**
+Invariant 1 (*Delivery-Code Preimage Exclusivity*) guarantees that no seller or hub can claim locked funds without the buyer's secret `S`. At handover, the **buyer inspects the item first, then reveals `S`** (if the buyer refuses `S` after inspecting, the rider keeps the item). To protect sellers against dispatch no-shows and serial withholders:
 
-Any mitigation trades off against buyer protection, buyer privacy, or Invariant 1 itself:
-
-1. **Non-refundable dispatch deposit (Stage-1 `H₁` settled at dispatch + Stage-2 `H₂` settled at delivery):**
-   - *Seller benefit:* Recovers shipping/RTO cost on no-shows; leaves item value (`H₂`) still exposed to take-and-withhold.
-   - *Cost to buyer:* Buyer absorbs **irrecoverable prepayment risk** on `H₁` if the seller never ships or ships a fraudulent item, plus extra checkout friction.
-2. **Handover evidence from a delivery partner (rider/courier oracle):**
-   - *Seller benefit:* Mitigates doorstep take-and-withhold by gating parcel release on courier-attested handover.
-   - *Cost to buyer:* **Weakens or violates Invariant 1**—buyer loses sole control of `S` and must trust the delivery partner not to collude with the seller or settle on a wrong/damaged item; locks out independent riders.
-3. **Public withheld-code record (buyer expiry/withhold history on M7 hash-chained log):**
-   - *Seller benefit:* Deters repeat abusers by letting sellers inspect a buyer's historical expiry rate before shipping; ineffective against fresh sybil/burner wallets.
-   - *Cost to buyer:* **Privacy loss and false-positive risk**—requires a persistent buyer identifier (new wallets face friction/refusal), and an honest buyer whose seller never delivered can be unfairly flagged because the protocol cannot prove physical non-delivery.
+- **Default — Option A (Dispatch Deposit, M4):** Small Stage 1 payment covers shipping/RTO. If the buyer holds `S₁` (revealed at dispatch), it is a conditional dispatch hold; if the seller holds `S₁` (settling upfront at dispatch), it is explicitly modeled as an **upfront non-refundable delivery-fee payment**, not an escrow.
+- **Default — Option C (Public Withheld-Code Record, M7):** Expired/withheld-code orders are recorded on the public hash-chained log so sellers can inspect buyer expiry history before shipping.
+- **Opt-In — Option B (Courier-Evidence-Only Release `[WEAKER — TRUSTS COURIER EVIDENCE]`):** Allows settlement gated on courier handover evidence; explicitly labelled weaker because it weakens Invariant 1 by trusting the courier not to collude with the seller.

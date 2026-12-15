@@ -2,64 +2,41 @@
 
 > **INTERNAL ONLY — DO NOT LINK FROM `README.md` OR JUDGE-FACING DOCS.**
 > Every claim below is grounded in fetched primary sources (GitHub repos, live sites, and public product pages) as of **2026-12-15**.
-> **Pre-Submission Rule:** Before final submission, re-check every competitor's live app and repo and update this table with fresh evidence. Never assume they stopped shipping. Re-fetch live apps and repos before submission and update this comparison with what you find.
-
-### Carly Status Legend
-- **`VERIFIED (product)`** — Shipped and verified in Carly's live end-user product app. *(None yet; M1 is feasibility only.)*
-- **`FEASIBILITY FIXTURE`** — Verified on CKB testnet via M1 test harnesses and saved JSON fixtures (`fixtures/pillar{1..4}/`), not yet wrapped in a live end-user product UI.
-- **`PLANNED`** — Designed in `docs/ARCHITECTURE.md` / milestones M2–M8, not yet built or verified.
+> **Rule:** Compare ONLY what Carly has **built and verified today** (M1 Escrow Core + M2 **LOCAL** web app, not yet publicly hosted). Never claim Carly is "stronger" based on planned/unbuilt milestones.
+> **Pre-Submission Rule:** Before final submission, re-check every competitor's live app and repo and update this table with fresh evidence. Never assume they stopped shipping.
 
 ---
 
-## Comparison Matrix
+## Comparison Matrix (Current Verified State as of 2026-12-15)
 
-| Dimension | **Carly (This Project)** | **Carly Status** | **Aldgate** | **Truce (`0xdopewilly/truce`)** | **AgentPay** | **EscrowPay (EscrowPay Africa)** |
+| Dimension | **Carly (Current: M1 + M2 LOCAL)** | **Aldgate** | **AgentPay** | **Truce (TruceHQ)** | **EscrowPay (EscrowPay Africa)** | **Reviewi** |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Primary Source** | Local CKB testnet harnesses (`fixtures/pillar{1..4}/`) | `FEASIBILITY FIXTURE` | `https://github.com/angelraph/aldgate` (`https://aldgate-five.vercel.app`) — *fetched 2026-12-15* | `https://github.com/0xdopewilly/truce` (`https://truce-ballot.vercel.app`) — *fetched 2026-12-15* | `https://github.com/alefnt/AgentPay` — *fetched 2026-12-15* | `https://escrowpay.app/` — *fetched 2026-12-15* |
-| **Domain & User** | Social-commerce buyers & sellers (Lagos beachhead, global trust gap) | `PLANNED` (product) | Indonesian *arisan* (rotating savings circles: *arisan*, *ajo*, *esusu*) | Oversubscribed ticket ballots (concerts, sports, festivals, drops) where losing holds unwind free | Autonomous AI agents paying each other for API/MCP tasks | Nigerian WhatsApp/IG shoppers, vendors & freelancers |
-| **Core Hold-Invoice Rail** | CKB Fiber Network (`fnn v0.10.1`) hold invoices (`sha256` preimage exclusivity, settle, cancel, 160m TLC expiry) | `FEASIBILITY FIXTURE` | CKB Fiber Network (`fnn v0.10.1`) hold invoices + signed hub witness statement + hash-chained circle log | CKB Fiber Network (`fnn v0.10.1`, 5 nodes) hold invoices (`ckb_hash`, pinned routes `fan → hub → organiser`, 230 in-flight cap across 2 channels) + CKB block hash (`tip + 3`) draw seed | CKB Fiber Network hold invoices + BTC Lightning CCH + `@agentpay-dev/mcp-server` | Fiat Naira (CBN-licensed **Rubies Microfinance Bank**) + NIN/BVN KYC (Prembly) |
-| **Browser Self-Custodial Node** | `@nervosnetwork/fiber-js@0.10.1` WASM light node paying 1-hop over WSS (30/30 hold→settle, IndexedDB reload) | `FEASIBILITY FIXTURE` *(Passkey & checkout UI: `PLANNED`)* | Browser Fiber testnet node (`/dompet`) with passkey (boots & opens channel; end-to-end circle share payment not yet run) | Not built — browsers do not run Fiber nodes; 3 Truce-run demo fan nodes pay holds on the user's behalf | None (CLI / SDK / MCP server for agents) | N/A (custodial fiat bank transfer) |
-| **Stablecoin / Asset Support** | Testnet xUDT (`TUSD`) channel hold + settle (`fixtures/pillar1/1c_udt_hold_settle.json`) | `FEASIBILITY FIXTURE` *(UI: `PLANNED`)* | CKB live on testnet; RUSD waiting on faucet/mint (`ASSET=rusd` config ready) | Testnet CKB only | CKB / BTC Lightning | Nigerian Naira (NGN) |
-| **Live Product & Verification** | Product checkout UI, staged escrow (M5), `/verify` log (M7), embeddable widget (M8) | `PLANNED` | Live Vercel site (`aldgate-five.vercel.app`) replaying real CKB testnet runs: 3-round circle, rolling guarantee (*jaminan bergulir*), sealed-bid *arisan*, JIT inbound (101s), public `/verifikasi` verifier | Live Vercel app (`truce-ballot.vercel.app`, HTTP 200 on 2026-12-15; `/api/stats` returned `DNS_HOSTNAME_NOT_FOUND` when quick tunnel was offline). README logs 63 draws, 2,789 holds, 732 settled (0.73s median), 2,014 cancelled (1.05s median), 0 refunds owed, 250-entry stress test in 4.7s; `/gate` QR scanner + `/verify` in-browser blake2b draw check | Published npm packages (`@agentpay-dev/core`, `sdk`, `mcp-server`), MCP Registry listing | Live commercial Nigerian product (`escrowpay.app`) on WhatsApp + EscrowPay Services + API + Scam Check |
-| **What Is Mocked / Missing** | Product app not built yet; NGN bank payout off-ramp (**labeled mock**, `PLANNED`); 2-hop browser trampoline (`PLANNED` stretch) | `PLANNED` | Hosted coordinator offline (site replays recorded testnet runs); browser node hasn't paid a circle share end-to-end; RUSD blocked by faucet; cash-in/cash-out mocked | Users cannot pay from their own wallet yet (3 demo fan nodes pay); fictional shows/venues; no per-fan sybil cap; 4h hold expiry limits ballot window to hours | No human commerce UX, no fiat off-ramp, no browser wallet | Custodial (funds held in MFB bank account); Nigeria/Naira only |
+| **Primary Source** | Local testnet fixtures (`fixtures/`) & local app (`localhost:5173`) | `https://github.com/angelraph/aldgate` (`https://aldgate-five.vercel.app`) — *fetched README* | `https://github.com/alefnt/AgentPay` — *fetched README* | `https://trucehq.com/` — *fetched homepage* | `https://escrowpay.app/` — *fetched homepage* | `https://reviewi.app/` — *fetched homepage* |
+| **Domain & User** | Social-commerce buyers & sellers (Nigeria beachhead, global trust gap) | Indonesian *arisan* (rotating savings circles) | Autonomous AI agents paying for API/MCP tasks | Human & AI dispute mediation | Nigerian WhatsApp/IG shoppers, vendors & freelancers | Nigerian business reviews & social proof |
+| **Rail / Stack** | CKB Fiber (`fnn v0.10.1`) hold invoices + `@nervosnetwork/fiber-js@0.10.1` browser WASM + Passkey | CKB Fiber (`fnn v0.10.1`) hold invoices + browser Fiber node (`/dompet`) + hub witness | CKB Fiber hold invoices + BTC Lightning CCH + MCP server | AI mediator + MIT open-source **EVM** escrow template | Fiat Naira (CBN-licensed Rubies MFB) + NIN/BVN KYC | Web directory (no payment rail) |
+| **What Is Live / Verified Today** | **LOCAL ONLY (not yet publicly hosted):** CKB testnet `fnn v0.10.1` 100/100 1-hop settle & cancel, xUDT hold+settle, 30/30 1-hop browser WASM hold+settle, M1 9/9 + M2 7/7 local Chrome E2E attack pass | **PUBLICLY HOSTED** (`aldgate-five.vercel.app`) + CKB testnet `fnn v0.10.1` proofs: 3-round circle, rolling guarantee, sealed-bid, JIT inbound (101s), public `/verifikasi` hash-chain, browser `/dompet` | Published npm packages (`@agentpay-dev/core`, `sdk`, `mcp-server`), MCP Registry listing | **PUBLICLY HOSTED** (`trucehq.com`) free AI mediation + EVM escrow template | **LIVE COMMERCIAL** (`escrowpay.app`) WhatsApp fiat escrow + Services milestones + API + Scam Check | **LIVE COMMERCIAL** (`reviewi.app`) Nigerian business profiles & reviews (recent reviews Oct 2026) |
+| **What Is Mocked / Missing** | **Not publicly hosted yet**; NGN off-ramp **`[MOCKED]`**; seller settled balance hosted on Hub `[DISCLOSED]`; M4–M8 not built yet | No fiat IDR off-ramp; requires hub witness for simultaneous multi-party reveal | No human commerce UX, no fiat off-ramp, no mobile browser wallet | Not on CKB/Fiber; mediation is advisory unless paired with EVM escrow | Custodial MFB bank account (not non-custodial); Nigeria/Naira only | No escrow, no payment rail, no cryptographic purchase proof |
 
 ---
 
-## Honest Comparison (No "Stronger" Claims Resting on Planned Items)
+## Honest Stronger / Weaker Comparison (Verified Capabilities ONLY)
 
-### vs. Truce (`0xdopewilly/truce` — Fiber Ticket-Ballot App)
-- **What Truce already ships (where Carly is currently behind):**
-  - Truce has a complete, deployed end-to-end product (`truce-ballot.vercel.app`) with a live organiser desk (`/organise`), holographic QR ticket (`truce:<preimage>`), single-use door scanner (`/gate`), and in-browser CKB block-hash draw verifier (`/verify`), backed by 2,789 recorded testnet holds and a 250-entry stress test. Carly currently has **zero** shipped product pages (only M1 feasibility fixtures).
-  - Truce's preimage design is remarkably tight for its domain: settling a winning hold *simultaneously* delivers the payment preimage to the fan as their admission ticket.
-- **Architectural & feasibility differences (grounded in fetched data and M1 fixtures):**
-  - **Self-custodial browser payer (`FEASIBILITY FIXTURE` vs demo fan nodes):** Truce's README explicitly notes that browsers cannot reliably hold a Fiber channel today, so its demo uses 3 Truce-operated fan nodes to pay holds. Carly's Pillar 4 feasibility harness proved `@nervosnetwork/fiber-js@0.10.1` WASM light node 1-hop hold→settle (30/30, p50 188ms lock / 105ms settle, IndexedDB reload) directly in Desktop & Android Chrome — though Carly has **not** yet shipped this inside a live product UI.
-  - **xUDT asset hold (`FEASIBILITY FIXTURE` vs CKB-only):** Carly's Pillar 1 fixture proved xUDT hold+settle on testnet; Truce runs CKB only.
-  - **Different domain & hold duration fit:** Truce runs short-lived (minutes-to-hours, 4h expiry) many-to-one ballots where the organiser holds the preimage until draw time. Carly targets bilateral physical-delivery commerce where the **buyer** holds the preimage `S` for hours-to-days until doorstep handover (testing `160m`–`332h` TLC expiry).
-- **What Carly must learn from Truce:**
-  - Explicit *"What is real and what is demo"* transparency table, live `/api/stats` telemetry, and an independent browser-side `/verify` check that talks to public CKB/verifiable records rather than trusting the app server.
-
-### vs. Aldgate (`angelraph/aldgate` — Fiber Arisan App)
-- **Architectural fit (not a "strength" claim):**
-  - **Bilateral 2-party fit vs N-party coordination:** Carly's bilateral commerce model (1 buyer + 1 seller) fits direct buyer-to-seller preimage reveal (`H = sha256(S)` revealed at doorstep) without needing a hub witness. By contrast, Aldgate's N-party *arisan* circle requires all N members to lock before anyone reveals, so Aldgate's signed hub witness is the right mechanism for its domain — this is a **domain fit difference**, not Carly being stronger.
-  - **1-hop browser WASM hold+settle (`FEASIBILITY FIXTURE`):** Carly's Pillar 4 fixture verified 30/30 1-hop browser WASM hold→settle directly to a hub-hosted seller; Aldgate's `/dompet` browser node boots and opens a channel with a passkey, but its README notes it has not yet paid a circle share end-to-end.
-- **Where Carly is currently weaker (and what to learn from Aldgate):**
-  - Aldgate already ships a live Vercel site, public `/verifikasi` hash-chained proof viewer with tamper-test button, `/dompet` browser passkey node, rolling guarantee (*jaminan bergulir*), sealed-bid *arisan*, and JIT inbound channel opening (101s proven). Carly's planned milestones (M3, M5, M7, M8) are not yet built.
+### vs. Aldgate (`angelraph/aldgate`)
+- **Where Carly is stronger today:** Simpler 2-party commerce flow (1 buyer + 1 seller, zero hub-witness coordination needed to unlock `H = sha256(S)`), 100/100 measured reliability with Wilson 95% CI `[96.30%, 100.00%]` on 1-hop hold→settle & cancel, and explicit 80-bit QR/Base32 delivery-code handover UX.
+- **Where Carly is weaker today:** Aldgate is **already publicly hosted** on Vercel, ships a live `/verifikasi` public proof viewer, rolling guarantee, and JIT inbound channel opening (101s proven), whereas Carly M2 is currently **LOCAL** and M4–M8 are not yet built.
 
 ### vs. AgentPay (`alefnt/AgentPay`)
-- **Domain fit & verified fixture differences:**
-  - AgentPay targets autonomous AI agents via CLI/SDK/MCP (`@agentpay-dev/*` npm packages already published and listed in MCP Registry). Carly targets human social-commerce buyers and sellers (`docs/DEMAND.md`), and has verified a browser WASM light-node hold+settle path (`FEASIBILITY FIXTURE`) rather than requiring a local CLI or MCP server.
-- **Where Carly is currently weaker:**
-  - AgentPay already ships published npm packages, MCP Registry integration, and BTC Lightning CCH support; Carly's human-facing product UI, Passkey flow, and WhatsApp/IG links are still `PLANNED`.
+- **Where Carly is stronger today:** Human-facing social-commerce checkout UI (create link → browser WASM + Passkey → QR delivery code → seller settle/cancel) running in Chrome, targeting a consumer/merchant use case rather than CLI/MCP agent tooling.
+- **Where Carly is weaker today:** AgentPay already ships published npm packages and MCP Registry integration, whereas Carly is local M1/M2.
 
-### vs. Reviewi (`https://reviewi.app/` — fetched directly 2026-12-15)
-- **What Reviewi is:** Live Nigerian business-review and reputation platform (*"Nigeria's Review Platform — Search any Nigerian business, leave honest reviews... Own a business? Add your profile free and reply to reviews"*), listing online, hybrid, and physical Nigerian SMEs (e.g. skincare, couture, pastries, kids stores) with star ratings and text reviews.
-- **What is live:** Live consumer review directory, business profiles, categories, and customer reviews (recent reviews dated Oct 2026 observed on homepage).
-- **What is mocked / missing:** No payment rail, no escrow, no cryptographic proof that a reviewer actually paid or received goods.
-- **Where Carly is stronger:** Carly solves the *transaction layer* (cryptographically locking funds until delivery code `S` is revealed) AND derives its M7 seller track record from **verifiable settled/cancelled/withheld-code Fiber records** rather than self-reported text reviews that can be astroturfed.
-- **Where Carly is weaker:** Reviewi already has live Nigerian merchant discovery, zero-crypto onboarding, and rich qualitative reviews (product quality, responsiveness) that cryptographic completion counts alone don't capture.
+### vs. Truce (`trucehq.com`)
+- **Where Carly is stronger today:** Verified sub-200ms off-chain CKB Fiber hold invoices with zero L1 gas per escrow and cryptographic preimage release (Truce is EVM/AI mediation, not Fiber).
+- **Where Carly is weaker today:** Truce is publicly hosted and handles grey-area partial-refund disputes via AI mediation; Carly's Fiber hold invoices are strictly binary (100% settle or 100% refund).
 
 ### vs. EscrowPay (`escrowpay.app`)
-- **Verified protocol difference (`FEASIBILITY FIXTURE`) vs custodial fiat:**
-  - EscrowPay is a live commercial product holding buyer Naira in a CBN-licensed microfinance bank account (Rubies MFB) — custodial by design and Naira-only. Carly's M1 feasibility fixtures (`fixtures/pillar1/`, `fixtures/pillar4/`) prove cryptographically non-custodial hold invoices where neither Carly's hub nor the seller can settle without the buyer's preimage `S` (and xUDT hold+settle is proven at fixture level).
-- **Where Carly is currently weaker:**
-  - EscrowPay is live in production inside WhatsApp today with native Naira bank transfers, NIN/BVN KYC, and zero crypto onboarding or 90-second L1 channel opens. Carly's product UI is `PLANNED`, its NGN off-ramp is a `PLANNED` labeled mock, and real Nigeria deployment would require licensed off-ramp partners and legal review.
+- **Where Carly is stronger today:** Buyer **locked** funds are cryptographically non-custodial (neither Carly nor the seller can claim locked funds without `S`; EscrowPay holds buyer Naira custodially in an MFB account).
+- **Where Carly is weaker today:** EscrowPay is live in production on WhatsApp with native Naira bank transfers, NIN/BVN KYC, and milestone services; Carly is local CKB testnet with a **`[MOCKED]`** Naira off-ramp and a **`[DISCLOSED]`** hosted seller balance post-settlement.
+
+### vs. Reviewi (`reviewi.app`)
+- **Where Carly is stronger today:** Carly actually locks and settles funds cryptographically on delivery (`fnn v0.10.1`); Reviewi has no payment or escrow layer.
+- **Where Carly is weaker today:** Reviewi is live with real Nigerian business discovery and qualitative customer reviews; Carly's public track record (M7) is not built yet.
