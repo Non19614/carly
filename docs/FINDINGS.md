@@ -78,3 +78,12 @@ Empirical, surprising, or undocumented platform behaviours discovered while runn
   - `open_channel` → `ChannelReady` L1 confirmation: **`92,361 ms`** (~92.4s)
   - Total cold-start from already-funded wallet: **`96,070 ms`** (~96.1s); warm reload from IndexedDB takes ~`2.5s`.
 - **Buyer-side funding:** Funded by L1 CKB / xUDT cells owned by the browser node's `ckbKey` (or an external wallet such as JoyID/CCC via `openChannelWithExternalFunding`).
+
+## 15. `send_payment` Random Shadow-Route Expiry Padding (160m Hold Padded to 38–139 Hours!)
+- **What we ran (`scripts/pillar3-tlc-expire-160m.mjs`, 2026-12-15, `fixtures/pillar3/path3B_tlc_expire_30.json`):** Locked 30 parallel holds on `buyer -> hub -> seller` with `final_expiry_delta = 9,600,000 ms` (160 min) and waited **210 minutes (3.5 hours)** without calling `settle_invoice` or `cancel_invoice`.
+- **What actually happened:** **`0/30` refunded at `+210m`** (Wilson 95% CI `[0.00%, 11.35%]`) — all 30 remained `Inflight` / `Received`!
+- **Root cause verified directly from `list_channels.pending_tlcs`:** Even though `get_invoice` confirmed `final_htlc_minimum_expiry_delta: 0x927c00` (160 min), `buyer`'s `send_payment` did not cap `tlc_expiry_limit` (which defaults to `MAX_PAYMENT_TLC_EXPIRY_LIMIT = 14 days` in `payment.rs:118`). `fnn`'s router added **randomized privacy padding** to each TLC's actual `expiry` timestamp—observed values across the first 5 holds ranged from **`+38.0 hours` (`0x1a281ed0068`) to `+138.67 hours` (`0x1a297622924`, 5.78 days)**!
+- **Implication for Carly (CRITICAL):**
+  1. Never promise a buyer an exact auto-refund time based solely on `new_invoice.final_expiry_delta`!
+  2. Buyer's `send_payment` call **MUST explicitly pass `tlc_expiry_limit`** (tightly bounding `final_expiry_delta + hop_deltas`) to prevent `fnn` from randomly padding a 3-hour escrow into a 5-day lock!
+  3. Carly's UI should read and display the **actual TLC `expiry` timestamp** from `list_channels` (not just the requested `final_expiry_delta`) so UX copy is 100% honest.

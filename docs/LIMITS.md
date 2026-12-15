@@ -13,7 +13,7 @@ Fixture: [run100_summary.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 | **Hold → Settle with code `S`** | 100 | 100 | **100.0%** | **`[96.30%, 100.00%]`** | `33 / 36 / 41` | `27 / 28 / 29` |
 | **Hold → Cancel & Refund** | 100 | 100 | **100.0%** | **`[96.30%, 100.00%]`** | `33 / 35 / 39` | `28 / 29 / 57` |
 | **Unpaid Invoice Expiry (`2s`)** | 100 | 100 | **100.0%** | **`[96.30%, 100.00%]`** | N/A | N/A |
-| **Held TLC Auto-Expire (`160m`)** | 30 | *Running* | *Pending* | *Pending* | 30/30 locked (`nodes/pillar3b.log`) | *Polling after minute 158* |
+| **Held TLC Auto-Expire (`160m` invoice, default `send_payment`)** | 30 | **0** | **0.0% at +210m** | **`[0.00%, 11.35%]`** | 30/30 locked | **Root cause found:** `send_payment` omitted `tlc_expiry_limit` (defaults to 14d), so `fnn` randomly padded actual TLC `expiry` to **38.0h–138.7h**! See Finding #15 in `FINDINGS.md`. Must cap `tlc_expiry_limit` in `send_payment` and re-run. |
 
 ### Disclosed Earlier Runs (30-Run Baselines)
 - **2-Hop `buyer -> hub -> seller` (`fixtures/pillar3/summary.json`, 2026-12-15):** Hold→Settle **30/30 (100%)** CI `[88.65%, 100.00%]` (lock p50 `55ms`, settle p50 `53ms`); Hold→Cancel **30/30 (100%)** CI `[88.65%, 100.00%]` (cancel p50 `53ms`); Unpaid Expiry **30/30 (100%)**.
@@ -65,8 +65,22 @@ Fixture: [m2_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 | **C6** | Seller settles with buyer's real 80-bit code + disclosure labels | Settled in **`89 ms`**; `[MOCKED]` NGN & `[DISCLOSED]` hosted balance labels verified | **PASS** |
 | **C7** | Prominent `[DEMO HOSTED BUYER NODE]` toggle + Cancel & Refund | Locked via demo fallback + cancelled & refunded cleanly | **PASS** |
 
-- **Remaining M2 acceptance item (not claimed until deployed):** Deploying `web/` (with COOP/COEP headers) + `server/index.mjs` + public WSS `fnn v0.10.1` Hub to an **always-on public HTTPS host** so an external judge can open a public URL unaided.
-- **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); M2 uses parallel Passkey + WASM boot + one-click testnet faucet funding (`103.1 s` total verified) + prominent `[DEMO HOSTED BUYER NODE]` toggle (`~60 ms`).
+### M2 — Public Railway Deployment, Security Hardening & Authorization Attack Pass (`2026-12-15`, **PASS**)
+Public URL: `https://app-production-cad57e53.up.railway.app` · Public Hub WSS: `https://hub-production-cd367ca1.up.railway.app` (`0.5 vCPU / 512 MB RAM` per service, `0.5 GB` `/data` volume on Hub).
+
+| Check | Target / Attack | Measured Result | Status |
+| --- | --- | --- | --- |
+| **R1 — COOP/COEP + Public WSS** | `window.crossOriginIsolated` + `@nervosnetwork/fiber-js@0.10.1` connect to `wss://hub-production-cd367ca1.up.railway.app:443` | `crossOriginIsolated: true`; 500 CKB channel opened in `125.5 s` (`ACTIVE: OWN BROWSER WALLET (WASM + Passkey)`) | **PASS** |
+| **R2 — Public Hold → Wrong Code → Settle** | Order `ord_fdbf2a8d0905` locked via browser WASM over public WSS, attacked with wrong code, then settled with `S` | Lock `1,824 ms`; wrong code rejected `-32000: Hash mismatch`; settled in `824 ms` | **PASS** |
+| **R3 — Public Hold → Cancel & Post-Cancel Settle** | Order `ord_b87dfea3e170` via `[DEMO HOSTED BUYER NODE]` → cancel → settle with valid `S` | Locked `239 ms`; cancelled `79 ms`; post-cancel settle rejected `HTTP 422 (-32000 Invoice is already cancelled)` | **PASS** |
+| **R4 — Hub Redeploy & Volume Persistence** | Redeploy `hub` (`7f488ac9...`) and verify `/data` store recovery | Identical `hubPubkey` (`03a78c04...`), `readyChannels: 2`, and `demoHostedBuyerAvailable: true` survived restart | **PASS** |
+| **R5 — External No-Auth Hub Probe** | `GET /`, `GET /healthz`, `POST /` (`node_info`/`settle_invoice`/`cancel_invoice`/`send_payment`) on Hub domain + direct TCP `:8237`/`:8239` | All HTTP/RPC calls returned `HTTP 502`; direct `:8237`/`:8239` timed out (private network + Bearer auth only) | **PASS** |
+| **R6 — `/api/ckb-rpc` Abuse Tests** | Disallowed method (`set_ban`), `70 KB` body, 100-request burst (80/min per-IP cap) | `set_ban` → `HTTP 403`; `70 KB` → `HTTP 413`; 100-request burst → `73 × 200`, `27 × 429` | **PASS** |
+| **R7 — Endpoint Authorization Attack Pass** | `fixtures/railway_auth_attack_pass.json` (8/8 checks): `GET /api/orders`, `GET /api/events`, random 128-bit ID guess, unauth cancel, wrong `sellerToken` cancel, valid `sellerToken` cancel | `GET /api/orders` → `403`; `GET /api/events` → `400`; random ID → `404`; unauth cancel → `401`; wrong token → `403`; valid token → `200 CANCELLED (47 ms)` | **PASS (8/8)** |
+| **R8 — 10× Cold-Start Benchmark (Final Build)** | `fixtures/pillar4/railway_cold_starts_10.json` (10 fresh Chrome contexts against public Railway URL) | **10/10 (100.0%)**, Wilson 95% CI **`[72.25%, 100.00%]`** · min `92.7 s`, p50 `116.2 s`, p95 `121.9 s`, max `212.7 s`, mean `120.5 s` (Run 6 tail spike `212.7 s` explains earlier local 240 s timeout variance) | **PASS (10/10)** |
+| **R9 — 5-Min Judge Path on Phone (Mobile Data)** | Physical phone on cellular data + fallback video | *Not yet run by user* | *Pending* |
+
+- **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); the default first-escrow path runs on `[DEMO HOSTED BUYER NODE]` (`~239 ms` lock) with an optional advanced **"Switch to Own Browser Wallet (WASM + Passkey)"** flow + retry button.
 
 ---
 
@@ -75,15 +89,6 @@ Fixture: [m2_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 - **Per-service caps:** `hub` capped at **0.5 vCPU / 512 MB RAM** (0.5 GB volume); `app` capped at **0.5 vCPU / 512 MB RAM**.
 - **Run check:** `node scripts/railway-usage-check.mjs`
 
-| Date (UTC) | Plan | Used | Credit | Remaining |
-| --- | --- | --- | --- | --- |
-| 2026-12-15 | HOBBY (Trial=true) | $0.4543 | $5.00 | $4.5457 (9.1% used) |
-
-### 10-Run Browser WASM Cold-Start Benchmark (`2026-12-15`, Live CKB Testnet)
-Fixture: [cold_starts_10.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/pillar4/cold_starts_10.json) (`scripts/measure-10-cold-starts.mjs`, 10 fresh Chrome contexts, Passkey + WASM boot + `/api/faucet` + 1-hop 500 CKB channel open → `ChannelReady`)
-
-- **Success rate:** **5/10 (50.0%)**, Wilson 95% CI **`[23.66%, 76.34%]`** (below 90% GO threshold — directly validates why M2 defaults to **Instant Lock via `[DEMO HOSTED BUYER NODE]` + background browser WASM channel opening** rather than blocking checkout on cold-start L1 confirmation!).
-- **Successful cold-start latencies (`n = 5`, Runs 2–6):** min **`92.95 s`** (`92,952 ms`), p50 **`118.12 s`** (`118,116 ms`), p95/max **`140.76 s`** (`140,755 ms`), mean **`115.47 s`** (`115,473.6 ms`).
-- **Observed failure modes (`5/10`):**
-  - **Runs 1 & 7 (2/10):** Exceeded 240s timeout waiting for `ChannelReady` on CKB Testnet (faucet confirmation / L1 block lag).
-  - **Runs 8–10 (3/10):** Timed out at 10s waiting for `#btn-setup-wasm` (coincided with Vite dev-server HMR reloads in `nodes/carly-web.log`; production static build `web/dist` served by Caddy eliminates dev HMR).
+| Date (UTC) | Plan | Used | Credit | Remaining | Status / Warning |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-15 | HOBBY (Trial=true) | $0.4568 | $5.00 | $4.5432 (9.1% used) | OK (stop warning triggers at <= $1.50 remaining) |

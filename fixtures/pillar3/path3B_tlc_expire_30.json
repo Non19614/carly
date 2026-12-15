@@ -1,8 +1,17 @@
 {
-  "status": "RUNNING",
+  "status": "COMPLETED",
   "startedAt": "2026-12-15T12:15:22.381Z",
+  "completedAt": "2026-12-15T15:45:51.526Z",
   "finalExpiryDeltaMs": 9600000,
+  "n": 30,
   "lockedCount": 30,
+  "refunded": 0,
+  "wilson95": {
+    "p": 0,
+    "low": 0,
+    "high": 11.35
+  },
+  "refundElapsedMinutes": null,
   "holds": [
     {
       "i": 1,
