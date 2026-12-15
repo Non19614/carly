@@ -106,4 +106,14 @@ export class FiberClient {
   async getPayment(paymentHash) {
     return this.call("get_payment", [{ payment_hash: paymentHash }]);
   }
+
+  async openChannel({ pubkey, fundingAmountHex, publicChannel = false }) {
+    return this.call("open_channel", [
+      {
+        pubkey,
+        funding_amount: fundingAmountHex,
+        public: publicChannel,
+      },
+    ]);
+  }
 }

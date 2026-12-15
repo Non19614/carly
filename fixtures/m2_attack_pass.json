@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-15T12:53:10.592Z",
+  "milestone": "M2",
+  "url": "http://localhost:5173/",
+  "checks": {
+    "C1_coop_coep_and_live_fiber": {
+      "pass": true,
+      "crossOriginIsolated": true
+    },
+    "C2_seller_pay_safely_link": {
+      "pass": true,
+      "orderId": "ord_33b1b7b63080"
+    },
+    "C3_passkey_and_browser_wasm_channel_open": {
+      "pass": true,
+      "coldStartMs": 103093
+    },
+    "C4_browser_wasm_lock_and_zero_prereveal_leak": {
+      "pass": true,
+      "lockUiMs": 300,
+      "deliveryCodeFormat": "80-bit CARLY-XXXX-XXXX-XXXX-XXXX + QR PNG",
+      "preRevealApiPostsChecked": 3,
+      "secretLeaked": false
+    },
+    "C5_wrong_code_rejected_in_ui": {
+      "pass": true,
+      "message": "Invariant Held! Fiber rejected wrong code with -32000: Hash mismatch. Funds remain LOCKED."
+    },
+    "C6_real_code_settle_and_disclosures": {
+      "pass": true,
+      "settleUiMs": 89
+    },
+    "C7_demo_hosted_buyer_toggle_and_cancel": {
+      "pass": true,
+      "orderId2": "ord_243ebe714b58"
+    }
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+  ]
+}

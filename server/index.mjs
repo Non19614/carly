@@ -145,6 +145,31 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { events: escrowService.getEvents() });
     }
 
+    // Hub-funded buyer channel (testnet onboarding: Hub opens 500 CKB channel to fresh browser node)
+    if (req.method === "POST" && p === "/api/hub/open-buyer-channel") {
+      const body = await readJsonBody(req);
+      if (!body.buyerPubkey || !/^[0-9a-fA-F]{66}$/.test(body.buyerPubkey)) {
+        return sendJson(res, 400, { error: "Valid 33-byte compressed buyerPubkey (66 hex chars) required" });
+      }
+      const amountHex = body.fundingAmountHex || "0xba43b7400"; // 500 CKB default
+      const result = await sellerFiber.openChannel({
+        pubkey: body.buyerPubkey,
+        fundingAmountHex: amountHex,
+        publicChannel: false,
+      });
+      return sendJson(res, 200, { ok: true, temporaryChannelId: result.temporary_channel_id, fundingAmountHex: amountHex });
+    }
+
+    // Hub pushes testnet starter grant (200 CKB) to buyer's browser node once channel is ready
+    if (req.method === "POST" && p === "/api/hub/push-starter") {
+      const body = await readJsonBody(req);
+      if (!body.invoice || typeof body.invoice !== "string") {
+        return sendJson(res, 400, { error: "Buyer Fiber invoice required" });
+      }
+      const result = await sellerFiber.sendPayment(body.invoice);
+      return sendJson(res, 200, { ok: true, paymentHash: result.payment_hash, status: result.status });
+    }
+
     // Testnet faucet helper for one-click funding (M2/M3 cold-start UX)
     if (req.method === "POST" && p === "/api/faucet") {
       const body = await readJsonBody(req);

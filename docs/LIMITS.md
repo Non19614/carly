@@ -51,3 +51,19 @@ Fixture: [m1_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 | **A7** | Replay `/settle` with valid `S` a second time | Rejected by `fnn` | HTTP `422`, `fiberCode: -32000`, `Invoice is already paid` | **PASS** |
 | **A8** | Cancel order, then call `/settle` with VALID `S` | Cancel succeeds; post-cancel settle rejected | Cancelled in `3 ms`; post-cancel settle rejected (`Invoice is already cancelled`) | **PASS** |
 | **A9** | Recompute SHA-256 hash chain over `GET /api/events` | Every `prevHash` and `entryHash` matches | 8/8 events verified intact | **PASS** |
+
+### M2 — Seller Pay-Safely Link & Unaided Judge Browser Flow (`2026-12-15`, **PASS — 7/7 Local E2E**)
+Fixture: [m2_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/m2_attack_pass.json) (real Chrome, live CKB Testnet `fnn v0.10.1` + `@nervosnetwork/fiber-js@0.10.1`)
+
+| Check ID | Verification / Attack | Measured Result | Status |
+| --- | --- | --- | --- |
+| **C1** | COOP/COEP (`crossOriginIsolated`) + live Fiber health | `crossOriginIsolated: true`, `Fiber v0.10.1` live | **PASS** |
+| **C2** | Seller creates WhatsApp/IG Pay-Safely link (`#/`) | Order `ord_33b1b7b63080` created with `/pay/:id` & `/seller/:id` | **PASS** |
+| **C3** | Judge Passkey + WASM boot + 1-click faucet + 1-hop channel open | `ChannelReady` in **`103,093 ms` (103.1 s)** end-to-end | **PASS** |
+| **C4** | Browser WASM 10 CKB lock + QR/80-bit code + network sniffer | Locked in **`300 ms`**; QR PNG + 80-bit `CARLY-XXXX-XXXX-XXXX-XXXX` rendered; **0 pre-reveal leaks of `S`** | **PASS** |
+| **C5** | Seller UI *"Judge Proof: Try Wrong Code"* attack | `fnn` rejected with `-32000: Hash mismatch`; funds stayed `LOCKED` | **PASS** |
+| **C6** | Seller settles with buyer's real 80-bit code + disclosure labels | Settled in **`89 ms`**; `[MOCKED]` NGN & `[DISCLOSED]` hosted balance labels verified | **PASS** |
+| **C7** | Prominent `[DEMO HOSTED BUYER NODE]` toggle + Cancel & Refund | Locked via demo fallback + cancelled & refunded cleanly | **PASS** |
+
+- **Remaining M2 acceptance item (not claimed until deployed):** Deploying `web/` (with COOP/COEP headers) + `server/index.mjs` + public WSS `fnn v0.10.1` Hub to an **always-on public HTTPS host** so an external judge can open a public URL unaided.
+- **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); M2 uses parallel Passkey + WASM boot + one-click testnet faucet funding (`103.1 s` total verified) + prominent `[DEMO HOSTED BUYER NODE]` toggle (`~60 ms`).

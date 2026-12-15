@@ -38,6 +38,14 @@ export function decodeDeliveryCode(codeOrHex) {
     return trimmed.toLowerCase();
   }
   const cleaned = trimmed.toUpperCase().replace(/^CARLY-/, "").replace(/[^A-Z2-9]/g, "");
+  // 80-bit grouped Base32 manual code (16 Base32 chars = 80 bits CSPRNG -> S = sha256("carly-v1:" + cleaned))
+  if (cleaned.length === 16) {
+    for (const ch of cleaned) {
+      if (BASE32_ALPHABET.indexOf(ch) === -1) throw new Error(`Invalid character '${ch}' in delivery code`);
+    }
+    return "0x" + crypto.createHash("sha256").update(`carly-v1:${cleaned}`).digest("hex");
+  }
+  // Legacy / full 256-bit Base32 code (52 chars -> 32 bytes)
   let bits = 0;
   let value = 0;
   const bytes = [];
@@ -52,17 +60,23 @@ export function decodeDeliveryCode(codeOrHex) {
     }
   }
   if (bytes.length !== 32) {
-    throw new Error(`Invalid delivery code length (decoded ${bytes.length} bytes, expected 32 bytes)`);
+    throw new Error(
+      `Invalid delivery code length (expected 16-char 80-bit code, 52-char 256-bit code, or 64-hex preimage)`
+    );
   }
   return "0x" + Buffer.from(bytes).toString("hex");
 }
 
 export function generateDeliverySecret() {
-  const bytes = crypto.randomBytes(32);
-  const preimageHex = "0x" + bytes.toString("hex");
-  const paymentHashHex = "0x" + crypto.createHash("sha256").update(bytes).digest("hex");
-  const deliveryCode = encodeDeliveryCode(bytes);
-  return { preimageHex, paymentHashHex, deliveryCode };
+  // 80-bit CSPRNG entropy (10 bytes = 16 Base32 chars, 2^80 ~= 1.2e24 search space)
+  // Manual fallback: CARLY-XXXX-XXXX-XXXX-XXXX; QR primary: preimageHex (S = sha256("carly-v1:" + code))
+  const raw10 = crypto.randomBytes(10);
+  const deliveryCode = encodeDeliveryCode(raw10); // CARLY-XXXX-XXXX-XXXX-XXXX
+  const cleaned = deliveryCode.replace(/^CARLY-/, "").replace(/-/g, "");
+  const preimageBytes = crypto.createHash("sha256").update(`carly-v1:${cleaned}`).digest();
+  const preimageHex = "0x" + preimageBytes.toString("hex");
+  const paymentHashHex = "0x" + crypto.createHash("sha256").update(preimageBytes).digest("hex");
+  return { preimageHex, paymentHashHex, deliveryCode, entropyBits: 80 };
 }
 
 export function sha256Hex(hex32) {
