@@ -6,7 +6,7 @@ Buyers lock payment in a CKB Fiber hold invoice (`H = sha256(S)`) where only the
 
 **[Live app ↗](https://carly-escrow.vercel.app)** · **[Public /verify ↗](https://carly-escrow.vercel.app/#/verify)** · **[Judges dashboard ↗](https://carly-escrow.vercel.app/#/how-it-works)**
 
-**Team Carly:** Emmanuel Olagbemisoye (Odun) — solo builder, Lagos, Nigeria.
+**Team Carly:** Emmanuel Olagbemisoye Software Developer — solo builder, Lagos, Nigeria.
 
 ![Carly buyer dispatch slip locked with QR code and 80-bit release stub](docs/screenshots/buyer-checkout.png)
 
@@ -41,8 +41,9 @@ Everything below works logged out on the live CKB Testnet deployment.
 | Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve (`400 min` cap on a `160 min` window); all 30 holds refunded at `262.7 min` on wakeup after `fnn`'s expiry safety margin tripped. |
 | `test TUSD` xUDT hold invoices pass 5/5 asset/preimage attacks and 60/60 settle/cancel runs | Verified on local CKB Testnet `fnn` nodes; public Railway Hub currently runs native CKB channels only. |
 | In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. |
+| Full 6-step judge flow verified on a physical phone over mobile data (`R9`, `https://carly-escrow.vercel.app`) | Tested by the builder on cellular data (`2026-12-17`); independent outside-tester sample is still `n=0`. |
 
-- **Built but not observed:** Public Railway Hub `test TUSD` channel and the physical phone-on-mobile-data field run (R9) are not yet observed.
+- **Built but not observed:** Public Railway Hub `test TUSD` channel is not yet provisioned (local CKB Testnet `test TUSD` channel is verified `60/60`).
 - **Deliberately absent:** No fiat/Naira custody, no real bank off-ramp, no short numeric PINs (brute-forceable offline), no arbitrary N-milestone escrow (M5), and no embeddable store `<script>` widget (M8).
 - **Open work:** Provisioning a `test TUSD` channel on the public Railway Hub, standalone watchtower for long-offline browser tabs, 2-hop `trampoline_hops` routing, and legal review with a licensed Nigerian off-ramp partner.
 

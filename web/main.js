@@ -1717,17 +1717,28 @@ async function renderSellerView(orderId, urlToken = "") {
     }
 
     const fb = document.getElementById("seller-feedback");
+    let toastTimer = null;
+    const showSellerToast = (cls, html) => {
+      if (!fb) return;
+      if (toastTimer) clearTimeout(toastTimer);
+      fb.innerHTML = `<div class="banner ${cls}"><span>${html}</span><button type="button" class="toast-close" aria-label="Dismiss">&times;</button></div>`;
+      const closeBtn = fb.querySelector(".toast-close");
+      if (closeBtn) closeBtn.onclick = () => { fb.innerHTML = ""; };
+      if (cls !== "banner-info") {
+        toastTimer = setTimeout(() => { if (fb) fb.innerHTML = ""; }, 7000);
+      }
+    };
     const btnSettle = document.getElementById("btn-settle");
     if (btnSettle) {
       btnSettle.onclick = async () => {
         const val = document.getElementById("code-input").value.trim();
-        fb.innerHTML = `<div class="banner banner-info">Submitting preimage to fnn settle_invoice...</div>`;
+        showSellerToast("banner-info", "Verifying buyer's release code...");
         try {
           const { order: settled } = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val });
           Object.assign(order, settled);
           render();
         } catch (err) {
-          fb.innerHTML = `<div class="banner banner-danger"><strong>Rejected by Fiber:</strong> ${err.message}</div>`;
+          showSellerToast("banner-danger", `<strong>Rejected:</strong> ${err.message}`);
         }
       };
     }
@@ -1735,11 +1746,11 @@ async function renderSellerView(orderId, urlToken = "") {
     if (btnWrong) {
       btnWrong.onclick = async () => {
         const fakeCode = encodeBase32Grouped(crypto.getRandomValues(new Uint8Array(10)));
-        fb.innerHTML = `<div class="banner banner-info">Attacking fnn settle_invoice with wrong code <code>${fakeCode}</code>...</div>`;
+        showSellerToast("banner-info", `Testing wrong code <code>${fakeCode}</code>...`);
         try {
           await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: fakeCode });
         } catch (err) {
-          fb.innerHTML = `<div class="banner banner-ok"><strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${err.message}</code>. Funds remain <strong>LOCKED</strong>.</div>`;
+          showSellerToast("banner-ok", `<strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${err.message}</code>. Funds remain <strong>LOCKED</strong>.`);
         }
       };
     }
@@ -1747,16 +1758,16 @@ async function renderSellerView(orderId, urlToken = "") {
     if (btnCancel) {
       btnCancel.onclick = async () => {
         if (!sellerToken) {
-          fb.innerHTML = `<div class="banner banner-danger">Seller capability token required to cancel. Open the private Seller Link generated when this order was created.</div>`;
+          showSellerToast("banner-danger", "Seller capability token required to cancel. Open the private Seller Link generated when this order was created.");
           return;
         }
-        fb.innerHTML = `<div class="banner banner-info">Calling fnn cancel_invoice (authenticated with seller capability token)...</div>`;
+        showSellerToast("banner-info", "Voiding slip & refunding buyer...");
         try {
           const { order: cancelled } = await api("POST", `/api/orders/${order.id}/cancel`, {}, { "X-Carly-Seller-Token": sellerToken });
           Object.assign(order, cancelled);
           render();
         } catch (err) {
-          fb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          showSellerToast("banner-danger", err.message);
         }
       };
     }

@@ -1349,6 +1349,41 @@ code {
 .banner-warn { background: var(--stamp-tint); color: var(--stamp); }
 .banner-danger { background: var(--stamp-tint); color: var(--stamp); }
 
+/* Floating toast for seller feedback — never shifts layout or forces scroll */
+#seller-feedback:not(:empty) {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  z-index: 100;
+  pointer-events: auto;
+}
+#seller-feedback .banner {
+  margin: 0;
+  box-shadow: 0 4px 20px rgba(24, 32, 40, 0.14);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  animation: rise-soft 180ms var(--ease-out) both;
+}
+.toast-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.toast-close:hover {
+  opacity: 1;
+}
+
 .tabs {
   display: flex;
   gap: 8px;
