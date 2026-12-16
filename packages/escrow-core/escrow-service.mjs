@@ -417,10 +417,10 @@ export class EscrowService {
       if (!ch) return;
       const localBal = BigInt(ch.local_balance || "0");
       const remoteBal = BigInt(ch.remote_balance || "0");
-      const buffer = 20_0000_0000n; // 20 CKB reserve
+      const buffer = 10_0000_0000n; // 10 CKB reserve
       if (localBal >= neededShannons + buffer) return;
       const avail = remoteBal > buffer ? remoteBal - buffer : 0n;
-      if (avail < neededShannons) return;
+      if (avail < 1_0000_0000n) return;
       const maxRebal = 800_0000_0000n; // up to 800 CKB per off-chain rebalance
       const rebal = avail > maxRebal ? maxRebal : avail;
       const preimage = "0x" + crypto.randomBytes(32).toString("hex");
@@ -437,7 +437,7 @@ export class EscrowService {
       for (let i = 0; i < 40; i++) {
         const check = await this.demoBuyerFiber.listChannels();
         const updated = (check || []).find((c) => c.channel_id === ch.channel_id);
-        if (updated && BigInt(updated.local_balance || "0") >= neededShannons) break;
+        if (updated && BigInt(updated.local_balance || "0") > localBal) break;
         await new Promise((r) => setTimeout(r, 100));
       }
     } catch (e) {

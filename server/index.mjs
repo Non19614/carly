@@ -689,10 +689,18 @@ const server = http.createServer(async (req, res) => {
         const info = await sellerFiber.nodeInfo();
         const channels = await sellerFiber.listChannels();
         let demoReady = false;
+        let demoBuyerLiquidity = null;
         if (demoBuyerFiber) {
           try {
             const dChs = await demoBuyerFiber.listChannels();
-            demoReady = dChs.some((c) => c.state?.state_name === "ChannelReady" && BigInt(c.local_balance || 0) > 0n);
+            const readyList = dChs.filter((c) => c.state?.state_name === "ChannelReady" && !c.funding_udt_type_script);
+            demoReady = readyList.length > 0;
+            demoBuyerLiquidity = {
+              readyChannels: readyList.length,
+              localCkb: +(readyList.reduce((s, c) => s + Number(BigInt(c.local_balance || "0")), 0) / 1e8).toFixed(2),
+              remoteCkb: +(readyList.reduce((s, c) => s + Number(BigInt(c.remote_balance || "0")), 0) / 1e8).toFixed(2),
+              pendingTlcs: readyList.reduce((s, c) => s + (c.pending_tlcs?.length || 0), 0),
+            };
           } catch {}
         }
         const hubVolumeUsage = await fetchHubVolumeUsage();
@@ -720,6 +728,7 @@ const server = http.createServer(async (req, res) => {
           hubWsMultiaddr: resolveHubWsMultiaddr(info),
           readyChannels: channels.filter((c) => c.state?.state_name === "ChannelReady").length,
           demoHostedBuyerAvailable: demoReady,
+          demoBuyerLiquidity,
           hubVolumeUsage,
           hubVolumeAlert,
           openOrders: openCounts.total,
