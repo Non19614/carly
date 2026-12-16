@@ -68,3 +68,22 @@ When buyers refuse to prepay strangers, merchants rely on Cash/Pay-on-Delivery (
 2. **Local fiat off-ramp fit:** Nigeria's beachhead thesis relies on USD-stablecoin holding + Naira off-ramp demand; this is **unproven** in India (free instant UPI), UK (Faster Payments), and US (cards).
 3. **Doorstep delivery-code handover with third-party riders:** Unproven in field trials whether Lagos dispatch riders and buyers reliably inspect and exchange code `S` at handover (especially when packages are left with security/relatives).
 4. **Zero-arbitration tolerance:** Pure Fiber hold invoices are binary (100% settle or 100% refund); market tolerance for zero-arbiter "wrong item" disputes is unproven globally.
+
+---
+
+## Second Market: Indonesia (Primary Sources Only)
+
+Global social-commerce trust friction is not unique to Nigeria. Indonesia shows the same informal chat-to-COD pattern at scale:
+
+| Source | Primary URL | Exact Figure / Finding | Tag | Caveat |
+| :--- | :--- | :--- | :---: | :--- |
+| **BPS — Statistik E-Commerce 2022** (Badan Pusat Statistik, pub. Dec 2022) | [bps.go.id](https://www.bps.go.id/id/publication/2022/12/19/d215899e13b89e516caa7a44/statistik-e-commerce-2022.html) | Survey of **15,677 businesses** across Indonesia; majority are informal sellers using instant messaging and social media, and **Cash on Delivery (COD)** is the most frequently used payment method. | `DIRECT` | 2022 survey covering 2021 business activity. **No primary Indonesian COD failure-rate figure exists** in BPS data (we deliberately exclude the 15–25% failed-COD claim circulated in secondary blogs). |
+| **US Commercial Service (ITA) — Indonesia eCommerce Guide** | [trade.gov](https://www.trade.gov/country-commercial-guides/indonesia-ecommerce) | Forecasts Indonesia's social commerce market to reach **USD 22 billion in GMV by 2028**, driven by Instagram, TikTok, WhatsApp, and live-commerce channels. | `PROXY` | Market-size forecast (GMV), not a direct fraud-rate measurement. |
+| **MicroSave Consulting (MSC) — Social Commerce Sellers in Indonesia (Sep 2025)** | [microsave.net](https://www.microsave.net/2025/09/11/the-landscape-and-financial-access-of-social-commerce-sellers-in-indonesia/) | Documents **off-platform transactions and operational/trust friction** among Indonesian MSME social sellers (chatting in messaging apps, manual bank-transfer screenshot checks, manual logistics, ghosting buyers, and zero platform dispute safeguards). | `DIRECT` | Qualitative/survey research on MSME social sellers; no national COD failure-rate percentage reported. |
+
+---
+
+## Why Would a Lagos Buyer or Vendor Hold a Digital Dollar? (IMF Primary Source)
+
+- **IMF — "Stablecoins in Nigeria" (Jun 2026):** [imf.org](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria) reports approximately **\$59 billion** in crypto-asset inflows to Nigeria between **July 2023 and June 2024**, and notes that Nigeria has accounted for **about 60%** of sub-Saharan Africa's stablecoin inflows since 2019.
+- **Phase 1 beachhead reality:** Carly does **not** assume everyday Lagos buyers hold volatile CKB. Phase 1 starts with cross-border and high-ticket Lagos vendors who already hold dollar stablecoins, using a Fiber stablecoin channel (`xUDT`). **Honest boundary:** Carly today is **CKB Testnet only** — mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed Nigerian off-ramp partner, **none of which are built in this demo**.

@@ -16,3 +16,5 @@ data/
 web/dist/
 .vercel
 .env*
+
+.local-fnn/
