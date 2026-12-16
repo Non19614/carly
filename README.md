@@ -74,7 +74,11 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 ## The problem: global social-commerce trust gap
 
-Social-commerce buyers in Instagram and WhatsApp DMs face the same broken choice worldwide: prepay a stranger and risk a scam, or ask for cash on delivery and get refused because sellers lose dispatch fees on no-shows.
+My neighbour bought a pair of sneakers from an Instagram page. When they were delivered, they looked very different from what he saw online. He reached out to the vendor and the seller just said nothing could be done and he should manage it.
+
+It happened to me too. I saw an ad for a T-shirt and paid upfront. The seller told me it was my size, but it wasn't. In the end I just gave the T-shirt away because it was useless to me.
+
+Neither of us was scammed in the "seller ran away" way. We paid first, and after that we had no power. The seller already had the money, so there was no reason to help us.
 
 - **US:** Online shopping scams were the #1 social-media scam category in 2025 (**over 40%** of victims ordered after a social ad; **\$95M+** reported losses — [FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
 - **UK:** Lloyds Bank claims data shows **68%** of purchase scams started on Meta platforms in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)) and **over 70%** in 2025 ([Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
@@ -89,7 +93,11 @@ They would not. Phase 1 starts with cross-border and high-ticket Lagos vendors w
 
 ## Why Fiber & architecture
 
-Instead of a custodian holding funds, Carly maps the dispatch slip to **CKB Fiber hold invoices** (`new_invoice` with `payment_hash` only, `hash_algorithm: "sha256"`), an in-browser **WASM light node** (`@nervosnetwork/fiber-js@0.10.1`), native **xUDT stablecoin channels** (`test TUSD`), and a **CKB Testnet L1 anchor** for the audit log.
+With a hold invoice, the money leaves the buyer but doesn't reach the seller yet. It sits locked, and only the buyer holds the code that releases it.
+
+So the buyer inspects the parcel first. If it's the right shoe or the right size, they give the rider the code and the seller gets paid. If it isn't, they don't give the code, and the money goes back to them. The buyer has the power at the exact moment I didn't have it.
+
+Fiber matters here because the lock is enforced by the payment itself. Carly and the seller can't release the money without the buyer's code. I tested this: a wrong code is rejected with `Hash mismatch`.
 
 ```mermaid
 flowchart LR
@@ -112,12 +120,16 @@ flowchart LR
 
 ## What I built & measured
 
-Everything below was run on live **CKB Testnet (`fnn v0.10.1`)** and backed by raw fixtures:
+I built Carly, a Pay-Safely link that a seller sends in a DM. The buyer locks payment, gets a QR code and a delivery code, and gives it to the rider only after inspecting the parcel. It runs live on CKB Testnet, with a real Fiber node running inside the buyer's browser. I also added a small dispatch deposit for the seller's rider costs, a public record anyone can check, and tests for the attacks I could think of (**300 of 300** holds succeeded on the public hub — [`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
 
-- **300/300** public Railway Hub browser-WASM holds settled or cancelled cleanly ([`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
-- **30/30** unrevealed 1-hop holds auto-refunded under our capped TLC ceiling without force-closing ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
-- **60/60** stablecoin xUDT (`test TUSD`) holds settled/cancelled plus **5/5** wrong-asset & preimage attacks blocked on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)).
-- **360 px + 4× CPU + 4 Mbps throttled live E2E** passed on `https://carly-five.vercel.app` (`0 px` overflow, local bad-code rejection with `0` Fiber calls, `#/seller` list, 5 buyer states, `wa.me` shares, code recovery), plus a physical iPhone 14 Pro Max Safari mobile-data run (`R9`).
+What still doesn't work, in plain words:
+
+- There is no Naira conversion or bank cash-out. Testnet CKB has no fiat value, and no real money reaches a bank account.
+- It's testnet only. I haven't run real money through it.
+- A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
+- After a sale, the seller's settled balance stays on my hub — seller withdrawal is not built.
+
+Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded under our capped TLC ceiling ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)), **60/60** stablecoin xUDT (`test TUSD`) holds + **5/5** attacks passed on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)), and **360 px + 4× CPU + 4 Mbps throttled live E2E** passed on `https://carly-five.vercel.app` (`0 px` overflow, local bad-code rejection with `0` Fiber calls), plus a physical iPhone 14 Pro Max Safari mobile-data run (`R9`).
 
 <details>
 <summary><strong>Detailed benchmarks, Wilson 95% confidence intervals & attack passes</strong></summary>
@@ -149,6 +161,10 @@ Everything below was run on live **CKB Testnet (`fnn v0.10.1`)** and backed by r
 
 ## What I learned (5 Fiber issues drafted)
 
+The biggest surprise was expiry. I assumed a 160-minute hold would refund in about 160 minutes. In my first test, **0 of 30** had refunded after 210 minutes, because the default payment setting stretched the real expiry to anywhere between 38 and 139 hours. Some were even longer, up to 11 days. Once I capped the limit myself, it behaved.
+
+Two smaller ones: an invoice's own expiry time does nothing once the payment is held, because only the channel timelock matters. And a buyer in the browser can't reach a seller two hops away without trampoline routing, which is why my design uses a hub-hosted seller. On the good side, when I killed the hub mid-hold and restarted it, the queued settle went through about 12 seconds later (`11.7 s` in `fixtures/pillar2/2e_state.json`).
+
 Every finding below was re-verified on `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@nervosnetwork/fiber-js@0.10.1`. Full reproductions are **drafted** in [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) (not yet filed):
 
 1. **Default `tlc_expiry_limit` padding (drafted):** Omitting `tlc_expiry_limit` in `send_payment` defaults to 14 days and padded 160-min holds up to **11.4 days** (`fixtures/tlc_expiry_cap_test.json`). Workaround: pass `deliveryWindowMs + 14,400,000 ms`.
@@ -161,13 +177,18 @@ Every finding below was re-verified on `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@
 
 ---
 
-## Roadmap (not built)
+## What's next & Roadmap (not built)
 
-- **Hosted LSP for sellers and offline recipients** — **NOT BUILT**
-- **Standalone watchtower** — **NOT BUILT**
-- **Embeddable store widget** — **NOT BUILT**
-- **Portable per-seller reputation** — **NOT BUILT**
-- **Mainnet launch, liquid mainnet stable asset, and licensed off-ramp** — **NOT BUILT**
+Next I'd run a closed pilot with 10 to 20 Lagos Instagram and WhatsApp vendors who already use dispatch riders, and watch what really happens at the doorstep: how often the handover completes, and whether the deposit cuts no-shows.
+
+After that, in order:
+
+- A licensed Nigerian off-ramp partner, so sellers can cash out to a bank account for real (**NOT BUILT**).
+- Trampoline routing, so sellers run their own node and stop depending on my hub (**NOT BUILT**).
+- The "Pay Safely with Carly" widget, so any vendor can add it to a bio link (**NOT BUILT**).
+- Hosted LSP for sellers and offline recipients, standalone watchtower, and portable per-seller reputation (**NOT BUILT**).
+
+I'd do it with **BurnaGadget** and **Gizmo** (vendors I have already approached who currently accept crypto payments), a few dispatch riders, and the Fiber developer team for the trampoline work.
 
 ---
 
