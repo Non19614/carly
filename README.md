@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <sub><strong>Who I am:</strong> Solo builder, seeking complementary partners.</sub>
+  <sub><strong>Team Carly:</strong> Emmanuel Olagbemisoye (Software Developer) — solo builder, Lagos, Nigeria, seeking complementary partners.</sub>
 </p>
 
 <p align="center">
