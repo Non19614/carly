@@ -4,7 +4,7 @@
   "main": "server/index.mjs",
   "scripts": {
     "build": "vite build --config web/vite.config.mjs",
-    "lint": "node --check server/index.mjs packages/escrow-core/constants.mjs packages/escrow-core/crypto.mjs packages/escrow-core/escrow-service.mjs packages/escrow-core/fiber-client.mjs scripts/ci-invariants.mjs",
+    "lint": "node --check server/index.mjs packages/escrow-core/constants.mjs packages/escrow-core/crypto.mjs packages/escrow-core/escrow-service.mjs packages/escrow-core/fiber-client.mjs packages/escrow-core/payout-service.mjs scripts/ci-invariants.mjs",
     "start": "node server/index.mjs",
     "test": "node --test scripts/ci-invariants.mjs"
   },

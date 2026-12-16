@@ -120,14 +120,14 @@ flowchart LR
 
 ## What I built & measured
 
-I built Carly, a Pay-Safely link that a seller sends in a DM. The buyer locks payment, gets a QR code and a delivery code, and gives it to the rider only after inspecting the parcel. It runs live on CKB Testnet, with a real Fiber node running inside the buyer's browser. I also added a small dispatch deposit for the seller's rider costs, a public record anyone can check, and tests for the attacks I could think of (**300 of 300** holds succeeded on the public hub — [`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
+I built Carly, a Pay-Safely link that a seller sends in a DM (demo default: **100 test CKB** with a **10 test CKB** dispatch deposit). The buyer locks payment, gets a QR code and a delivery code, and gives it to the rider only after inspecting the parcel. It runs live on CKB Testnet, with a real Fiber node running inside the buyer's browser. After settlement, the seller can withdraw the settled CKB total (minus network fee, minimum **61 CKB** for standard `secp256k1` addresses) to their own `ckt1...` testnet wallet or a labelled `[DEMO ADDRESS]`. I also added a public record anyone can check at `/verify` (including `PAYOUT ON-CHAIN` checks), and tests for the attacks I could think of (**300 of 300** holds succeeded on the public hub — [`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
 
 What still doesn't work, in plain words:
 
 - There is no Naira conversion or bank cash-out. Testnet CKB has no fiat value, and no real money reaches a bank account.
 - It's testnet only. I haven't run real money through it.
 - A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
-- After a sale, the seller's settled balance stays on my hub — seller withdrawal is not built.
+- Buyer locked funds are non-custodial; after a sale, the seller's settled balance is a hosted balance until withdrawn, and payouts come from a testnet float `[DISCLOSED]`.
 
 Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded under our capped TLC ceiling ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)), **60/60** stablecoin xUDT (`test TUSD`) holds + **5/5** attacks passed on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)), and **360 px + 4× CPU + 4 Mbps throttled live E2E** passed on `https://carly-five.vercel.app` (`0 px` overflow, local bad-code rejection with `0` Fiber calls), plus a physical iPhone 14 Pro Max Safari mobile-data run (`R9`).
 
@@ -154,7 +154,7 @@ Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded un
 | :--- | :--- | :--- |
 | **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
 | **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts own browser channel in background and auto-switches when ready. |
-| **Seller settled balance** | **STAYS ON HUB (demo limit)** | Locked buyer funds are non-custodial; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). |
+| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN `[DISCLOSED]`** | Buyer locked funds are non-custodial; once settled, the seller's balance is hosted on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native CKB only, min 61 CKB). |
 | **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB has no fiat value; all amounts display in `test CKB` or `test TUSD`. |
 
 ---
@@ -186,7 +186,7 @@ After that, in order:
 - A licensed Nigerian off-ramp partner, so sellers can cash out to a bank account for real (**NOT BUILT**).
 - Trampoline routing, so sellers run their own node and stop depending on my hub (**NOT BUILT**).
 - The "Pay Safely with Carly" widget, so any vendor can add it to a bio link (**NOT BUILT**).
-- Hosted LSP for sellers and offline recipients, standalone watchtower, and portable per-seller reputation (**NOT BUILT**).
+- Hosted LSP so sellers hold their own channel, standalone watchtower, and portable per-seller reputation (**NOT BUILT**).
 
 I'd do it with **BurnaGadget** and **Gizmo** (vendors I have already approached who currently accept crypto payments), a few dispatch riders, and the Fiber developer team for the trampoline work.
 

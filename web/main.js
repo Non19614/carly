@@ -745,7 +745,7 @@ function renderLandingView() {
       ? "Stapled to the parcel. Keep this stub until you inspect what the rider brings."
       : isReleased
         ? "You tore off the stub and gave the code to the rider. The seller has been paid."
-        : "Parcel never arrived or order cancelled. 20 test CKB returned to your wallet.";
+        : "Parcel never arrived or order cancelled. 100 test CKB returned to your wallet.";
 
     appEl.innerHTML = `
       <section class="hp-stage-hero" aria-label="Carly hero">
@@ -850,12 +850,12 @@ function renderLandingView() {
 
                 <div class="waybill-amount-row">
                   <span class="waybill-amount-label">${amountLabel}</span>
-                  <span class="waybill-amount-val tabular">20 test CKB</span>
+                  <span class="waybill-amount-val tabular">100 test CKB</span>
                 </div>
 
                 <div class="dispatch-box">
                   <span class="dispatch-box-label">Seller's dispatch deposit, refundable until dispatch</span>
-                  <span class="dispatch-box-amount tabular">4 test CKB</span>
+                  <span class="dispatch-box-amount tabular">10 test CKB</span>
                 </div>
               </div>
 
@@ -1015,8 +1015,8 @@ function renderLandingView() {
         const { order, sellerToken } = await api("POST", "/api/orders", {
           sellerHandle: "@lagos_kicks",
           itemName: "Nike Air Force 1 — Size 43",
-          amountCkb: 20,
-          depositCkb: 4,
+          amountCkb: 100,
+          depositCkb: 10,
           depositPaymentHash: h1Hex,
           deliveryWindowMs: 4 * 3600 * 1000,
           protectionMode: "A+C",
@@ -1139,13 +1139,13 @@ async function renderCreateView() {
               </div>
               <div class="field" style="margin-bottom:10px;">
                 <label>Order amount</label>
-                <input name="amountCkb" id="create-amount" type="number" step="0.1" min="1" max="400" value="10" required />
+                <input name="amountCkb" id="create-amount" type="number" step="0.1" min="1" max="400" value="100" required />
               </div>
             </div>
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:6px;">
                 <label>Your dispatch cost</label>
-                <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="2" required />
+                <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
               </div>
               <div class="field" style="margin-bottom:6px;">
                 <label>Delivery window</label>
@@ -1891,12 +1891,13 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
   if ((urlToken || scannedCode) && (location.hash.includes("st=") || location.hash.includes("code="))) {
     history.replaceState(null, "", `#/seller/${orderId}`);
   }
-  const { order, sellerAuthorized } = await api(
+  const { order, payout: initialPayout, sellerAuthorized } = await api(
     "GET",
     `/api/orders/${orderId}`,
     null,
     sellerToken ? { "X-Carly-Seller-Token": sellerToken } : {}
   );
+  let payout = initialPayout || null;
 
   const render = () => {
     const isDispatched = order.status === "LOCKED" && order.depositStatus === "SETTLED";
@@ -2031,11 +2032,37 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             <div class="banner banner-ok">
               <strong>Payment Settled on CKB Fiber.</strong> Revealed preimage: <code class="mono">${order.settledPreimage}</code>
             </div>
-            <div class="banner banner-warn">
-              <strong>Testnet Demo Disclosure:</strong> Testnet CKB has no fiat value. In this demo, the seller's settled balance stays on the Carly Hub; seller withdrawal is not built.
-            </div>
+            ${
+              (order.asset || "CKB") === "CKB"
+                ? payout && (payout.status === "SENT" || payout.status === "CONFIRMED")
+                  ? `<div class="banner banner-ok" id="payout-result-box">
+                       <strong>Withdrawal ${payout.status}:</strong> ${payout.netAmountCkb} test CKB sent to your wallet${payout.isDemoAddress ? " <code>[DEMO ADDRESS]</code>" : ""}.<br/>
+                       Tx: <a href="${payout.explorerUrl}" target="_blank" rel="noopener" class="mono">${payout.txHash}</a>
+                     </div>`
+                  : `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px;margin:10px 0;" id="withdraw-box">
+                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                         <strong style="font-size:13.5px;">Withdraw to my wallet (CKB Testnet)</strong>
+                         <span class="pill pill-neutral">MIN 61 CKB</span>
+                       </div>
+                       <p class="muted" style="margin:0 0 8px;font-size:12px;">
+                         Buyer locked funds are non-custodial; your settled balance is a hosted balance until withdrawn, and payouts come from a testnet float <code>[DISCLOSED]</code>.
+                       </p>
+                       ${payout?.status === "FAILED" && payout?.error ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
+                       <div class="field" style="margin-bottom:8px;">
+                         <input id="withdraw-addr-input" class="mono" placeholder="ckt1... (testnet address only)" aria-label="CKB testnet payout address" />
+                       </div>
+                       <div class="btn-row" style="margin-top:0;">
+                         <button class="btn btn-primary" id="btn-withdraw-ckb" type="button">Withdraw to my wallet</button>
+                         <button class="btn" id="btn-use-demo-addr" type="button">Use demo address [DEMO ADDRESS]</button>
+                       </div>
+                       <div id="withdraw-feedback"></div>
+                     </div>`
+                : `<div class="banner banner-warn">
+                     <strong>Testnet Demo Disclosure:</strong> Seller L1 withdrawal supports native testnet CKB orders only.
+                   </div>`
+            }
             <div class="btn-row">
-              <a class="btn btn-primary" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
+              <a class="btn" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
               <a class="btn" href="#/seller">My seller slips</a>
               <a class="btn" href="#/verify">Public /verify</a>
             </div>
@@ -2074,7 +2101,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           <div class="kv"><span>Goods Payment Hash (H₂)</span><span class="mono">${order.paymentHash || "Waiting for buyer"}</span></div>
           <div class="kv"><span>Measured Timings</span><span>Lock: <code>${order.metrics.lockMs ?? "—"} ms</code> · Deposit: <code>${order.metrics.depositSettleMs ?? "—"} ms</code> · Settle: <code>${order.metrics.settleMs ?? "—"} ms</code> · Cancel: <code>${order.metrics.cancelMs ?? "—"} ms</code></span></div>
           <div class="banner banner-warn">
-            <strong>Hosted Seller Balance [DISCLOSED]:</strong> While locked, buyer funds are non-custodial. In this testnet demo, the seller's settled balance stays on the Carly Hub; seller withdrawal is not built. No arbitration by design — expiry, neutral record, and statements only.
+            <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are non-custodial. Once settled, the seller's settled balance is a hosted balance on Carly Hub until withdrawn, and L1 payouts come from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
           </div>
           <h3 style="margin-top:14px;">Neutral Party Statements</h3>
           ${
@@ -2230,6 +2257,47 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         }
       };
     }
+    const btnUseDemoAddr = document.getElementById("btn-use-demo-addr");
+    if (btnUseDemoAddr) {
+      btnUseDemoAddr.onclick = () => {
+        const inp = document.getElementById("withdraw-addr-input");
+        if (inp && healthCache?.demoPayoutAddress) {
+          inp.value = healthCache.demoPayoutAddress;
+          inp.dataset.isDemo = "1";
+        }
+      };
+    }
+    const btnWithdraw = document.getElementById("btn-withdraw-ckb");
+    if (btnWithdraw) {
+      btnWithdraw.onclick = async () => {
+        const wfb = document.getElementById("withdraw-feedback");
+        const inp = document.getElementById("withdraw-addr-input");
+        const addr = inp ? inp.value.trim() : "";
+        if (!sellerToken) {
+          if (wfb) wfb.innerHTML = `<div class="banner banner-danger">Seller capability token required to withdraw. Open your private Seller Link.</div>`;
+          return;
+        }
+        btnWithdraw.disabled = true;
+        btnWithdraw.textContent = "Broadcasting L1 CKB payout...";
+        if (wfb) wfb.innerHTML = "";
+        try {
+          const isDemo = Boolean(inp?.dataset?.isDemo === "1" && addr === healthCache?.demoPayoutAddress);
+          const res = await api(
+            "POST",
+            `/api/orders/${order.id}/withdraw`,
+            { address: addr, useDemoAddress: isDemo },
+            { "X-Carly-Seller-Token": sellerToken }
+          );
+          payout = res.payout;
+          render();
+        } catch (err) {
+          if (wfb) wfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          btnWithdraw.disabled = false;
+          btnWithdraw.textContent = "Withdraw to my wallet";
+        }
+      };
+    }
+
     const btnRefresh = document.getElementById("btn-refresh");
     if (btnRefresh) btnRefresh.onclick = () => renderSellerView(orderId, sellerToken);
   };
@@ -2367,6 +2435,39 @@ async function verifyAnchorOnCkb(anchor, events) {
   }
 }
 
+async function verifyPayoutsOnCkb(events) {
+  const payoutEvents = events.filter((e) => (e.type === "PAYOUT_SENT" || e.type === "PAYOUT_CONFIRMED") && e.txHash);
+  const byTx = new Map();
+  for (const e of payoutEvents) byTx.set(e.txHash, e);
+  const results = new Map();
+  for (const [txHash, ev] of byTx.entries()) {
+    try {
+      const rpcRes = await fetch("/api/ckb-rpc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "get_transaction", params: [txHash] }),
+      });
+      const rpcJson = await rpcRes.json();
+      const txObj = rpcJson?.result?.transaction;
+      if (!txObj) {
+        results.set(txHash, { ok: false, badge: "PAYOUT MISMATCH (tx not found)" });
+        continue;
+      }
+      const expected = BigInt(ev.amountShannons || "0");
+      const matched = (txObj.outputs || []).some((o) => BigInt(o.capacity || "0") === expected);
+      const ckbStr = (Number(expected) / 1e8).toFixed(4).replace(/\.?0+$/, "");
+      results.set(txHash, {
+        ok: matched,
+        badge: matched ? `PAYOUT ON-CHAIN (${ckbStr} CKB)` : "PAYOUT MISMATCH",
+        explorerUrl: `https://pudge.explorer.nervos.org/transaction/${txHash}`,
+      });
+    } catch {
+      results.set(txHash, { ok: false, badge: "PAYOUT CHECK ERROR" });
+    }
+  }
+  return results;
+}
+
 async function renderVerifyView() {
   const [stats, log] = await Promise.all([
     api("GET", "/api/stats"),
@@ -2379,6 +2480,7 @@ async function renderVerifyView() {
   const render = async () => {
     const check = await verifyEventsInBrowser(events, log.genesisHash);
     const anchorCheck = await verifyAnchorOnCkb(anchor, events);
+    const payoutChecks = await verifyPayoutsOnCkb(events);
     const overallOk = check.ok && (!anchorCheck.present || anchorCheck.ok);
 
     appEl.innerHTML = `<div class="shell-wide">
@@ -2459,7 +2561,13 @@ async function renderVerifyView() {
                         <td class="mono">${e.timestamp.slice(0, 19)}Z</td>
                         <td class="mono">${String(e.prevHash || "").slice(0, 14)}…</td>
                         <td class="mono">${String(e.entryHash || "").slice(0, 16)}…</td>
-                        <td>${e.preimage ? `<span class="pill pill-ok">sha256(S) == H</span>` : `<span class="muted">—</span>`}</td>
+                        <td>${
+                          e.preimage
+                            ? `<span class="pill pill-ok">sha256(S) == H</span>`
+                            : e.txHash && payoutChecks.has(e.txHash)
+                              ? `<a href="${payoutChecks.get(e.txHash).explorerUrl || "#"}" target="_blank" rel="noopener"><span class="pill ${payoutChecks.get(e.txHash).ok ? "pill-ok" : "pill-danger"}">${payoutChecks.get(e.txHash).badge}</span></a>`
+                              : `<span class="muted">—</span>`
+                        }</td>
                       </tr>`
                       )
                       .join("")}
@@ -2646,7 +2754,7 @@ async function renderHowItWorksView(initialTab = null) {
             <div class="kv"><span>In-browser WASM + Passkey</span><span class="pill pill-ok">LIVE FIBER-JS</span></div>
             <div class="kv"><span>Hash chain + CKB L1 anchor</span><span class="pill pill-ok">LIVE VERIFIED</span></div>
             <div class="kv"><span>Default first-order buyer</span><span class="pill pill-warn">DEMO WALLET (SWITCHABLE)</span></div>
-            <div class="kv"><span>Seller settled balance</span><span class="pill pill-warn">STAYS ON HUB (NO WITHDRAWAL)</span></div>
+            <div class="kv"><span>Seller settled balance</span><span class="pill pill-warn">HOSTED UNTIL WITHDRAWN (TESTNET FLOAT)</span></div>
             <div class="kv"><span>Fiat / Naira conversion</span><span class="pill pill-neutral">NONE (TESTNET CKB ONLY)</span></div>
           </div>
         </div>
@@ -2700,7 +2808,13 @@ async function renderHowItWorksView(initialTab = null) {
                           <td class="mono">${e.timestamp.slice(0, 19)}Z</td>
                           <td class="mono">${String(e.prevHash || "").slice(0, 14)}…</td>
                           <td class="mono">${String(e.entryHash || "").slice(0, 16)}…</td>
-                          <td>${e.preimage ? `<span class="pill pill-ok">sha256(S) == H</span>` : `<span class="muted">—</span>`}</td>
+                          <td>${
+                          e.preimage
+                            ? `<span class="pill pill-ok">sha256(S) == H</span>`
+                            : e.txHash && payoutChecks.has(e.txHash)
+                              ? `<a href="${payoutChecks.get(e.txHash).explorerUrl || "#"}" target="_blank" rel="noopener"><span class="pill ${payoutChecks.get(e.txHash).ok ? "pill-ok" : "pill-danger"}">${payoutChecks.get(e.txHash).badge}</span></a>`
+                              : `<span class="muted">—</span>`
+                        }</td>
                         </tr>`).join("")}
                     </tbody>
                   </table>
@@ -2850,8 +2964,8 @@ async function renderHowItWorksView(initialTab = null) {
           const { order, sellerToken } = await api("POST", "/api/orders", {
             sellerHandle: "@lagos_kicks",
             itemName: "Nike Air Force 1 — Size 43",
-            amountCkb: 20,
-            depositCkb: 4,
+            amountCkb: 100,
+            depositCkb: 10,
             depositPaymentHash: h1Hex,
             deliveryWindowMs: 4 * 3600 * 1000,
             protectionMode: "A+C",

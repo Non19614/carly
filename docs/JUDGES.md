@@ -3,7 +3,7 @@
 **Carly** is a non-custodial delivery-code escrow for social-commerce buyers and sellers, built on **Nervos CKB Fiber Network** hold invoices.
 
 > **One-sentence invariant:** Neither Carly nor the seller can claim locked funds without the buyer's delivery code `S` (`sha256(S) == payment_hash`); wrong codes fail, cancellation refunds immediately, and unrevealed codes expire and refund automatically.
-> **Custody Disclosure (`[DISCLOSED]`):** Buyer **locked** funds are **non-custodial**; in this testnet demo, once settled, the **seller's settled balance stays on the Carly Hub (seller withdrawal is not built)**.
+> **Custody Disclosure (`[DISCLOSED]`):** Buyer **locked** funds are **non-custodial**; once settled, the **seller's settled balance is a hosted balance until withdrawn**, and L1 payouts come from a separate throwaway testnet float `[DISCLOSED]`.
 > **Seller Protection Defaults:** Option A (**Dispatch Deposit**, M4 — buyer-held `S₁` hold or seller-held upfront delivery fee) + Option C (**Public Withheld-Code Record**) are defaults; Option B (**Courier-Evidence-Only Release**) is opt-in and explicitly labelled **`[WEAKER — TRUSTS COURIER EVIDENCE]`**.
 
 ---
@@ -31,7 +31,7 @@ Every mocked or fallback component is labeled here and in the UI:
 | **Fiber Hold Invoice Lock / Settle / Cancel** | **REAL (CKB Testnet)** | `LIVE CKB TESTNET` | Runs on live `fnn v0.10.1` & `@nervosnetwork/fiber-js@0.10.1`. |
 | **xUDT Stablecoin Channel (`TUSD`)** | **REAL (CKB Testnet)** | `LIVE TESTNET xUDT` | Real CKB Testnet xUDT minted on-chain and routed over Fiber channel. |
 | **Fiat / Naira Conversion** | **NONE (Removed)** | `TESTNET CKB ONLY` | Testnet CKB has no fiat value; all amounts are shown in `test CKB` or `test TUSD`. |
-| **Seller Settled Balance on Hub** | **`[DISCLOSED — STAYS ON HUB]`** | `STAYS ON HUB (NO WITHDRAWAL)` | Buyer locked funds are non-custodial; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). |
+| **Seller Settled Balance & L1 Payout** | **`[DISCLOSED — HOSTED UNTIL WITHDRAWN]`** | `HOSTED BALANCE / TESTNET FLOAT` | Buyer locked funds are non-custodial; once settled, seller balance is hosted until withdrawn via `POST /api/orders/:id/withdraw` from a throwaway testnet float (min 61 CKB). |
 | **Hosted Buyer Fallback Mode** *(prominent toggle for instant judge clicks)* | **`[FALLBACK — DISCLOSED]`** | `[DEMO HOSTED BUYER NODE]` | Cold-start browser WASM channel open requires ~92s of L1 confirmation. Toggle lets a judge complete an instant escrow while their browser still exclusively holds delivery secret `S`. |
 
 ---

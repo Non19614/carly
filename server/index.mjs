@@ -16,6 +16,7 @@ import path from "node:path";
 import { ccc } from "@ckb-ccc/core";
 import { FiberClient, FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
+import { PayoutService } from "../packages/escrow-core/payout-service.mjs";
 
 const PORT = Number(process.env.PORT || process.env.CARLY_API_PORT || 4000);
 const BIND_HOST = process.env.CARLY_BIND_HOST || "::";
@@ -28,6 +29,10 @@ const HUB_WS_DOMAIN = process.env.CARLY_HUB_WS_DOMAIN || "";
 const HUB_WS_MULTIADDR_OVERRIDE = process.env.CARLY_HUB_WS_MULTIADDR || "";
 const FAUCET_FALLBACK_KEY_PATH = process.env.CARLY_FAUCET_FALLBACK_KEY_PATH || "nodes/udt-minter.key";
 const FAUCET_FALLBACK_KEY_ENV = process.env.CARLY_FAUCET_FALLBACK_KEY || "";
+const PAYOUT_KEY_ENV = process.env.CARLY_PAYOUT_KEY || "";
+const PAYOUT_KEY_PATH = process.env.CARLY_PAYOUT_KEY_PATH || "nodes/payout-float.key";
+const DEMO_PAYOUT_ADDRESS = process.env.CARLY_DEMO_PAYOUT_ADDRESS || "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtluwtr2kvklhu2q5kz9fsedtmsvummjtqrm4tu0";
+const PAYOUT_SALT = process.env.CARLY_PAYOUT_SALT || (fs.existsSync("nodes/payout-salt.key") ? fs.readFileSync("nodes/payout-salt.key", "utf8").trim() : "carly-local-testnet-salt");
 
 // Fixed upstream CKB testnet RPC + strict allowlist & caps
 const FIXED_CKB_RPC_URL = "https://testnet.ckbapp.dev/";
@@ -70,7 +75,7 @@ const DAILY_CAPS = {
   faucetReserveCkbPerSend: 600, // Hard testnet-only per-send cap
   demoBuyerPerIpPerDay: Number(process.env.CARLY_DEMO_BUYER_PER_IP_DAY || 100),
   demoBuyerGlobalPerDay: Number(process.env.CARLY_DEMO_BUYER_GLOBAL_DAY || 500),
-  demoBuyerMaxOrderCkb: Number(process.env.CARLY_DEMO_BUYER_MAX_CKB || 50),
+  demoBuyerMaxOrderCkb: Number(process.env.CARLY_DEMO_BUYER_MAX_CKB || 150),
   maxOpenOrdersPerIp: Number(process.env.CARLY_MAX_OPEN_ORDERS_PER_IP || 200),
   maxTotalOpenOrders: Number(process.env.CARLY_MAX_TOTAL_OPEN_ORDERS || 2000),
 };
@@ -213,6 +218,30 @@ const escrowService = new EscrowService({
   demoBuyerFiber,
   dataDir: DATA_DIR,
 });
+
+function resolvePayoutKeyHex() {
+  if (PAYOUT_KEY_ENV) {
+    return PAYOUT_KEY_ENV.startsWith("0x") ? PAYOUT_KEY_ENV.trim() : "0x" + PAYOUT_KEY_ENV.trim();
+  }
+  if (fs.existsSync(PAYOUT_KEY_PATH)) {
+    const raw = fs.readFileSync(PAYOUT_KEY_PATH, "utf8").trim();
+    if (raw) return raw.startsWith("0x") ? raw : "0x" + raw;
+  }
+  return "";
+}
+
+const payoutService = new PayoutService({
+  dataDir: DATA_DIR,
+  payoutKeyHex: resolvePayoutKeyHex(),
+  payoutSalt: PAYOUT_SALT,
+  demoAddress: DEMO_PAYOUT_ADDRESS,
+  ckbRpcUrl: FIXED_CKB_RPC_URL,
+  onEvent: (type, details) => {
+    const { orderId, ...rest } = details;
+    escrowService._appendEvent(type, orderId, rest);
+  },
+});
+payoutService.reconcilePendingPayouts().catch(() => {});
 
 const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function base58Encode(buf) {
@@ -703,7 +732,9 @@ const server = http.createServer(async (req, res) => {
             ckbRpcBlocked: getDailyState().ckbRpcBlocked,
             caps: DAILY_CAPS,
           },
-          settledBalanceNotice: "Testnet CKB has no fiat value. In this demo, the seller's settled balance stays on the Carly Hub; seller withdrawal is not built.",
+          demoPayoutAddress: DEMO_PAYOUT_ADDRESS,
+          minPayoutCapacityCkb: 61,
+          settledBalanceNotice: "Buyer locked funds are non-custodial; the seller's settled balance is a hosted balance until withdrawn, and payouts are sent from a testnet float [DISCLOSED].",
         });
       } catch (hubErr) {
         return sendJson(res, 200, {
@@ -753,7 +784,8 @@ const server = http.createServer(async (req, res) => {
       const buyerHeader = req.headers["x-carly-buyer-token"] || "";
       const sellerAuthorized = sellerHeader ? escrowService.verifySellerToken(orderMatch[1], String(sellerHeader)) : false;
       const buyerAuthorized = buyerHeader ? escrowService.verifyBuyerToken(orderMatch[1], String(buyerHeader)) : false;
-      return sendJson(res, 200, { order: escrowService.sanitizeOrder(synced), sellerAuthorized, buyerAuthorized });
+      const payout = payoutService.getPayoutForOrder(orderMatch[1]);
+      return sendJson(res, 200, { order: escrowService.sanitizeOrder(synced), payout, sellerAuthorized, buyerAuthorized });
     }
 
     const invMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/invoice$/);
@@ -860,6 +892,33 @@ const server = http.createServer(async (req, res) => {
       }
       const order = await escrowService.cancelOrder(cancelMatch[1]);
       return sendJson(res, 200, { order: escrowService.sanitizeOrder(order) });
+    }
+
+    const withdrawMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/withdraw$/);
+    if (req.method === "POST" && withdrawMatch) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      if (!token) {
+        return sendJson(res, 401, {
+          error: "Seller capability token required (X-Carly-Seller-Token) to withdraw.",
+        });
+      }
+      if (!escrowService.verifySellerToken(withdrawMatch[1], token)) {
+        return sendJson(res, 403, {
+          error: "Invalid seller capability token for this order.",
+        });
+      }
+      const order = escrowService.getOrder(withdrawMatch[1]);
+      if (!order) {
+        return sendJson(res, 404, { error: "Order not found" });
+      }
+      const result = await payoutService.withdrawOrder(order, body);
+      return sendJson(res, 200, {
+        ok: true,
+        idempotent: result.idempotent,
+        payout: result.payout,
+        order: escrowService.sanitizeOrder(order),
+      });
     }
 
     if (req.method === "GET" && p === "/api/events") {

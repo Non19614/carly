@@ -57,7 +57,7 @@
 ## 6. Explicit Disclosure of Everything Mocked or Scoped
 - **No Fiat / Naira Conversion:** Testnet CKB has no fiat value; all UI amounts are displayed in `test CKB` or `test TUSD`.
 - **`[DEMO HOSTED BUYER NODE]` Default First Escrow:** First escrow defaults to a Carly-operated testnet buyer Fiber node (measured **`239 ms`** lock on Railway) so judges can test immediately without waiting for L1 confirmation; **Own Browser Wallet (WASM + Passkey)** is claimed only after switching tabs and opening a browser channel (measured **`1,824 ms`** browser lock; cold-start channel open **10 of 10 in this run, median 116 s, max 213 s**).
-- **`[DISCLOSED]` Post-Settlement Seller Balance:** Locked buyer funds are non-custodial; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). No arbitration by design — expiry, neutral record, and statements only.
+- **`[DISCLOSED]` Custody Scope & Seller Withdrawal:** Buyer **locked** funds are non-custodial. Once settled with `S₂`, the seller's settled balance is a **hosted balance until withdrawn**; `POST /api/orders/:id/withdraw` sends an L1 CKB testnet transfer from a separate throwaway testnet float `[DISCLOSED]` (native CKB only, min 61 CKB for `secp256k1`, persisted on Railway `app-volume`). No arbitration by design — expiry, neutral record, and statements only.
 - **`[REPLAY MODE]` Fallback:** If the live Hub is unreachable, `#/replay` serves clearly labelled real recorded CKB Testnet runs.
 - **Testnet Only:** Uses free CKB Testnet (`Pudge`) coins and a strictly capped testnet-only reserve fallback (`600 CKB/send`, `25/day` max).
 

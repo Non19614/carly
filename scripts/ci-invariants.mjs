@@ -13,6 +13,12 @@ import {
   verifyPreimage,
   hashChainEntry,
 } from "../packages/escrow-core/crypto.mjs";
+import {
+  computeSettledTotalShannons,
+  validateTestnetAddressAndMinCapacity,
+  ESTIMATED_NETWORK_FEE_SHANNONS,
+} from "../packages/escrow-core/payout-service.mjs";
+import { ccc } from "@ckb-ccc/core";
 
 test("T4: 80-bit delivery code round-trips to preimage S and matches H = sha256(S)", () => {
   const secret = generateDeliverySecret();
@@ -92,4 +98,32 @@ test("Published testnet fixtures exist and match headline counts", () => {
   const attackList = Object.values(m6.attacks || {});
   assert.equal(attackList.length, 5);
   assert.ok(attackList.every((a) => a.pass === true), "All 5 M6 attacks must pass");
+});
+
+test("Accounting & Payout Invariant: settled total bounds withdrawal, mainnet/malformed rejected, min capacity 61 CKB", async () => {
+  const client = new ccc.ClientPublicTestnet();
+  // Mainnet address rejected
+  await assert.rejects(
+    () => validateTestnetAddressAndMinCapacity("ckb1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtluwtr2kvklhu2q5kz9fsedtmsvummjtq0l3l65", client),
+    /Mainnet addresses/
+  );
+  // Malformed address rejected
+  await assert.rejects(
+    () => validateTestnetAddressAndMinCapacity("ckt1notvalidaddress", client),
+    /Malformed CKB testnet address/
+  );
+  // Valid testnet secp256k1 address -> exact 61 CKB minimum capacity
+  const ok = await validateTestnetAddressAndMinCapacity(
+    "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtluwtr2kvklhu2q5kz9fsedtmsvummjtqrm4tu0",
+    client
+  );
+  assert.equal(ok.minCapacityCkb, 61);
+  // Settled total accounting invariant
+  const settledOrder = { status: "SETTLED", amountShannons: "10000000000", depositShannons: "1000000000", depositStatus: "SETTLED" };
+  const settledTotal = computeSettledTotalShannons(settledOrder);
+  assert.equal(settledTotal, 100_0000_0000n);
+  assert.ok(settledTotal - ESTIMATED_NETWORK_FEE_SHANNONS <= settledTotal);
+  assert.ok(settledTotal - ESTIMATED_NETWORK_FEE_SHANNONS >= ok.minCapacityShannons);
+  // Unsettled order -> 0 withdrawable
+  assert.equal(computeSettledTotalShannons({ status: "LOCKED", amountShannons: "10000000000" }), 0n);
 });
