@@ -6,6 +6,8 @@ Buyers lock payment in a CKB Fiber hold invoice (`H = sha256(S)`) where only the
 
 **[Live app ↗](https://carly-escrow.vercel.app)** · **[Public /verify ↗](https://carly-escrow.vercel.app/#/verify)** · **[Judges dashboard ↗](https://carly-escrow.vercel.app/#/how-it-works)**
 
+**Team Carly:** Emmanuel Olagbemisoye (Odun) — solo builder, Lagos, Nigeria.
+
 ![Carly buyer dispatch slip locked with QR code and 80-bit release stub](docs/screenshots/buyer-checkout.png)
 
 | Measured on CKB Testnet (`fnn v0.10.1`) | Result | Fixture |
@@ -35,12 +37,12 @@ Everything below works logged out on the live CKB Testnet deployment.
 | :--- | :--- |
 | Browser WASM node (`@nervosnetwork/fiber-js@0.10.1`) locks, settles, and cancels 300/300 holds over public WSS | First order defaults to a demo buyer node for instant clicks; own-wallet cold start takes ~93–213 s on L1. |
 | Wrong delivery codes fail inside `fnn` (`-32000: Hash mismatch`); cancelled holds cannot be settled even with real `S` | Buyer secret `S` lives in browser `localStorage`; clearing site data without exporting a backup loses `S`. |
-| Seller dispatch deposit (`H₁`, ≤ 20%) settles on dispatch while goods hold (`H₂`) stays locked | Once settled, seller balance sits on our Hub node until withdrawn; Naira bank payout is simulated. |
-| Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve above the delivery window. |
+| Seller dispatch deposit (`H₁`, ≤ 20%) settles on dispatch while goods hold (`H₂`) stays locked | Covers rider dispatch costs only — a buyer who inspects the parcel and still refuses to reveal `S₂` can wait for the goods hold to refund; settled seller balance sits on our Hub until withdrawn. |
+| Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve (`400 min` cap on a `160 min` window); all 30 holds refunded at `262.7 min` on wakeup after `fnn`'s expiry safety margin tripped. |
 | `test TUSD` xUDT hold invoices pass 5/5 asset/preimage attacks and 60/60 settle/cancel runs | Verified on local CKB Testnet `fnn` nodes; public Railway Hub currently runs native CKB channels only. |
 | In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. |
 
-- **Built but not observed:** Outside-tester telemetry (`POST /api/tester-sessions`, consent bar, `#/benchmarks` aggregate card) is live with `0` outside sessions logged so far. Public Railway Hub `test TUSD` channel and phone-on-mobile-data field run are not yet observed.
+- **Built but not observed:** Public Railway Hub `test TUSD` channel and the physical phone-on-mobile-data field run (R9) are not yet observed.
 - **Deliberately absent:** No fiat/Naira custody, no real bank off-ramp, no short numeric PINs (brute-forceable offline), no arbitrary N-milestone escrow (M5), and no embeddable store `<script>` widget (M8).
 - **Open work:** Provisioning a `test TUSD` channel on the public Railway Hub, standalone watchtower for long-offline browser tabs, 2-hop `trampoline_hops` routing, and legal review with a licensed Nigerian off-ramp partner.
 
@@ -50,17 +52,18 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 Social-commerce buyers in Instagram and WhatsApp DMs face a broken choice: transfer money up front to a stranger, or ask for cash on delivery and get refused because sellers lose dispatch fees on no-shows.
 
-The US Federal Trade Commission's 2025 Data Spotlight (published April 2026) reports that online shopping scams were the #1 social-media scam category, with **over 40%** of victims ordering after a social-media ad and **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)). In the UK, Lloyds Bank claims data shows **68% to >70%** of purchase scams originate on Meta platforms ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
+The US Federal Trade Commission's 2025 Data Spotlight (published April 2026) reports that online shopping scams were the #1 social-media scam category, with **over 40%** of victims ordering after a social-media ad and **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)). In our Lagos beachhead, NIBSS logged **67,518** digital payment fraud cases totalling **₦25.85B** in 2025, with **Lagos accounting for 63.43%** ([NIBSS](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/)). In the UK, Lloyds Bank claims data shows **68%** of purchase scams started on Meta platforms in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)) and **over 70%** in 2025 ([Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
 
 <details>
-<summary><strong>More market figures (Nigeria beachhead, UK Finance, India COD/RTO — tagged DIRECT / PROXY)</strong></summary>
+<summary><strong>More market figures (UK Finance, India COD/RTO & full source tags — DIRECT / PROXY)</strong></summary>
 
 | Market | Figure | Tag | Sample / Period | Source |
 | :--- | :--- | :---: | :--- | :--- |
 | US (Social Shopping) | >40% of social-scam victims ordered after an ad; \$95M+ losses | `DIRECT` | FTC Consumer Sentinel 2025 (pub. Apr 2026) | [ftc.gov](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020) |
-| UK (Meta Platforms) | 68%–>70% of purchase scams start on Facebook/Instagram | `DIRECT` | Single UK bank claims data (2023/2025) | [Lloyds Bank](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html) |
+| UK (Meta Platforms, 2023) | 68% of purchase scams start on Facebook/Instagram | `DIRECT` | Single UK bank claims data (2023) | [Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html) |
+| UK (Meta Platforms, 2025) | >70% of purchase scams start on Meta platforms | `DIRECT` | Single UK bank claims data (2025) | [Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html) |
+| Nigeria (Digital Fraud) | 67,518 fraud cases, ₦25.85B lost; Lagos 63.43% share | `PROXY` | NIBSS 2025 fraud report | [NIBSS](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/) |
 | UK (Purchase Scams) | 131,447 cases (70.7% of APP volume), £662 mean loss | `PROXY` | UK Finance 2024 Annual Fraud Report | [UK Finance](https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2025-press-release) |
-| Nigeria (Digital Fraud) | 67,518 fraud cases, ₦25.85B lost; Lagos 63.43% share | `PROXY` | NIBSS 2025 fraud report | [`docs/DEMAND.md`](docs/DEMAND.md) |
 | India (Seller RTO) | 20%–30% RTO on COD (up to 40% fashion) vs 10%–15% prepaid | `PROXY` | GoKwik / Shiprocket industry reports | [`docs/DEMAND.md`](docs/DEMAND.md) |
 
 Full citations, sample caveats, and what is unproven outside Nigeria live in [`docs/DEMAND.md`](docs/DEMAND.md).
@@ -72,8 +75,8 @@ Full citations, sample caveats, and what is unproven outside Nigeria live in [`d
 ## The promise
 
 1. **Locked until you say so:** Your browser generates an 80-bit release code `S₂` locally and sends only `H₂ = sha256(S₂)`. Neither Carly nor the seller can settle without `S₂` — tested in [`m2_attack_pass.json`](fixtures/m2_attack_pass.json) (`0` pre-reveal leaks, `-32000: Hash mismatch` on wrong codes).
-2. **Refund if nothing happens:** A seller cancel refunds immediately (`28 ms` local p50, `472 ms` public Railway p50). If a seller disappears, our capped TLC ceiling auto-refunds without force-closing — tested in [`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json) (`30/30` refunded in `262.7 min`).
-3. **Both sides protected:** An optional dispatch deposit (`H₁ = sha256(S₁)`, capped at ≤ 20%, refundable until dispatch) covers rider costs without unlocking the 80%–90% goods hold — tested in [`m4_attack_pass.json`](fixtures/m4_attack_pass.json) (`10/10` pass).
+2. **Refund if nothing happens:** A seller cancel refunds immediately (`28 ms` local p50, `472 ms` public Railway p50). If a seller disappears, our capped TLC ceiling (`400 min` max on a `160 min` window) auto-refunds without force-closing — in [`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json), `30/30` holds refunded via `ExpiryTooSoon` at `262.7 min` when the host Mac woke from sleep (`03:40–06:13 UTC`) after `fnn`'s expiry safety margin tripped.
+3. **Rider costs covered:** An optional dispatch deposit (`H₁ = sha256(S₁)`, capped at ≤ 20%, refundable until dispatch) covers rider delivery fees without unlocking the 80%–90% goods hold — tested in [`m4_attack_pass.json`](fixtures/m4_attack_pass.json) (`10/10` pass). It does not force a buyer to reveal `S₂` after inspecting the parcel.
 
 ---
 
@@ -216,8 +219,6 @@ All 15 platform findings live in [`docs/FINDINGS.md`](docs/FINDINGS.md).
 Carly targets **Lagos Instagram and WhatsApp micro-vendors** (sneakers, phones, wigs, electronics — ₦20,000–₦250,000 orders) and buyers paying strangers in DMs. Distribution needs no app store: every seller link is a shareable WhatsApp/IG checkout card with a rich preview image (`/og-carly.png`) and a public `#/verify` track record.
 
 Our fee model charges **`0%` on cancelled or expired orders** and targets `0.5%–1.0%` only on settled handovers. Growth starts with a 10–20 vendor Lagos pilot paired with dispatch riders, graduating to real Naira settlement only via a licensed Nigerian SEC/CBN-compliant off-ramp partner (`xUDT → USDT/USDC → NGN`).
-
-- **Outside testers:** Privacy-safe consented telemetry (`POST /api/tester-sessions`, zero IP/identity) is live on `#/benchmarks` and `/api/stats`, separated from harness data. **`0` outside testers** have been logged so far.
 
 <details>
 <summary><strong>Go-to-market plan, segments & regulatory path</strong></summary>
