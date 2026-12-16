@@ -431,7 +431,7 @@ export class EscrowService {
       const maxRebal = 800_0000_0000n; // up to 800 CKB per off-chain rebalance
       const rebal = avail > maxRebal ? maxRebal : avail;
       const preimage = "0x" + crypto.randomBytes(32).toString("hex");
-      const inv = await this.demoBuyerFiber.rpc("new_invoice", [
+      const inv = await this.demoBuyerFiber.call("new_invoice", [
         {
           amount: "0x" + rebal.toString(16),
           description: "carly-demo-buyer-rebalance",
@@ -440,7 +440,7 @@ export class EscrowService {
           expiry: "0x12c",
         },
       ]);
-      await this.sellerFiber.rpc("send_payment", [{ invoice: inv.invoice_address }]);
+      await this.sellerFiber.call("send_payment", [{ invoice: inv.invoice_address }]);
       for (let i = 0; i < 40; i++) {
         const check = await this.demoBuyerFiber.listChannels();
         const updated = (check || []).find((c) => c.channel_id === ch.channel_id);
