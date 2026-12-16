@@ -417,8 +417,15 @@ export class EscrowService {
       if (!ch) return;
       const localBal = BigInt(ch.local_balance || "0");
       const remoteBal = BigInt(ch.remote_balance || "0");
-      const buffer = 10_0000_0000n; // 10 CKB reserve
-      if (localBal >= neededShannons + buffer) return;
+      const offeredTlc = BigInt(ch.offered_tlc_balance || "0");
+      // True unencumbered outbound balance: subtract in-flight offered TLCs (if not already deducted)
+      const pendingSum = (ch.pending_tlcs || [])
+        .filter((t) => t.status && (t.status.Outbound !== undefined || t.status === "Outbound"))
+        .reduce((s, t) => s + BigInt(t.amount || "0"), 0n);
+      const lockedOut = offeredTlc > 0n ? offeredTlc : pendingSum;
+      const spendableLocal = localBal > lockedOut ? localBal - lockedOut : 0n;
+      const buffer = 20_0000_0000n; // 20 CKB reserve
+      if (spendableLocal >= neededShannons + buffer) return;
       const avail = remoteBal > buffer ? remoteBal - buffer : 0n;
       if (avail < 1_0000_0000n) return;
       const maxRebal = 800_0000_0000n; // up to 800 CKB per off-chain rebalance
