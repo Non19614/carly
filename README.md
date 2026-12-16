@@ -221,6 +221,8 @@ Carly targets **Lagos Instagram and WhatsApp micro-vendors** (sneakers, phones, 
 
 Our fee model charges **`0%` on cancelled or expired orders** and targets `0.5%–1.0%` only on settled handovers. Growth starts with a 10–20 vendor Lagos pilot paired with dispatch riders, graduating to real Naira settlement only via a licensed Nigerian SEC/CBN-compliant off-ramp partner (`xUDT → USDT/USDC → NGN`).
 
+**Early outside feedback:** Two people from Discord (roles unverified — not confirmed as Lagos buyers or sellers) tested the live link after we posted the build. One tester scanned the buyer QR code with her phone camera and got a raw hex string / Google Search instead of Carly; we fixed it immediately so the QR encodes a `#/seller/<id>#code=...` fragment deep link (never sent to the server, preserving Invariant 7) that opens the seller handover screen with the code pre-filled. Structured Lagos buyer/seller interviews remain open work.
+
 <details>
 <summary><strong>Go-to-market plan, segments & regulatory path</strong></summary>
 

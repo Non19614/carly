@@ -87,14 +87,72 @@ let healthCache = null;
 let wasmFiber = null;
 let wasmNodeInfo = null;
 let wasmReadyChannel = null;
+let wasmBootPromise = null;
+let coldStartPromise = null;
+let coldStartTicker = null;
+let activeColdStartListener = null;
 let walletMode = "hosted-demo"; // Default: first escrow runs on [DEMO HOSTED BUYER NODE]; claim own-wallet only after switching to "browser"
 let coldStartState = {
   step: 0, // 0 idle, 1 passkey+boot, 2 funding+channel, 3 ready
+  prebooting: false,
+  progressPct: 0,
+  startedAt: 0,
+  elapsedSec: 0,
+  buyerSubStatus: "",
+  techSubStatus: "",
   message: "",
   error: "",
   channelStrategy: "",
   timings: {},
 };
+
+function notifyColdStartUi(fullRender = false) {
+  if (coldStartState.startedAt && (coldStartState.step === 1 || coldStartState.step === 2)) {
+    coldStartState.elapsedSec = Math.max(0, Math.floor((Date.now() - coldStartState.startedAt) / 1000));
+    // Gentle progress creep during L1 confirmation so the bar visibly moves while waiting on blocks
+    if (coldStartState.step === 2 && coldStartState.progressPct >= 68 && coldStartState.progressPct < 95) {
+      const target = Math.min(95, 68 + Math.floor(coldStartState.elapsedSec * 0.28));
+      if (target > coldStartState.progressPct) coldStartState.progressPct = target;
+    }
+  }
+  const fillEl = document.getElementById("wallet-progress-fill");
+  const pctEl = document.getElementById("wallet-progress-pct");
+  const elapsedEl = document.getElementById("wallet-elapsed");
+  const subEl = document.getElementById("wallet-substatus");
+  const tabEl = document.getElementById("tab-browser");
+  if (fillEl) fillEl.style.width = `${coldStartState.progressPct}%`;
+  if (pctEl) pctEl.textContent = `${coldStartState.progressPct}%`;
+  if (elapsedEl) elapsedEl.textContent = coldStartState.startedAt ? `${coldStartState.elapsedSec}s elapsed` : "";
+  if (subEl && subEl.dataset.mode === "tech") {
+    subEl.textContent = coldStartState.techSubStatus || coldStartState.message || "";
+  } else if (subEl) {
+    subEl.textContent = coldStartState.buyerSubStatus || "";
+  }
+  if (tabEl && (coldStartState.step === 1 || coldStartState.step === 2)) {
+    tabEl.textContent = `Own wallet (${coldStartState.progressPct}%)`;
+  }
+  if (fullRender && typeof activeColdStartListener === "function") {
+    activeColdStartListener();
+  }
+}
+
+function startColdStartTicker() {
+  if (coldStartTicker) return;
+  coldStartTicker = setInterval(() => {
+    if (coldStartState.step === 1 || coldStartState.step === 2) {
+      notifyColdStartUi(false);
+    } else {
+      stopColdStartTicker();
+    }
+  }, 1000);
+}
+
+function stopColdStartTicker() {
+  if (coldStartTicker) {
+    clearInterval(coldStartTicker);
+    coldStartTicker = null;
+  }
+}
 
 function bytesToHex(u8) {
   return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -284,140 +342,260 @@ function getOrCreateBrowserKeys() {
 }
 
 async function bootBrowserWasmNode(onUpdate) {
+  if (onUpdate) activeColdStartListener = onUpdate;
   if (wasmFiber && wasmNodeInfo) return wasmNodeInfo;
+  if (wasmBootPromise) return wasmBootPromise;
   if (!window.crossOriginIsolated) {
     throw new Error("Browser is not crossOriginIsolated (COOP/COEP headers required for Fiber WASM).");
   }
-  const t0 = performance.now();
-  const fiber = new Fiber();
-  const ckbRpcUrl = `${location.origin}/api/ckb-rpc`;
-  const config = parseDocument(fiber.getDefaultConfig("testnet", ckbRpcUrl), {
-    schema: "failsafe",
-  });
-  const hubWs = healthCache?.hubWsMultiaddr;
-  config.setIn(["fiber", "listening_addr"], "/ip4/127.0.0.1/tcp/8228");
-  config.setIn(["fiber", "bootnode_addrs"], [hubWs]);
-  config.setIn(["fiber", "announce_listening_addr"], "false");
-
-  const { fiberKey, ckbKey } = getOrCreateBrowserKeys();
-  await fiber.start(config.toString({ lineWidth: 0 }), fiberKey, ckbKey, undefined, "info", "/wasm");
-  const info = await fiber.invokeCommand("node_info", []);
-  await fiber.invokeCommand("connect_peer", [{ address: hubWs, save: true }]);
-  wasmFiber = fiber;
-  wasmNodeInfo = info;
-  coldStartState.timings.wasmBootMs = Math.round(performance.now() - t0);
-
-  // Check if IndexedDB already has a ChannelReady channel with spendable balance
-  const chs = await fiber.invokeCommand("list_channels", [{}]);
-  const ready = (chs.channels || []).find((c) => c.state?.state_name === "ChannelReady");
-  if (ready) {
-    wasmReadyChannel = ready;
-    coldStartState.step = 3;
-    coldStartState.message = "Recovered existing channel from IndexedDB!";
-    if (onUpdate) onUpdate();
+  coldStartState.prebooting = true;
+  if (coldStartState.step === 0) {
+    coldStartState.progressPct = 8;
+    coldStartState.buyerSubStatus = "Warming up your private wallet in this tab...";
+    coldStartState.techSubStatus = "Pre-booting Fiber WASM node & checking IndexedDB...";
+    notifyColdStartUi(true);
   }
-  return info;
+  wasmBootPromise = (async () => {
+    try {
+      const t0 = performance.now();
+      const fiber = new Fiber();
+      const ckbRpcUrl = `${location.origin}/api/ckb-rpc`;
+      const config = parseDocument(fiber.getDefaultConfig("testnet", ckbRpcUrl), {
+        schema: "failsafe",
+      });
+      const hubWs = healthCache?.hubWsMultiaddr;
+      config.setIn(["fiber", "listening_addr"], "/ip4/127.0.0.1/tcp/8228");
+      config.setIn(["fiber", "bootnode_addrs"], [hubWs]);
+      config.setIn(["fiber", "announce_listening_addr"], "false");
+
+      const { fiberKey, ckbKey } = getOrCreateBrowserKeys();
+      await fiber.start(config.toString({ lineWidth: 0 }), fiberKey, ckbKey, undefined, "info", "/wasm");
+      const info = await fiber.invokeCommand("node_info", []);
+      await fiber.invokeCommand("connect_peer", [{ address: hubWs, save: true }]);
+      wasmFiber = fiber;
+      wasmNodeInfo = info;
+      coldStartState.timings.wasmBootMs = Math.round(performance.now() - t0);
+
+      // Check if IndexedDB already has a ChannelReady channel with spendable balance
+      const chs = await fiber.invokeCommand("list_channels", [{}]);
+      const ready = (chs.channels || []).find((c) => c.state?.state_name === "ChannelReady");
+      if (ready) {
+        wasmReadyChannel = ready;
+        coldStartState.step = 3;
+        coldStartState.progressPct = 100;
+        coldStartState.buyerSubStatus = "Restored your saved browser wallet!";
+        coldStartState.techSubStatus = "Recovered existing ChannelReady channel from IndexedDB.";
+        coldStartState.message = "Recovered existing channel from IndexedDB!";
+        stopColdStartTicker();
+      } else if (coldStartState.step === 0) {
+        coldStartState.progressPct = 18;
+        coldStartState.buyerSubStatus = "Wallet engine ready — tap Continue with Passkey.";
+        coldStartState.techSubStatus = `WASM booted in ${coldStartState.timings.wasmBootMs} ms. Ready for Passkey + funding.`;
+      }
+      coldStartState.prebooting = false;
+      notifyColdStartUi(true);
+      return info;
+    } catch (err) {
+      coldStartState.prebooting = false;
+      wasmBootPromise = null;
+      throw err;
+    }
+  })();
+  return wasmBootPromise;
+}
+
+function mapChannelStateForUi(stateName) {
+  switch (stateName) {
+    case "NegotiatingFunding":
+    case "CollaboratingFundingTx":
+      return { pct: 56, buyer: "Connecting your private wallet...", tech: `fnn state: ${stateName}` };
+    case "SigningCommitment":
+    case "AwaitingTxSignatures":
+      return { pct: 64, buyer: "Signing wallet setup on your device...", tech: `fnn state: ${stateName}` };
+    case "AwaitingChannelReady":
+      return { pct: 70, buyer: "Confirming on network (4 blocks, ~60–90s)...", tech: "fnn state: AwaitingChannelReady (waiting 4 L1 blocks)" };
+    case "ChannelReady":
+      return { pct: 100, buyer: "Own wallet ready!", tech: "fnn state: ChannelReady" };
+    default:
+      return { pct: 52, buyer: "Setting up your private wallet...", tech: `fnn state: ${stateName || "Opening"}` };
+  }
 }
 
 async function runPasskeyAndPreopenChannel(onUpdate) {
-  coldStartState.error = "";
-  coldStartState.step = 1;
-  coldStartState.message = "Step 1/3: Passkey login + booting Fiber WASM node in parallel...";
-  onUpdate();
-
-  // Start WASM boot immediately IN PARALLEL with Passkey prompt so cold-start overlaps!
-  const bootPromise = bootBrowserWasmNode(onUpdate);
-
-  // Optional WebAuthn Passkey (strict 8s AbortController timeout so headless/unsupported devices never hang)
-  try {
-    if (window.PublicKeyCredential && !localStorage.getItem("carly_passkey_id")) {
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 8000);
-      try {
-        const cred = await navigator.credentials.create({
-          signal: ac.signal,
-          publicKey: {
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
-            rp: { name: "Carly Escrow", id: location.hostname },
-            user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "buyer@carly.testnet", displayName: "Carly Buyer" },
-            pubKeyCredParams: [{ alg: -7, type: "public-key" }],
-            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "preferred" },
-            timeout: 8000,
-          },
-        });
-        if (cred) localStorage.setItem("carly_passkey_id", bytesToHex(new Uint8Array(cred.rawId)));
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-  } catch (pkErr) {
-    // Allow continuing if passkey dialog is dismissed, timed out, or unsupported
-    console.warn("Passkey optional notice:", pkErr);
-  }
-
-  const info = await bootPromise;
+  if (onUpdate) activeColdStartListener = onUpdate;
   if (wasmReadyChannel && BigInt(wasmReadyChannel.local_balance) > 0n) {
     coldStartState.step = 3;
-    coldStartState.message = "Channel ready (recovered from IndexedDB).";
-    onUpdate();
+    coldStartState.progressPct = 100;
+    notifyColdStartUi(true);
     return wasmReadyChannel;
   }
+  if (coldStartPromise) return coldStartPromise;
 
-  // Step 2: Fund buyer's L1 address (one-click testnet faucet) & open 1-hop channel to Hub
-  coldStartState.step = 2;
-  coldStartState.channelStrategy = "One-Click Testnet Faucet + Buyer-Funded 1-Hop Channel";
-  coldStartState.message = "Step 2/3: Claiming testnet CKB & opening 1-hop channel to Carly Hub (~90s L1 confirm)...";
-  onUpdate();
+  coldStartPromise = (async () => {
+    try {
+      coldStartState.error = "";
+      coldStartState.step = 1;
+      coldStartState.startedAt = Date.now();
+      coldStartState.elapsedSec = 0;
+      coldStartState.progressPct = Math.max(coldStartState.progressPct, 12);
+      coldStartState.buyerSubStatus = "Confirm with Face ID / Touch ID (or skip if prompted)...";
+      coldStartState.techSubStatus = "Step 1/3: Passkey login + booting Fiber WASM node in parallel...";
+      coldStartState.message = coldStartState.techSubStatus;
+      startColdStartTicker();
+      notifyColdStartUi(true);
 
-  const client = new ccc.ClientPublicTestnet({ url: `${location.origin}/api/ckb-rpc` });
-  const lock = ccc.Script.from({
-    codeHash: info.default_funding_lock_script.code_hash,
-    hashType: info.default_funding_lock_script.hash_type,
-    args: info.default_funding_lock_script.args,
-  });
-  const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
+      // Start WASM boot immediately IN PARALLEL with Passkey prompt so cold-start overlaps!
+      const bootPromise = bootBrowserWasmNode(activeColdStartListener);
 
-  const tFund0 = Date.now();
-  let bal = await client.getBalanceSingle(lock);
-  if (bal === 0n) {
-    const fundRes = await api("POST", "/api/faucet", { address: addr });
-    coldStartState.channelStrategy = `Funding source: ${fundRes.source || "testnet-faucet"}`;
-    onUpdate();
-    for (let i = 0; i < 60; i++) {
-      bal = await client.getBalanceSingle(lock);
-      if (bal > 0n) break;
-      await new Promise((r) => setTimeout(r, 2000));
+      // Optional WebAuthn Passkey (strict 8s AbortController timeout so headless/unsupported devices never hang)
+      try {
+        if (window.PublicKeyCredential && !localStorage.getItem("carly_passkey_id")) {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 8000);
+          try {
+            const cred = await navigator.credentials.create({
+              signal: ac.signal,
+              publicKey: {
+                challenge: crypto.getRandomValues(new Uint8Array(32)),
+                rp: { name: "Carly Escrow", id: location.hostname },
+                user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "buyer@carly.testnet", displayName: "Carly Buyer" },
+                pubKeyCredParams: [{ alg: -7, type: "public-key" }],
+                authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "preferred" },
+                timeout: 8000,
+              },
+            });
+            if (cred) localStorage.setItem("carly_passkey_id", bytesToHex(new Uint8Array(cred.rawId)));
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      } catch (pkErr) {
+        // Allow continuing if passkey dialog is dismissed, timed out, or unsupported
+        console.warn("Passkey optional notice:", pkErr);
+      }
+
+      coldStartState.progressPct = Math.max(coldStartState.progressPct, 22);
+      coldStartState.buyerSubStatus = "Passkey checked — finishing wallet engine boot...";
+      notifyColdStartUi(true);
+
+      const info = await bootPromise;
+      if (wasmReadyChannel && BigInt(wasmReadyChannel.local_balance) > 0n) {
+        coldStartState.step = 3;
+        coldStartState.progressPct = 100;
+        coldStartState.buyerSubStatus = "Restored your saved browser wallet!";
+        coldStartState.techSubStatus = "Channel ready (recovered from IndexedDB).";
+        coldStartState.message = coldStartState.techSubStatus;
+        stopColdStartTicker();
+        notifyColdStartUi(true);
+        return wasmReadyChannel;
+      }
+
+      // Check if an opening channel is ALREADY in progress (e.g. from an earlier attempt)
+      const existingChs = await wasmFiber.invokeCommand("list_channels", [{}]);
+      const inProgress = (existingChs.channels || []).find(
+        (c) => c.state?.state_name && !["Closed", "ShuttingDown"].includes(c.state.state_name)
+      );
+
+      coldStartState.step = 2;
+      coldStartState.channelStrategy = "One-Click Testnet Faucet + Buyer-Funded 1-Hop Channel";
+
+      const tOpen0 = Date.now();
+      if (!inProgress) {
+        coldStartState.progressPct = 28;
+        coldStartState.buyerSubStatus = "Claiming free test funds (~15–25s)...";
+        coldStartState.techSubStatus = "Step 2/3: Claiming testnet CKB from faucet...";
+        coldStartState.message = coldStartState.techSubStatus;
+        notifyColdStartUi(true);
+
+        const client = new ccc.ClientPublicTestnet({ url: `${location.origin}/api/ckb-rpc` });
+        const lock = ccc.Script.from({
+          codeHash: info.default_funding_lock_script.code_hash,
+          hashType: info.default_funding_lock_script.hash_type,
+          args: info.default_funding_lock_script.args,
+        });
+        const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
+
+        const tFund0 = Date.now();
+        let bal = await client.getBalanceSingle(lock);
+        if (bal === 0n) {
+          const fundRes = await api("POST", "/api/faucet", { address: addr });
+          coldStartState.channelStrategy = `Funding source: ${fundRes.source || "testnet-faucet"}`;
+          coldStartState.progressPct = 34;
+          coldStartState.buyerSubStatus = "Test funds requested — waiting for confirmation...";
+          coldStartState.techSubStatus = `Faucet requested (${fundRes.source || "testnet-faucet"}) — polling L1 balance...`;
+          notifyColdStartUi(true);
+          for (let i = 0; i < 120; i++) {
+            bal = await client.getBalanceSingle(lock);
+            if (bal > 0n) break;
+            if (i > 0 && i % 4 === 0 && coldStartState.progressPct < 44) {
+              coldStartState.progressPct += 2;
+              notifyColdStartUi(false);
+            }
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          coldStartState.timings.faucetConfirmMs = Date.now() - tFund0;
+        }
+        if (bal === 0n) throw new Error("Testnet faucet confirmation timed out. Try again or use Demo Hosted Buyer.");
+
+        coldStartState.progressPct = 48;
+        coldStartState.buyerSubStatus = "Test funds received — opening your private wallet...";
+        coldStartState.techSubStatus = `Step 2/3: Funded ${(Number(bal) / 1e8).toFixed(0)} CKB! Opening 500 CKB channel to Hub (waiting 4 CKB testnet blocks)...`;
+        coldStartState.message = coldStartState.techSubStatus;
+        notifyColdStartUi(true);
+
+        await wasmFiber.invokeCommand("open_channel", [
+          {
+            pubkey: healthCache.hubPubkey,
+            funding_amount: "0xba43b7400", // 500 CKB
+            public: false,
+          },
+        ]);
+      } else {
+        const mapped = mapChannelStateForUi(inProgress.state?.state_name);
+        coldStartState.progressPct = Math.max(coldStartState.progressPct, mapped.pct);
+        coldStartState.buyerSubStatus = mapped.buyer;
+        coldStartState.techSubStatus = `Resuming in-progress channel (${mapped.tech})...`;
+        coldStartState.message = coldStartState.techSubStatus;
+        notifyColdStartUi(true);
+      }
+
+      let lastStateName = "";
+      for (let i = 0; i < 240; i++) {
+        const chs = await wasmFiber.invokeCommand("list_channels", [{}]);
+        const list = chs.channels || [];
+        const ready = list.find((c) => c.state?.state_name === "ChannelReady");
+        if (ready) {
+          wasmReadyChannel = ready;
+          coldStartState.timings.channelOpenMs = Date.now() - tOpen0;
+          coldStartState.step = 3;
+          coldStartState.progressPct = 100;
+          coldStartState.buyerSubStatus = "Own wallet ready! Future visits open in ~2 seconds.";
+          coldStartState.techSubStatus = `Step 3/3: Channel Ready! Spendable balance: ${(Number(BigInt(ready.local_balance)) / 1e8).toFixed(2)} CKB.`;
+          coldStartState.message = coldStartState.techSubStatus;
+          stopColdStartTicker();
+          notifyColdStartUi(true);
+          return ready;
+        }
+        const active = list.find((c) => c.state?.state_name && !["Closed", "ShuttingDown"].includes(c.state.state_name));
+        const stName = active?.state?.state_name || "";
+        if (stName && stName !== lastStateName) {
+          lastStateName = stName;
+          const mapped = mapChannelStateForUi(stName);
+          coldStartState.progressPct = Math.max(coldStartState.progressPct, mapped.pct);
+          coldStartState.buyerSubStatus = mapped.buyer;
+          coldStartState.techSubStatus = mapped.tech;
+          coldStartState.message = mapped.tech;
+          notifyColdStartUi(false);
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      throw new Error("Timed out waiting for ChannelReady on CKB Testnet.");
+    } finally {
+      coldStartPromise = null;
+      if (coldStartState.step !== 3) stopColdStartTicker();
     }
-    coldStartState.timings.faucetConfirmMs = Date.now() - tFund0;
-  }
-  if (bal === 0n) throw new Error("Testnet faucet confirmation timed out. Try again or use Demo Hosted Buyer.");
-
-  const tOpen0 = Date.now();
-  coldStartState.message = `Step 2/3: Funded ${(Number(bal) / 1e8).toFixed(0)} CKB! Opening 500 CKB channel to Hub (waiting 4 CKB testnet blocks)...`;
-  onUpdate();
-
-  await wasmFiber.invokeCommand("open_channel", [
-    {
-      pubkey: healthCache.hubPubkey,
-      funding_amount: "0xba43b7400", // 500 CKB
-      public: false,
-    },
-  ]);
-
-  for (let i = 0; i < 120; i++) {
-    const chs = await wasmFiber.invokeCommand("list_channels", [{}]);
-    const ready = (chs.channels || []).find((c) => c.state?.state_name === "ChannelReady");
-    if (ready) {
-      wasmReadyChannel = ready;
-      coldStartState.timings.channelOpenMs = Date.now() - tOpen0;
-      coldStartState.step = 3;
-      coldStartState.message = `Step 3/3: Channel Ready! Spendable balance: ${(Number(BigInt(ready.local_balance)) / 1e8).toFixed(2)} CKB.`;
-      onUpdate();
-      return ready;
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Error("Timed out waiting for ChannelReady on CKB Testnet.");
+  })();
+  return coldStartPromise;
 }
 
 function statusPill(status) {
@@ -1034,7 +1212,8 @@ async function renderCreateView() {
 async function renderBuyerView(orderId) {
   const { order } = await api("GET", `/api/orders/${orderId}`);
   const secret = await getOrCreateOrderSecret(orderId);
-  const qrDataUrl = await QRCode.toDataURL(secret.preimageHex, { margin: 1, width: 220 });
+  const qrDeepLink = `${location.origin}/#/seller/${orderId}#code=${encodeURIComponent(secret.deliveryCode)}`;
+  const qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
   // Step-by-step zero-scroll buyer flow: "setup" (when setting up own wallet) | "pay" (main slip)
   let buyerStep = "pay";
 
@@ -1082,29 +1261,58 @@ async function renderBuyerView(orderId) {
 
     // Dedicated single-screen step when setting up Own Browser Wallet
     if (!isLockedOrDone && buyerStep === "setup") {
+      const isSettingUp = coldStartState.step === 1 || coldStartState.step === 2;
+      const isActiveDot = isSettingUp || coldStartState.prebooting;
+      const showProgress = isActiveDot || coldStartState.progressPct > 0 || coldStartState.step === 3;
+      const statusText =
+        coldStartState.buyerSubStatus ||
+        (wasmReadyChannel
+          ? "Own wallet ready! Future visits open in ~2 seconds."
+          : "Warming up your private wallet...");
       appEl.innerHTML = wrapPhoneShell(`
-        <div class="phone-pad" style="padding-top:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;">
+        <div class="phone-pad" style="padding-top:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
             <button id="btn-back-to-slip" type="button" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-family:inherit;">← Back</button>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;">
             <div>
               <p class="muted" style="margin:0;font-size:13px;">Own browser wallet</p>
-              <p class="waybill-amount-val tabular" style="margin:4px 0 0;font-size:32px;line-height:1.1;">Set up with Passkey</p>
+              <p class="waybill-amount-val tabular" style="margin:4px 0 0;font-size:30px;line-height:1.1;">Set up with Passkey</p>
             </div>
-            <img src="/art/carly-locked.png" alt="" class="spot-art-sm" style="width:68px;height:54px;" />
+            <img src="/art/carly-locked.png" alt="" class="spot-art-sm" style="width:64px;height:50px;" />
           </div>
-          <p class="muted" style="margin:0 0 24px;font-size:14.5px;max-width:34ch;">
-            Self-custodial wallet directly in this tab. First-time setup takes about 90 seconds.
+          <p class="muted" style="margin:0 0 14px;font-size:13.5px;max-width:36ch;">
+            Self-custodial wallet in this tab. First-time setup waits for 4 network blocks (~90s); return visits open in ~2s.
           </p>
 
-          <div style="background:var(--surface);border-radius:var(--radius-card);padding:4px 16px;margin-bottom:20px;">
+          ${
+            showProgress
+              ? `<div class="wallet-progress-wrap" role="status" aria-live="polite">
+                   <div class="wallet-progress-meta">
+                     <span class="wallet-progress-status">
+                       <span class="live-dot ${wasmReadyChannel || !isActiveDot ? "is-ready" : ""}"></span>
+                       <span id="wallet-substatus" data-mode="buyer">${statusText}</span>
+                     </span>
+                     <strong class="tabular" id="wallet-progress-pct">${coldStartState.progressPct}%</strong>
+                   </div>
+                   <div class="wallet-progress-track">
+                     <div class="wallet-progress-fill ${wasmReadyChannel ? "is-ready" : ""}" id="wallet-progress-fill" style="width:${coldStartState.progressPct}%;"></div>
+                   </div>
+                   <div class="wallet-progress-sub">
+                     <span id="wallet-elapsed" class="tabular">${coldStartState.startedAt ? `${coldStartState.elapsedSec}s elapsed` : coldStartState.prebooting ? "Pre-warming..." : ""}</span>
+                     <span>${wasmReadyChannel ? "Saved in this browser" : "One-time setup · safe to run in background"}</span>
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          <div style="background:var(--surface);border-radius:var(--radius-card);padding:4px 16px;margin-bottom:16px;">
             <ul class="stepper" style="margin:0;border-top:none;">
-              <li class="${coldStartState.step > 1 ? "done" : coldStartState.step === 1 ? "active" : ""}">
-                <span>1. Passkey sign-in &amp; start wallet</span>
-                <span>${coldStartState.timings.wasmBootMs ? coldStartState.timings.wasmBootMs + " ms" : coldStartState.step === 1 ? "Starting..." : "Pending"}</span>
+              <li class="${coldStartState.step > 1 || (coldStartState.timings.wasmBootMs && coldStartState.step !== 1) ? "done" : coldStartState.step === 1 || coldStartState.prebooting ? "active" : ""}">
+                <span>1. Passkey &amp; start wallet</span>
+                <span>${coldStartState.timings.wasmBootMs ? coldStartState.timings.wasmBootMs + " ms" : coldStartState.step === 1 || coldStartState.prebooting ? "Starting..." : "Ready"}</span>
               </li>
               <li class="${coldStartState.step > 2 ? "done" : coldStartState.step === 2 ? "active" : ""}">
                 <span>2. Claim test funds &amp; confirm</span>
@@ -1120,15 +1328,40 @@ async function renderBuyerView(orderId) {
           ${coldStartState.error ? `<div class="banner banner-danger">${coldStartState.error}</div>` : ""}
 
           ${
-            !wasmReadyChannel
-              ? `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button" ${coldStartState.step === 1 || coldStartState.step === 2 ? "disabled" : ""}>${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>`
-              : `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ₦${totalNgn.toLocaleString()}</button>`
+            wasmReadyChannel
+              ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ₦${totalNgn.toLocaleString()}</button>`
+              : isSettingUp
+                ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Keep setting up in background &amp; lock now</button>
+                   <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip instantly with the demo wallet while your own wallet finishes confirming.</p>`
+                : `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button">${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>`
           }
           <div id="pay-status"></div>
         </div>
       `);
       const backBtn = document.getElementById("btn-back-to-slip");
       if (backBtn) backBtn.onclick = () => { walletMode = "hosted-demo"; buyerStep = "pay"; render(); };
+      const bgDemoBtn = document.getElementById("btn-bg-demo-lock");
+      if (bgDemoBtn) {
+        bgDemoBtn.onclick = async () => {
+          const stEl = document.getElementById("pay-status");
+          bgDemoBtn.disabled = true;
+          bgDemoBtn.textContent = "Locking with Demo wallet...";
+          try {
+            const { buyerToken } = await api("POST", `/api/orders/${order.id}/invoice`, { paymentHash: secret.paymentHashHex });
+            if (buyerToken) saveBuyerToken(order.id, buyerToken);
+            const { order: locked } = await api("POST", `/api/orders/${order.id}/demo-buyer-pay`);
+            logTesterEvent("complete", { path: order.asset === "TUSD" ? "tusd-hosted" : "demo-wallet-bg-setup" });
+            Object.assign(order, locked);
+            walletMode = "hosted-demo";
+            buyerStep = "pay";
+            render();
+          } catch (err) {
+            if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+            bgDemoBtn.disabled = false;
+            bgDemoBtn.textContent = "Keep setting up in background & lock now";
+          }
+        };
+      }
     } else if (!isLockedOrDone) {
       const consent = getTesterConsent();
       const consentBar =
@@ -1179,7 +1412,13 @@ async function renderBuyerView(orderId) {
 
           <div class="tabs" role="tablist" aria-label="Choose wallet" style="margin-bottom:18px;">
             <button class="tab ${walletMode === "hosted-demo" ? "active" : ""}" id="tab-demo" type="button">Demo wallet</button>
-            <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" type="button">Own browser wallet</button>
+            <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" type="button">${
+              wasmReadyChannel
+                ? "Own wallet · Ready"
+                : coldStartState.step === 1 || coldStartState.step === 2
+                  ? `Own wallet (${coldStartState.progressPct}%)`
+                  : "Own browser wallet"
+            }</button>
           </div>
 
           ${
@@ -1325,6 +1564,10 @@ async function renderBuyerView(orderId) {
         walletMode = "browser";
         buyerStep = wasmReadyChannel ? "pay" : "setup";
         render();
+        // Pre-boot WASM silently right away so saved wallets recover in ~2.5s and setup feels instant
+        if (!wasmReadyChannel && !wasmFiber) {
+          bootBrowserWasmNode(render).catch(() => {});
+        }
       };
     }
     if (tabDemo) {
@@ -1477,10 +1720,10 @@ async function renderBuyerView(orderId) {
 // =========================================================================
 // VIEW 3: Seller Handover, Attack Test & Cash-Out (#/seller/:orderId)
 // =========================================================================
-async function renderSellerView(orderId, urlToken = "") {
+async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
   const sellerToken = getSellerToken(orderId, urlToken);
-  // Strip #st=... fragment from address bar immediately so token never lingers in URL/history
-  if (urlToken && location.hash.includes("#st=")) {
+  // Strip #st=... or #code=... fragment from address bar immediately so secrets never linger in URL/history
+  if ((urlToken || scannedCode) && (location.hash.includes("#st=") || location.hash.includes("#code="))) {
     history.replaceState(null, "", `#/seller/${orderId}`);
   }
   const { order, sellerAuthorized } = await api(
@@ -1587,8 +1830,9 @@ async function renderSellerView(orderId, urlToken = "") {
               <span>Still attached</span>
             </div>
             <div class="field" style="margin-bottom:10px;">
-              <input id="code-input" class="mono" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's release code" />
+              <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's release code" />
             </div>
+            ${scannedCode ? `<p class="muted" style="margin:-4px 0 10px;font-size:12.5px;">Code scanned from buyer's stub — tap Claim payment to release.</p>` : ""}
             <button class="btn btn-primary btn-full" id="btn-settle" type="button">Claim payment</button>
             <div class="inline-actions">
               <button id="btn-wrong" type="button">Judge proof: try wrong code</button>
@@ -2283,12 +2527,15 @@ async function renderHowItWorksView(initialTab = null) {
         ${renderCountersCard()}
       `;
     } else {
+      const hiwBusy = coldStartState.step === 1 || coldStartState.step === 2;
+      const hiwActiveDot = hiwBusy || coldStartState.prebooting;
+      const hiwProgress = hiwActiveDot || coldStartState.progressPct > 0 || coldStartState.step === 3;
       tabBody = `
         <div class="card" id="wallet-settings">
           <h2>Own Browser Fiber Node (WASM + Passkey)</h2>
           <p class="muted">
             Run a real <code>@nervosnetwork/fiber-js@0.10.1</code> light node inside this tab with IndexedDB persistence (COOP/COEP isolated).
-            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (~90s L1 confirm).
+            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (~90s L1 confirm; return visits recover from IndexedDB in ~2.5s).
           </p>
           <div class="kv">
             <span>Active Buyer Wallet Mode</span>
@@ -2298,11 +2545,30 @@ async function renderHowItWorksView(initialTab = null) {
             <span>Browser Channel Balance</span>
             <span>${chBal !== null ? `<strong>${chBal} CKB</strong>` : "Not opened yet"}</span>
           </div>
-          ${coldStartState.message ? `<div class="banner banner-info">${coldStartState.message}</div>` : ""}
+          ${
+            hiwProgress
+              ? `<div class="wallet-progress-wrap" style="margin-top:12px;" role="status" aria-live="polite">
+                   <div class="wallet-progress-meta">
+                     <span class="wallet-progress-status">
+                       <span class="live-dot ${wasmReadyChannel || !hiwActiveDot ? "is-ready" : ""}"></span>
+                       <span id="wallet-substatus" data-mode="tech">${coldStartState.techSubStatus || coldStartState.message || "Booting Fiber WASM..."}</span>
+                     </span>
+                     <strong class="tabular" id="wallet-progress-pct">${coldStartState.progressPct}%</strong>
+                   </div>
+                   <div class="wallet-progress-track">
+                     <div class="wallet-progress-fill ${wasmReadyChannel ? "is-ready" : ""}" id="wallet-progress-fill" style="width:${coldStartState.progressPct}%;"></div>
+                   </div>
+                   <div class="wallet-progress-sub">
+                     <span id="wallet-elapsed" class="tabular">${coldStartState.startedAt ? `${coldStartState.elapsedSec}s elapsed` : ""}</span>
+                     <span>${wasmReadyChannel ? "IndexedDB persisted" : "Live fnn WASM state"}</span>
+                   </div>
+                 </div>`
+              : ""
+          }
           ${coldStartState.error ? `<div class="banner banner-danger">${coldStartState.error}</div>` : ""}
           <div class="btn-row">
-            <button class="btn btn-primary" id="btn-hiw-setup" type="button" ${coldStartState.step === 1 || coldStartState.step === 2 ? "disabled" : ""}>
-              ${wasmReadyChannel ? "Own Browser Channel Ready" : "Create Passkey & Open Browser Channel"}
+            <button class="btn btn-primary" id="btn-hiw-setup" type="button" ${hiwBusy ? "disabled" : ""}>
+              ${wasmReadyChannel ? "Own Browser Channel Ready" : hiwBusy ? "Setting up browser node..." : "Create Passkey & Open Browser Channel"}
             </button>
             <a class="btn" href="#/replay">View Offline Replay Fixtures</a>
           </div>
@@ -2350,6 +2616,9 @@ async function renderHowItWorksView(initialTab = null) {
       btn.onclick = () => {
         judgeTab = btn.getAttribute("data-jtab");
         draw();
+        if (judgeTab === "wallet" && !wasmReadyChannel && !wasmFiber) {
+          bootBrowserWasmNode(draw).catch(() => {});
+        }
       };
     });
 
@@ -2448,10 +2717,13 @@ async function route() {
     return renderReplayView(healthCache?.hubError ? `Hub error: ${healthCache.hubError}` : "");
   }
   const payMatch = h.match(/^#\/pay\/(ord_[a-f0-9]{12,32})$/);
-  const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:[#?]st=([a-zA-Z0-9_-]+))?$/);
+  const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:[#?](.+))?$/);
   document.body.classList.toggle("app-focused", Boolean(payMatch || sellerMatch));
   if (payMatch) return renderBuyerView(payMatch[1]);
-  if (sellerMatch) return renderSellerView(sellerMatch[1], sellerMatch[2] || "");
+  if (sellerMatch) {
+    const params = new URLSearchParams(sellerMatch[2] || "");
+    return renderSellerView(sellerMatch[1], params.get("st") || "", params.get("code") || "");
+  }
   return renderLandingView();
 }
 
