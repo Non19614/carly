@@ -1,0 +1,12 @@
+nodes/
+tools/
+data/
+fixtures/
+docs/
+scripts/
+server/
+packages/
+.env
+.env.*
+*.log
+*.key

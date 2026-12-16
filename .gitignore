@@ -14,3 +14,5 @@ node_modules/
 *.tar.gz
 data/
 web/dist/
+.vercel
+.env*
