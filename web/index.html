@@ -3,22 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Carly — Delivery-Code Escrow on Fiber Network (CKB Testnet)</title>
+    <title>Carly — Your money waits until your parcel arrives.</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-inner">
         <a href="#/" class="brand">
-          <span class="brand-dot"></span>
+          <svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path d="M5.5 4.5h17a2 2 0 0 1 2 2v5.2a2.3 2.3 0 0 0 0 4.6v5.2a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-5.2a2.3 2.3 0 0 0 0-4.6V6.5a2 2 0 0 1 2-2Z" fill="#ffffff" stroke="#182028" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8 14h12" stroke="#182028" stroke-width="1.3" stroke-dasharray="2.2 2.2" stroke-linecap="round" opacity="0.55"/>
+            <path d="M9 9.5h6.5" stroke="#182028" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="19" cy="9.5" r="2.1" fill="#b91c1c"/>
+            <path d="M9 18.5h10" stroke="#182028" stroke-width="1.6" stroke-linecap="round" opacity="0.75"/>
+          </svg>
           <span>Carly</span>
-          <span class="pill pill-testnet">CKB TESTNET</span>
         </a>
-        <nav class="nav">
-          <a href="#/" id="nav-create">Create Link</a>
-          <a href="#/verify" id="nav-verify">Public Verify</a>
-          <a href="#/benchmarks" id="nav-benchmarks">Benchmarks</a>
-          <span id="health-pill" class="pill pill-neutral">Checking Fiber...</span>
+        <nav class="nav" aria-label="Primary">
+          <a href="#/create" id="nav-create">Create a link</a>
+          <a href="#/how-it-works" id="nav-how">How it works</a>
+          <span id="health-pill" class="status-dot-pill">Checking…</span>
         </nav>
       </div>
     </header>
@@ -28,13 +32,11 @@
     <footer class="footer">
       <div class="container footer-inner">
         <p>
-          <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are <strong>non-custodial</strong>
-          (neither Carly nor the seller can claim them without delivery code <code>S</code>). Once settled,
-          the seller's balance is a <strong>hosted balance on Carly's Hub [DISCLOSED]</strong> until withdrawn.
+          Paid from a demo wallet. <a href="#/how-it-works#wallet-settings">Switch to your own wallet in settings.</a>
         </p>
         <p class="muted">
-          <strong>Cash-Out Notice [MOCKED]:</strong> Real Naira cash-out requires a licensed Nigerian off-ramp/VASP
-          partner. NGN figures shown in this testnet demo are <code>[MOCKED]</code> indicative previews only.
+          Test mode — Naira figures are indicative previews; real cash-out requires a licensed partner.
+          <a href="#/how-it-works">How it works</a> · <a href="#/verify">Public record</a>
         </p>
       </div>
     </footer>

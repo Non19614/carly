@@ -1,0 +1,353 @@
+{
+  "status": "COMPLETED",
+  "topology": "1-hop (buyer -> hub)",
+  "startedAt": "2026-12-16T01:50:38.862Z",
+  "updatedAt": "2026-12-16T06:13:20.503Z",
+  "elapsedMin": 262.69,
+  "finalExpiryDeltaMs": 9600000,
+  "tlcExpiryLimitMs": 24000000,
+  "lockedCount": 30,
+  "refundedCount": 30,
+  "wilson95": {
+    "p": 100,
+    "low": 88.65,
+    "high": 100
+  },
+  "refundElapsedMin": {
+    "min": 262.66,
+    "p50": 262.68,
+    "max": 262.69
+  },
+  "holds": [
+    {
+      "i": 1,
+      "hash": "0x004561eaecf3c6137655e2edea9c6fb2523fdc6a0faf6c659e295079d7a63f18",
+      "lockedAt": 1797385838947,
+      "refundedAt": 1797401600436,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409838887,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 2,
+      "hash": "0x0aa581282973c78caa6d4e7dc9f81bc670bafecfffe66bd4b7352222823ef969",
+      "lockedAt": 1797385839008,
+      "refundedAt": 1797401600440,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409838949,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 3,
+      "hash": "0xdae712701cbe808da984c6746de4a2e5cf1ac90c2576617bead674aab9eb5795",
+      "lockedAt": 1797385839070,
+      "refundedAt": 1797401600443,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839010,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 4,
+      "hash": "0x64dafb8af548598755b17565673568c45af90cfcf59774dc690a0741026810d0",
+      "lockedAt": 1797385839133,
+      "refundedAt": 1797401600446,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839072,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 5,
+      "hash": "0xc1fe1e92b6a94acaa8299c651c29d34cd379e7775990eb3efd39da17ce4c1698",
+      "lockedAt": 1797385839195,
+      "refundedAt": 1797401600449,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839135,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 6,
+      "hash": "0x37c44ef036d3a8067df0f7edb5f63801803bd71aa6db621aa2b2e7174bea44ce",
+      "lockedAt": 1797385839259,
+      "refundedAt": 1797401600452,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839198,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 7,
+      "hash": "0x18fa320854cfaf2b648af8674b7f0ca8034933dc15281fa093821c81e5add3fd",
+      "lockedAt": 1797385839323,
+      "refundedAt": 1797401600455,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839261,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 8,
+      "hash": "0x7940974c57f222b8395f0ea91973194c30e6cd2905b612f1136691b9c1141063",
+      "lockedAt": 1797385839385,
+      "refundedAt": 1797401600457,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839324,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 9,
+      "hash": "0x7cc42f1a4d25223d692f48ce58b957181e6df39e9870e69335a34a0f6231977c",
+      "lockedAt": 1797385839448,
+      "refundedAt": 1797401600459,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839387,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 10,
+      "hash": "0x64830972c688e6c5600c758358cbea253a2fa14e54596390e13e784edcf52146",
+      "lockedAt": 1797385839512,
+      "refundedAt": 1797401600461,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839450,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 11,
+      "hash": "0xcfa7a5c53e4bb4bd83cf628a86513441c357e19b4d349c0ec5635fdefa05cccc",
+      "lockedAt": 1797385839575,
+      "refundedAt": 1797401600464,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839514,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 12,
+      "hash": "0xd8789140e8295c3c3b168c1a7323fb814976b40e8f30997fceed4230b73515aa",
+      "lockedAt": 1797385839638,
+      "refundedAt": 1797401600466,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839577,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 13,
+      "hash": "0xe065993b102ec2ce7f90d6881d58ad9a5e91af04ad9114b78b374eebd0895464",
+      "lockedAt": 1797385839702,
+      "refundedAt": 1797401600469,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839640,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 14,
+      "hash": "0x90ffadc32cd4aa31f6838574ac553df9c8e7f5ac66d99ece3cefeab3b4b8ea72",
+      "lockedAt": 1797385839767,
+      "refundedAt": 1797401600471,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839704,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 15,
+      "hash": "0x3c5adb2875d1fa36d1888e31045bfe718bb3b1785b65d32f8bac5e5731060afa",
+      "lockedAt": 1797385839830,
+      "refundedAt": 1797401600473,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839768,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 16,
+      "hash": "0xc6939af040f979cbd68be983f30f73d0829cb3cc4c707c654edd55d911869ab9",
+      "lockedAt": 1797385839900,
+      "refundedAt": 1797401600475,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839836,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 17,
+      "hash": "0x846652e4b4c7515f7b7898a462f5f1c88f6d3ffdc25142842386c12790f71905",
+      "lockedAt": 1797385839964,
+      "refundedAt": 1797401600477,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839901,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 18,
+      "hash": "0xf933c74a39015a8dc2abfd5312394a5b8f6afd91026e3e88cfafcae5dce9aff0",
+      "lockedAt": 1797385840029,
+      "refundedAt": 1797401600479,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409839966,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 19,
+      "hash": "0x3abcb2aca48bd4cc2e87402eadf78d8008f018af11044b906ed9311a4822d517",
+      "lockedAt": 1797385840093,
+      "refundedAt": 1797401600481,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840031,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 20,
+      "hash": "0x34c81991636709a01a0faf78f3dba83214829012fa0730d2ea7b6a3301605171",
+      "lockedAt": 1797385840156,
+      "refundedAt": 1797401600484,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840094,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 21,
+      "hash": "0x78c3b0b9fb353d2010cc5e8ec12b839dcd54d93d28e3836d99a0a38bc6ac77e3",
+      "lockedAt": 1797385840228,
+      "refundedAt": 1797401600486,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840166,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 22,
+      "hash": "0x4d14452fb8a5d0b91a608351f5a4b914cf2293904af78b9c7be873a28be42536",
+      "lockedAt": 1797385840292,
+      "refundedAt": 1797401600488,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840230,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 23,
+      "hash": "0x34fedd20a8648571dfac0fe47e53437220855b72a620795715dab714ef8bbb3c",
+      "lockedAt": 1797385840357,
+      "refundedAt": 1797401600490,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840294,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 24,
+      "hash": "0x8053f998adc64e3b30d10abc7d9f671af5bda6c40168e691374a4984004f4f3b",
+      "lockedAt": 1797385840423,
+      "refundedAt": 1797401600492,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840359,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 25,
+      "hash": "0x3b7faeb21bf19e8f62452b2522d50a6e58922ed9bfd427fff16ae73fdef37bca",
+      "lockedAt": 1797385840487,
+      "refundedAt": 1797401600494,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840424,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 26,
+      "hash": "0x7f6e5c4bdd02c063f7a47bfc2f0646c172994b6e735e78e1b781ad21a4f71a28",
+      "lockedAt": 1797385840552,
+      "refundedAt": 1797401600496,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840489,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 27,
+      "hash": "0x12e869cd697b402fbd39074a1c0ad76bb803a8ef9817b932168b4268ac6d7f88",
+      "lockedAt": 1797385840617,
+      "refundedAt": 1797401600497,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840553,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 28,
+      "hash": "0x52552b0b6b1c3630ab3c0fdd33d3d09383b5e958b3a29b6fc82a2f77c8a058b4",
+      "lockedAt": 1797385840682,
+      "refundedAt": 1797401600499,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840618,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 29,
+      "hash": "0xa485942526e99c3ecbd6b35f2583a44f724fc989f054bd2f9e3d7d79a57c6ba2",
+      "lockedAt": 1797385840747,
+      "refundedAt": 1797401600501,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840683,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "i": 30,
+      "hash": "0xa611cd82fba77444fff349d9482834f551187666f71a5a6a937512baee99d1cf",
+      "lockedAt": 1797385840813,
+      "refundedAt": 1797401600502,
+      "buyerStatus": "Failed",
+      "hubStatus": "Received",
+      "buyerError": "ExpiryTooSoon",
+      "actualTlcExpiryMs": 1797409840748,
+      "actualExpiryDeltaMin": 400
+    }
+  ]
+}

@@ -68,11 +68,11 @@ const DAILY_CAPS = {
   faucetGlobalPerDay: Number(process.env.CARLY_FAUCET_GLOBAL_DAY || 60),
   faucetReserveFallbackPerDay: Number(process.env.CARLY_FAUCET_RESERVE_DAY || 25),
   faucetReserveCkbPerSend: 600, // Hard testnet-only per-send cap
-  demoBuyerPerIpPerDay: Number(process.env.CARLY_DEMO_BUYER_PER_IP_DAY || 30),
-  demoBuyerGlobalPerDay: Number(process.env.CARLY_DEMO_BUYER_GLOBAL_DAY || 150),
+  demoBuyerPerIpPerDay: Number(process.env.CARLY_DEMO_BUYER_PER_IP_DAY || 100),
+  demoBuyerGlobalPerDay: Number(process.env.CARLY_DEMO_BUYER_GLOBAL_DAY || 500),
   demoBuyerMaxOrderCkb: Number(process.env.CARLY_DEMO_BUYER_MAX_CKB || 50),
-  maxOpenOrdersPerIp: Number(process.env.CARLY_MAX_OPEN_ORDERS_PER_IP || 10),
-  maxTotalOpenOrders: Number(process.env.CARLY_MAX_TOTAL_OPEN_ORDERS || 200),
+  maxOpenOrdersPerIp: Number(process.env.CARLY_MAX_OPEN_ORDERS_PER_IP || 200),
+  maxTotalOpenOrders: Number(process.env.CARLY_MAX_TOTAL_OPEN_ORDERS || 2000),
 };
 
 let lastHubVolumeUsage = null;

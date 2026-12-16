@@ -1,7 +1,7 @@
 {
-  "verifiedAt": "2026-12-16T01:54:27.170Z",
-  "appUrl": "https://app-production-cad57e53.up.railway.app",
-  "passed": 7,
+  "verifiedAt": "2026-12-16T08:45:17.719Z",
+  "appUrl": "http://127.0.0.1:4000",
+  "passed": 6,
   "total": 8,
   "ok": false,
   "checks": [
@@ -19,7 +19,7 @@
       "name": "Server never sees or leaks S1 before dispatch",
       "pass": true,
       "details": {
-        "orderId": "ord_686ed8912bb177e8347af93422c079f8",
+        "orderId": "ord_0d9fa9796a6a59d876383bd8045f58be",
         "depositStatus": "LOCKED",
         "s1Leaked": false
       }
@@ -45,9 +45,9 @@
     {
       "id": "F5",
       "name": "GET /api/stats separates productOrders from benchmarkOrders",
-      "pass": true,
+      "pass": false,
       "details": {
-        "productOrders": 0,
+        "productOrders": 27,
         "benchmarkOrders": 1
       }
     },
@@ -56,8 +56,8 @@
       "name": "CKB Testnet Anchor tx verified in-browser at #/verify (ANCHOR MATCH)",
       "pass": true,
       "details": {
-        "txHash": "0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e",
-        "anchorClean": "ANCHOR MATCH: On-chain CKB Testnet tx (pending) commits seq #6 head 0x841a154d7342b3cd...\n                 CKB Testnet Tx: 0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e"
+        "txHash": "0xf98d43551ce86b2e2a0a5b5bc3bfaec87cda739ccc2651a1547f9e8bd6caa018",
+        "anchorClean": "ANCHOR MATCH: On-chain CKB Testnet tx (pending) commits seq #83 head 0x9f9ed4f9c0744392...\n                 CKB Testnet Tx: 0xf98d43551ce86b2e2a0a5b5bc3bfaec87cda739ccc2651a1547f9e8bd6caa018"
       }
     },
     {
@@ -65,7 +65,7 @@
       "name": "Tamper Test fails against on-chain CKB Testnet anchor (ANCHOR_MISMATCH)",
       "pass": true,
       "details": {
-        "anchorTampered": "ANCHOR_MISMATCH: log seq #6 hash does not match on-chain CKB tx 0xbdd217edb91d...\n                 CKB Testnet Tx: 0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e"
+        "anchorTampered": "ANCHOR_MISMATCH: log seq #83 hash does not match on-chain CKB tx 0xf98d43551ce8...\n                 CKB Testnet Tx: 0xf98d43551ce86b2e2a0a5b5bc3bfaec87cda739ccc2651a1547f9e8bd6caa018"
       }
     },
     {
@@ -76,7 +76,7 @@
         "hubVolumeAlert": {
           "thresholdPct": 70,
           "triggered": false,
-          "usedPct": 36.12
+          "usedPct": null
         }
       }
     }

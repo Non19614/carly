@@ -38,42 +38,51 @@ function wilson95(k, n) {
 }
 
 async function main() {
-  const startedAt = new Date().toISOString();
-  const tStart = Date.now();
-  const holds = [];
+  const resume = process.argv.includes("--resume") && fs.existsSync(OUT_PATH);
+  let startedAt = new Date().toISOString();
+  let tStart = Date.now();
+  let holds = [];
 
-  for (let i = 1; i <= 30; i++) {
-    const secret = crypto.randomBytes(32);
-    const hash = "0x" + crypto.createHash("sha256").update(secret).digest("hex");
-    const inv = await rpc(HUB_RPC, "new_invoice", [{
-      amount: "0x5f5e100", // 1 CKB
-      description: `1hop-capped-expire-${i}`,
-      currency: "Fibt",
-      payment_hash: hash,
-      hash_algorithm: "sha256",
-      expiry: "0xe10",
-      final_expiry_delta: "0x" + FINAL_DELTA_MS.toString(16),
-    }]);
-    await rpc(BUYER_RPC, "send_payment", [{
-      invoice: inv.invoice_address,
-      tlc_expiry_limit: "0x" + CAP_LIMIT_MS.toString(16),
-    }]);
-    for (let w = 0; w < 40; w++) {
-      const st = await rpc(HUB_RPC, "get_invoice", [{ payment_hash: hash }]);
-      if (st.status === "Received") break;
-      await new Promise((r) => setTimeout(r, 50));
+  if (resume) {
+    const prev = JSON.parse(fs.readFileSync(OUT_PATH, "utf8"));
+    startedAt = prev.startedAt || startedAt;
+    tStart = Date.parse(startedAt) || tStart;
+    holds = prev.holds || [];
+    console.log(`[1hop-capped-30] RESUMING polling for ${holds.length} existing holds (startedAt=${startedAt})...`);
+  } else {
+    for (let i = 1; i <= 30; i++) {
+      const secret = crypto.randomBytes(32);
+      const hash = "0x" + crypto.createHash("sha256").update(secret).digest("hex");
+      const inv = await rpc(HUB_RPC, "new_invoice", [{
+        amount: "0x5f5e100", // 1 CKB
+        description: `1hop-capped-expire-${i}`,
+        currency: "Fibt",
+        payment_hash: hash,
+        hash_algorithm: "sha256",
+        expiry: "0xe10",
+        final_expiry_delta: "0x" + FINAL_DELTA_MS.toString(16),
+      }]);
+      await rpc(BUYER_RPC, "send_payment", [{
+        invoice: inv.invoice_address,
+        tlc_expiry_limit: "0x" + CAP_LIMIT_MS.toString(16),
+      }]);
+      for (let w = 0; w < 40; w++) {
+        const st = await rpc(HUB_RPC, "get_invoice", [{ payment_hash: hash }]);
+        if (st.status === "Received") break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      holds.push({ i, hash, lockedAt: Date.now(), refundedAt: null, buyerStatus: "Inflight", hubStatus: "Received", buyerError: null });
     }
-    holds.push({ i, hash, lockedAt: Date.now(), refundedAt: null, buyerStatus: "Inflight", hubStatus: "Received", buyerError: null });
-  }
 
-  // Record actual TLC expiry delta on channel
-  const chs = (await rpc(BUYER_RPC, "list_channels", [{}])).channels || [];
-  for (const h of holds) {
-    for (const ch of chs) {
-      for (const tlc of ch.pending_tlcs || []) {
-        if (tlc.payment_hash?.toLowerCase() === h.hash.toLowerCase()) {
-          h.actualTlcExpiryMs = Number(BigInt(tlc.expiry));
-          h.actualExpiryDeltaMin = +((h.actualTlcExpiryMs - h.lockedAt) / 60000).toFixed(2);
+    // Record actual TLC expiry delta on channel
+    const chs = (await rpc(BUYER_RPC, "list_channels", [{}])).channels || [];
+    for (const h of holds) {
+      for (const ch of chs) {
+        for (const tlc of ch.pending_tlcs || []) {
+          if (tlc.payment_hash?.toLowerCase() === h.hash.toLowerCase()) {
+            h.actualTlcExpiryMs = Number(BigInt(tlc.expiry));
+            h.actualExpiryDeltaMin = +((h.actualTlcExpiryMs - h.lockedAt) / 60000).toFixed(2);
+          }
         }
       }
     }

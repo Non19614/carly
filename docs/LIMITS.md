@@ -111,12 +111,22 @@ Fixtures: [tlc_expiry_cap_test.json](../fixtures/pillar3/tlc_expiry_cap_test.jso
 
 | Check ID | Target / Attack | Measured Result | Status |
 | --- | --- | --- | --- |
-| **TLC-CAP** | 1-hop `buyer -> hub`: 3 default `send_payment` holds vs 3 capped (`window + 4h reserve = 400m`) | Default padded to **`400m`, `2,080m` (34.7h), `16,480m` (11.4d)**; capped holds all exact **`400.00m` (6h 40m)**. 30-hold 1-hop capped expiry daemon polling up to 8h (`fixtures/pillar3/one_hop_capped_expire_30.json`). | **PASS** |
+| **TLC-CAP** | 1-hop `buyer -> hub`: 3 default `send_payment` holds vs 3 capped (`window + 4h reserve = 400m`) + 30-hold 1-hop capped expiry run | Default padded to **`400m`, `2,080m` (34.7h), `16,480m` (11.4d)**; capped holds all exact **`400.00m` (6h 40m)**. **30-hold 1-hop capped expiry (`fixtures/pillar3/one_hop_capped_expire_30.json`):** **`30/30` (`100.0%`, Wilson 95% CI `[88.65%, 100.00%]`)** auto-refunded (`ExpiryTooSoon`, no force-close) at **`min 262.66 / p50 262.68 / p95 262.69 / max 262.69 min`** (`<= 4h 23m`; *caveat:* host Mac slept `03:40–06:13 UTC` and all 30 failed immediately upon wakeup at `+262.69m`, well inside the `400m` hard cap). | **PASS** |
 | **F1–F4** | Seller-browser `S₁` exclusivity (`400 SECURITY_VIOLATION` on `S₁` in `/orders`, `0` server leaks before dispatch, `409` on `H₁` reuse, wrong `S₁` rejected `-32000`, real `S₁` settles) | All 4 passed live on Railway (`ord_686ed891...`, `s1Leaked: false`) | **PASS** |
 | **F5 & F8** | Separate `productOrders` vs `benchmarkOrders` in `/api/stats`, `#/benchmarks` 300-hold page, hourly Hub volume alert at 70% | `productOrders: 0`, `benchmarkOrders: 1`; `#/benchmarks` renders `[BENCHMARK / TESTNET HARNESS DATA]`; `hubVolumeAlert: { thresholdPct: 70, triggered: false, usedPct: 36.12 }` | **PASS** |
 | **F6 & F7** | On-chain CKB Testnet anchor tx (`POST /api/anchor`) verified in-browser at `#/verify` + Tamper Test against anchor | Live CKB Testnet tx `0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e` → **`ANCHOR MATCH`**; Tamper Test → **`ANCHOR_MISMATCH`** | **PASS** |
 
 - **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); the default first-escrow path runs on `[DEMO HOSTED BUYER NODE]` (`~239 ms` lock) with an optional advanced **"Switch to Own Browser Wallet (WASM + Passkey)"** flow + retry button.
+
+- **Cross-Browser & Offline Replay Pass (`fixtures/cross_browser_and_replay.json`, 2026-12-16):**
+  - Caught and fixed 2 real frontend bugs (`sellerAuthorized` ReferenceError in Create/Buyer views; `390px` iOS WebKit header overflow `452px → 390px`), then re-verified on live Railway: **Android Chrome (Pixel 7 emulation)**, **WebKit iPhone 14**, and **WebKit Desktop** all passed (`crossOriginIsolated: true`, `0` overflows, `0` page errors, full seller→buyer→dispatch `S₁`→wrong-code reject→settle `S₂`→`#/verify` `CHAIN MATCH`, and Own-Wallet WASM boot with `0` errors).
+  - **Offline Replay Mode (Hub stopped on port `19999`):** **PASS** (`/api/health` → `hubOnline: false, replayFallback: true`, home offline banner, `#/replay` rendered `[REPLAY MODE]` runs with `0` page errors).
+- **300-Hold Public Railway Hub Benchmark (`fixtures/railway_public_hub_300.json`, 2026-12-16, `[BENCHMARK]` separated via `kind: "benchmark"`):**
+  - **Topology:** Real `@nervosnetwork/fiber-js@0.10.1` browser WASM node over public WSS → Railway Hub (`hub-production-cd367ca1.up.railway.app:443`), `250 CKB` 1-hop channel (`0x0fb85d30...`, opened in `68.4 s`), `0.1 CKB` per hold, capped `tlc_expiry_limit = deliveryWindowMs + 4h`, paced at `3.65 s`/hold (`~49 req/min`, below the `60 req/min` per-IP cap).
+  - **Raw Overall:** **`300 / 300` (`100.00%`, Wilson 95% CI `[98.74%, 100.00%]`)** — independently confirmed on live `/api/stats` (`productOrders: 0`, `benchmarkOrders: 300` = `150` settled + `150` cancelled).
+  - **Hold → Settle (`n = 150`):** **`150 / 150` (`100.00%`, Wilson 95% CI `[97.50%, 100.00%]`)** — lock `min 40 / p50 50 / p95 58 / max 65 / mean 50.1 ms`; end-to-end settle `min 1,371 / p50 1,544 / p95 1,843 / max 2,189 / mean 1,571.3 ms` (server-side Hub settle p50 `518 ms`).
+  - **Hold → Cancel (`n = 150`):** **`150 / 150` (`100.00%`, Wilson 95% CI `[97.50%, 100.00%]`)** — lock `min 20 / p50 48 / p95 56 / max 62 / mean 46.0 ms`; end-to-end cancel `min 313 / p50 472 / p95 608 / max 1,164 / mean 454.3 ms` (server-side Hub cancel p50 `22 ms`).
+  - *(Note: An earlier unthrottled/concurrent run hit Carly's own `60 req/min` / `maxOpenOrdersPerIp: 10` DoS cap at run #271 (`270/300` raw, `0` Fiber failures); pacing a single process below the IP cap achieved `300/300`.)*
 
 ---
 

@@ -1,6 +1,6 @@
 {
-  "verifiedAt": "2026-12-15T17:09:27.128Z",
-  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "verifiedAt": "2026-12-16T09:03:46.321Z",
+  "appUrl": "http://127.0.0.1:4000",
   "passed": 4,
   "total": 4,
   "ok": true,
@@ -10,19 +10,13 @@
       "name": "GET /api/stats returns live counts, medians & volume",
       "pass": true,
       "details": {
-        "totalOrders": 3,
-        "settled": 1,
-        "cancelled": 2,
-        "depositSettled": 1,
-        "medianLockMs": 324,
-        "medianSettleMs": 143,
-        "hubVolumeUsage": {
-          "mountPath": "/data",
-          "usedMB": 156.36,
-          "totalMB": 433.25,
-          "availMB": 267.17,
-          "usedPct": 36.09
-        }
+        "totalOrders": 37,
+        "settled": 12,
+        "cancelled": 7,
+        "depositSettled": 0,
+        "medianLockMs": 120,
+        "medianSettleMs": 53,
+        "hubVolumeUsage": null
       }
     },
     {
@@ -30,7 +24,7 @@
       "name": "GET /api/verify-log leaks zero capability tokens or hashes",
       "pass": true,
       "details": {
-        "eventCount": 22,
+        "eventCount": 134,
         "noLeaks": true
       }
     },
@@ -39,8 +33,8 @@
       "name": "#/verify in-browser hash-chain & preimage verifier returns MATCH",
       "pass": true,
       "details": {
-        "cleanBadge": "VERIFIED (22/22 events, 2/2 preimages)",
-        "cleanBanner": "MATCH: All 22 hash-chained protocol events and 2 revealed preimages verified in this browser."
+        "cleanBadge": "VERIFIED (134/134 events, 14/14 preimages)",
+        "cleanBanner": "CHAIN MATCH: All 134 hash-chained protocol events and 14 revealed preimages verified in this browser."
       }
     },
     {
@@ -49,7 +43,7 @@
       "pass": true,
       "details": {
         "tamperBadge": "TAMPER DETECTED",
-        "tamperBanner": "TAMPER DETECTED: seq 12: CHAIN_BROKEN (entryHash mismatch) · seq 12: PREIMAGE_MISMATCH (sha256(S) != H)"
+        "tamperBanner": "TAMPER DETECTED: seq 83: CHAIN_BROKEN (entryHash mismatch) · seq 83: PREIMAGE_MISMATCH (sha256(S) != H) · seq 84: CHAIN_BROKEN (prevHash mismatch)"
       }
     }
   ]

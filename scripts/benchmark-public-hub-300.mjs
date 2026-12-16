@@ -22,7 +22,7 @@ const APP_URL = process.env.CARLY_PUBLIC_URL || "https://app-production-cad57e53
 const SETTLE_COUNT = Number(process.env.BENCH_SETTLE_COUNT || 150);
 const CANCEL_COUNT = Number(process.env.BENCH_CANCEL_COUNT || 150);
 const TOTAL_COUNT = SETTLE_COUNT + CANCEL_COUNT;
-const PACE_MS = Number(process.env.BENCH_PACE_MS || 3250);
+const PACE_MS = Number(process.env.BENCH_PACE_MS || 3650);
 const OUT_PATH = path.resolve("fixtures/railway_public_hub_300.json");
 const VITE_PORT = 5199;
 
@@ -55,7 +55,7 @@ function summarizeMs(arr) {
 }
 
 async function apiJson(method, route, body = null, headers = {}) {
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const res = await fetch(`${APP_URL}${route}`, {
       method,
       headers: {
@@ -66,8 +66,8 @@ async function apiJson(method, route, body = null, headers = {}) {
       signal: AbortSignal.timeout(25_000),
     });
     if (res.status === 429) {
-      const retryAfter = Number(res.headers.get("retry-after") || 5);
-      await new Promise((r) => setTimeout(r, (retryAfter + 1) * 1000));
+      const retryAfter = Number(res.headers.get("retry-after") || 6);
+      await new Promise((r) => setTimeout(r, (retryAfter + 2) * 1000));
       continue;
     }
     const text = await res.text();
@@ -100,17 +100,19 @@ async function startViteHarness() {
 }
 
 async function main() {
+  const resume = process.argv.includes("--resume") && fs.existsSync(OUT_PATH);
+  const existingRuns = resume ? (JSON.parse(fs.readFileSync(OUT_PATH, "utf8")).runs || []) : [];
   const report = {
     label: "[BENCHMARK / PUBLIC RAILWAY HUB — 300 HOLDS (SEPARATED FROM PRODUCT ORDERS)]",
-    startedAt: new Date().toISOString(),
+    startedAt: resume ? (JSON.parse(fs.readFileSync(OUT_PATH, "utf8")).startedAt || new Date().toISOString()) : new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    status: "STARTING",
+    status: resume ? "RESUMING" : "STARTING",
     appUrl: APP_URL,
     targetCounts: { settle: SETTLE_COUNT, cancel: CANCEL_COUNT, total: TOTAL_COUNT },
     hub: {},
     setup: {},
     summary: {},
-    runs: [],
+    runs: existingRuns,
   };
   const save = () => {
     report.updatedAt = new Date().toISOString();
@@ -237,11 +239,13 @@ async function main() {
     save();
     console.log(`[bench-300] Channel ready (${readyChannelId}) in ${report.setup.channelOpenMs}ms. Starting ${TOTAL_COUNT} holds...`);
 
-    // 4. Execute 150 settle + 150 cancel holds
+    // 4. Execute remaining holds from plan (supports --resume)
+    const doneIdx = new Set(report.runs.map((r) => r.idx));
     const plan = [
       ...Array.from({ length: SETTLE_COUNT }, (_, i) => ({ idx: i + 1, mode: "settle" })),
       ...Array.from({ length: CANCEL_COUNT }, (_, i) => ({ idx: SETTLE_COUNT + i + 1, mode: "cancel" })),
-    ];
+    ].filter((item) => !doneIdx.has(item.idx));
+    console.log(`[bench-300] Remaining holds to run: ${plan.length} (already completed: ${doneIdx.size})`);
 
     for (const item of plan) {
       const iterStart = Date.now();
@@ -349,7 +353,8 @@ async function main() {
     process.exitCode = 1;
   } finally {
     if (browser) await browser.close().catch(() => {});
-    viteProc.kill();
+    try { viteProc.kill("SIGKILL"); } catch {}
+    process.exit(process.exitCode || 0);
   }
 }
 
