@@ -21,16 +21,21 @@ export class FiberRpcError extends Error {
 }
 
 export class FiberClient {
-  constructor(rpcUrl) {
+  constructor(rpcUrl, authToken = null) {
     if (!rpcUrl) throw new Error("FiberClient requires rpcUrl");
     this.rpcUrl = rpcUrl;
+    this.authToken = authToken || null;
     this._id = 1;
   }
 
   async call(method, params = []) {
+    const headers = { "Content-Type": "application/json" };
+    if (this.authToken) {
+      headers["Authorization"] = `Bearer ${this.authToken}`;
+    }
     const res = await fetch(this.rpcUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ id: this._id++, jsonrpc: "2.0", method, params }),
     });
     if (!res.ok) {
@@ -99,8 +104,12 @@ export class FiberClient {
     return this.call("cancel_invoice", [{ payment_hash: paymentHash }]);
   }
 
-  async sendPayment(invoiceAddress) {
-    return this.call("send_payment", [{ invoice: invoiceAddress }]);
+  async sendPayment(invoiceAddress, tlcExpiryLimitMs = null) {
+    const params = { invoice: invoiceAddress };
+    if (typeof tlcExpiryLimitMs === "number" && Number.isFinite(tlcExpiryLimitMs) && tlcExpiryLimitMs > 0) {
+      params.tlc_expiry_limit = "0x" + Math.round(tlcExpiryLimitMs).toString(16);
+    }
+    return this.call("send_payment", [params]);
   }
 
   async getPayment(paymentHash) {

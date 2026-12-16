@@ -1,0 +1,102 @@
+# Hackathon Submission Mapping (`docs/SUBMISSION.md`)
+
+> **Show Me the Use Case: Fiber Network Product Hackathon (December 2026)**
+> Every deliverable below maps directly to a live URL, code file, or verified CKB Testnet artifact. All mocks and custody boundaries are explicitly marked.
+
+---
+
+## 1. Project Summary
+**Carly** is a non-custodial **delivery-code escrow** for social commerce (Instagram & WhatsApp DMs) built on **CKB Fiber Network (`fnn v0.10.1`) hold invoices** and **`@nervosnetwork/fiber-js@0.10.1`** in the browser.
+- **One rule that cannot be broken (Invariant 1):** Buyer funds lock in a Fiber hold invoice (`H₂ = sha256(S₂)`) and release **only** when the buyer reveals their delivery secret `S₂` (QR scan or 80-bit Base32 code) at physical handover. Wrong codes fail cryptographically inside `fnn` (`-32000 Hash mismatch`); cancelled holds cannot be settled even with the real `S₂`.
+- **Two-sided protection (M4 + M7):** A seller-held dispatch deposit hold invoice (`H₁ = sha256(S₁)`, generated in the seller's browser; **10%** default example, hard-capped at **≤ 20%** max, refundable until dispatch) protects honest sellers against Return-to-Origin (RTO) no-shows, paired with a tamper-evident public verification log (`#/verify`) anchored to CKB Testnet.
+
+---
+
+## 2. Hosted Live URLs (Verified on Railway)
+- **Live Web App (HTTPS + `COOP: same-origin` / `COEP: require-corp`):** `https://app-production-cad57e53.up.railway.app`
+- **Public Verification Log (In-Browser SHA-256 Chain + CKB Anchor Check):** `https://app-production-cad57e53.up.railway.app/#/verify`
+- **Labelled Testnet Harness Benchmarks Page:** `https://app-production-cad57e53.up.railway.app/#/benchmarks`
+- **Fallback Replay Mode (when Hub is unreachable):** `https://app-production-cad57e53.up.railway.app/#/replay`
+- **Public Hub WSS P2P Endpoint (port `8238` only; RPC private + Bearer auth):** `https://hub-production-cd367ca1.up.railway.app`
+
+---
+
+## 3. Audience & Market Research
+- **Primary Evidence:** [`docs/DEMAND.md`](DEMAND.md)
+  - **`[DIRECT]` US FTC 2025 Data Spotlight (Apr 2026):** Online shopping scams were the #1 most reported social-media scam (**>40%** of victims ordered after a social ad; **\$95M+** reported losses).
+  - **`[DIRECT]` Lloyds Bank (2023/2025):** **68%–>70%** of UK purchase scams originate on Meta platforms (single UK bank claims data).
+  - **`[PROXY]` Nigeria Beachhead:** NIBSS logged **67,518** digital payment fraud cases (**₦25.85B**) in 2025 with **Lagos at 63.43%**; KPMG Nigeria (Oct 2025) highlights fraud/dispute fears constraining online retail; KPMG/Orange *Nigeria Smartphone Study 2025* shows **98%** social/comms, **88%** fintech, **88%** Android.
+  - **`[PROXY]` Seller-Side RTO Cost:** GoKwik/Shiprocket measure **20%–30%** RTO on COD orders (up to **40%** in fashion/footwear) vs **10%–15%** prepaid.
+  - **Field Interviews ([`docs/DISCOVERY.md`](DISCOVERY.md)):** `0` logged (optional; never fabricated).
+
+---
+
+## 4. Acquisition Strategy, Roadmap & Go-To-Market
+- **Primary Evidence:** [`docs/GTM.md`](GTM.md)
+  - **Acquisition:** Zero-install `"Pay Safely with Carly"` links in IG/WhatsApp DMs, public `#/verify` reputation links in vendor bios, Lagos dispatch-rider & high-ticket micro-vendor pilots (10–20 vendors), and planned M8 embeddable widget.
+  - **Fee Model:** `0` fee on cancelled/expired holds; target `0.5%–1.0%` micro-fee on settled escrows only.
+  - **Real Cash-Out Regulatory Path:** Partnering with a Nigerian SEC/CBN-compliant VASP/off-ramp (`xUDT → USDT/USDC → NGN`); Carly never holds NGN fiat custody without licensed partners and legal review.
+  - **Roadmap:** M5 multi-milestone staged escrows → M6 mainnet xUDT stablecoin (`RUSD`/`USDI`) channels → standalone watchtower & 2-hop `trampoline_hops` → M8 embeddable widget.
+
+---
+
+## 5. Technical Breakdown — How Fiber Network & CKB Are Used
+- **Primary Evidence:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/INVARIANTS.md`](INVARIANTS.md), [`docs/LIMITS.md`](LIMITS.md)
+  - **Hold Invoices (`new_invoice` with `payment_hash` only, `hash_algorithm: "sha256"`):**
+    - Seller's browser generates 256-bit `S₁` and sends only `H₁` for the **10%** dispatch deposit (hard-capped at **≤ 20%** max; `POST /api/orders` rejects `S₁` with `400 SECURITY_VIOLATION`).
+    - Buyer's browser generates 80-bit/256-bit `S₂` and sends only `H₂` for the remaining **90%** goods hold (`POST /api/orders/:id/invoice` rejects `S₂` with `400 SECURITY_VIOLATION`).
+  - **1-Hop Browser WASM (`@nervosnetwork/fiber-js@0.10.1`) over Public WSS:** Connects directly to `wss://hub-production-cd367ca1.up.railway.app:443` with COOP/COEP headers and IndexedDB persistence (**10 of 10 in this run, median 116 s, max 213 s**; Wilson 95% CI `[72.25%, 100.00%]`).
+  - **Capped `tlc_expiry_limit`:** Every `send_payment` passes `tlc_expiry_limit = deliveryWindowMs + 14,400,000 ms` (4h hardcoded `fnn` random expiry reserve), capping worst-case non-responsive seller wait at `window + 4h` (min `6h 40m / 400m` on 1-hop) instead of `fnn`'s default 14-day padding.
+  - **CKB Testnet L1 Anchoring (`#/verify`):** Periodically commits `CARLY-ANCHOR-V1|<seq>|<headHash>` into a CKB Testnet transaction (`outputData`), verified directly in the browser via `get_transaction`.
+  - **Measured Reliability:** **300/300** local 1-hop harness runs (`100` settle, `100` cancel, `100` unpaid expiry — Wilson 95% CI `[96.30%, 100%]`), plus **M1 (9/9)**, **M2 (7/7)**, **Auth (8/8)**, **M4 (10/10)**, and **M7 (4/4)** attack passes, plus public Railway hub benchmark runs (see [`docs/LIMITS.md`](LIMITS.md)).
+
+---
+
+## 6. Explicit Disclosure of Everything Mocked or Scoped
+- **`[MOCKED]` Naira (NGN) Payout Preview:** Indicative NGN FX estimate only; no real NGN bank payout or fiat custody occurs in this testnet demo.
+- **`[DEMO HOSTED BUYER NODE]` Default First Escrow:** First escrow defaults to a Carly-operated testnet buyer Fiber node (measured **`239 ms`** lock on Railway) so judges can test immediately without waiting for L1 confirmation; **Own Browser Wallet (WASM + Passkey)** is claimed only after switching tabs and opening a browser channel (measured **`1,824 ms`** browser lock; cold-start channel open **10 of 10 in this run, median 116 s, max 213 s**).
+- **`[DISCLOSED]` Post-Settlement Hosted Seller Balance:** Locked buyer funds are non-custodial; once settled with `S₂`, the seller's settled balance sits on Carly's Hub node until withdrawn.
+- **`[REPLAY MODE]` Fallback:** If the live Hub is unreachable, `#/replay` serves clearly labelled real recorded CKB Testnet runs.
+- **Testnet Only:** Uses free CKB Testnet (`Pudge`) coins and a strictly capped testnet-only reserve fallback (`600 CKB/send`, `25/day` max).
+
+---
+
+## 7. Demo Video Script (≤ 3 Minutes — Wallet Flow Shown)
+- **0:00–0:25 — Problem & One Unbreakable Rule:** Show a typical IG/WhatsApp DM scam risk (FTC >40% shopping share / \$95M+ reported losses, Lagos 63.43% digital fraud share, seller 20–30% COD RTO). State Invariant 1: *funds lock on Fiber and release ONLY when the buyer shares code `S₂` at handover.*
+- **0:25–0:55 — Seller Creates Pay-Safely Link (`#/`):** Enter `@lagos_kicks`, `10 CKB` total, **`1 CKB` (10%)** dispatch deposit (refundable until dispatch, hard-capped at 20% max; `S₁` generated in seller's browser, only `H₁` sent) and `9 CKB` (90%) goods hold. Copy the 128-bit buyer link.
+- **0:55–1:45 — Buyer Wallet Flow (`#/pay/:id`):**
+  - Show active badge **`ACTIVE: [DEMO HOSTED BUYER NODE]`** and lock the first escrow (measured **`239 ms`** hosted lock on Railway, showing QR + 80-bit `CARLY-XXXX-...` code + AES-256-GCM encrypted backup button).
+  - Switch to **"Own Browser Node (WASM + Passkey)"** tab, show `crossOriginIsolated: true` + real `@nervosnetwork/fiber-js` WSS channel ready (`ACTIVE: OWN BROWSER WALLET`; cold-start measured **10 of 10 in this run, median 116 s, max 213 s**; browser WASM hold lock measured **`1,824 ms`** on Railway).
+- **1:45–2:30 — Seller Dispatch, Wrong-Code Attack & Settle (`#/seller/:id`):**
+  - Click **Mark Dispatched** (reveals `S₁`, settles the **`1 CKB` (10%)** deposit — measured **`129 ms`**; the `9 CKB` (90%) goods hold stays locked).
+  - Click **Judge Proof: Try Wrong Code** → `fnn` rejects with **`-32000: Hash mismatch`**, funds remain `LOCKED`.
+  - Paste buyer's real `S₂` → settles goods hold (measured **`143 ms`** hosted / **`824 ms`** browser WASM); point out `[MOCKED]` NGN preview and `[DISCLOSED]` hosted seller balance.
+- **2:30–2:55 — Public Verification & Anchor Tamper Test (`#/verify` + `#/benchmarks`):**
+  - Open `#/verify`: show **`VERIFIED`** SHA-256 chain + **`ANCHOR MATCH`** against the live CKB Testnet tx (Pudge Explorer link).
+  - Click **Tamper Test** → immediate **`TAMPER DETECTED` (`CHAIN_BROKEN` + `ANCHOR_MISMATCH`)**. Flash `#/benchmarks` (300/300 local harness holds + public Railway hub benchmark + 10 of 10 cold starts).
+
+---
+
+## 8. Team & AI Tooling Allowance Claim
+- **Team:** **Emmanuel Olagbemisoye (Odun)** — solo builder, Lagos, Nigeria.
+- **AI Tooling Allowance Claim:** Per the *Show Me the Use Case: Fiber Network Product Hackathon* (CKBoost / Nervos) guidelines — under which successful submissions may claim **up to \$20** as an AI tooling allowance to help offset costs of AI developer tools, coding assistants, or model APIs used during the sprint — Emmanuel Olagbemisoye (Odun) is claiming the **up to \$20 AI tooling allowance** upon successful submission (receipts/billing proof attached in the CKBoost submission form). AI coding assistants (Antigravity / Gemini) were used for scaffolding, test harness generation, security hardening, and documentation auditing; all protocol behavior, CKB Testnet transactions, Fiber hold-invoice timings, and attack passes were executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
+
+---
+
+## 9. Pre-Submission Checklist (Audited 2026-12-16)
+
+| Check | Status | Verified Evidence / Action Needed |
+| --- | --- | --- |
+| **All public links open logged out** | **PASS** | `200 OK` logged out on `/`, `/api/health`, `/api/stats`, `/api/benchmarks`, `/api/verify-log`, `/api/replay`; `0` broken relative links and `0` `file:///` links in `README.md`, `SUBMISSION.md`, `LIMITS.md`, `INVARIANTS.md`, `GTM.md`. |
+| **Fresh-clone README steps** | **PASS** | Tested in clean `/tmp/carly-fresh-clone`: `npm ci && npm run build` succeeded in `817 ms`; `npm start` booted `/api/health` cleanly (`ok: true`, automatic `[REPLAY MODE]` fallback when no local `fnn` node is running). |
+| **Secret scan of full git history** | **PASS** | Scanned all commits (`git log --all --stat` + full diff regex scan): `0` private keys, `0` `.key`/`.env` files, `0` Railway/Hub/Bearer tokens committed. `.gitignore` excludes `.env*`, `*.key`, `nodes/`, `data/`, `**/fiber/sk`. |
+| **Public repo or judge access** | **ACTION REQUIRED** | No `git remote` is configured yet (`git remote -v` empty) and local M4/M7/final-cycle changes are uncommitted. Push to GitHub (public or private repo with CKBoost judge access) before submitting. |
+| **Demo video (≤ 3 min, wallet flow shown)** | **ACTION REQUIRED** | Record ≤ 3-minute walkthrough following Section 7 script on `https://app-production-cad57e53.up.railway.app` (showing `[DEMO HOSTED BUYER NODE]` lock + switch to Own Browser Node WASM + dispatch `S₁` + wrong-code reject + settle `S₂` + `#/verify` anchor tamper test). |
+| **Railway trial credit remaining** | **PASS** | `\$4.4427` remaining of `\$5.00` (`\$0.5573` used, `11.1%` as of `2026-12-16`; daily cron active; stop warning at `<= \$1.50`). |
+| **Hub uptime & volume headroom** | **PASS** | `hubOnline: true`, `watchdogOkRatePct: 100%`, `readyChannels: 13`, Hub `/data` volume `156.67 / 433.25 MB` (`36.16%`, alert threshold `70%`). |
+| **CKB Testnet faucet health** | **PASS** | `https://faucet-api.nervos.org/` returned `HTTP 200` and funded `10,000 CKB` in `42.7 s` during the 2026-12-16 public hub benchmark setup (plus spend-capped `600 CKB/send` testnet-only reserve fallback). |
+| **Offline Replay Mode (hub stopped)** | **PASS** | Verified with local server pointed at closed hub port `19999`: `/api/health` → `hubOnline: false, replayFallback: true`, home shows offline banner, `#/replay` renders `[REPLAY MODE]` recorded runs with `0` page errors. |
+| **Android Chrome (Pixel 7) & WebKit (iPhone 14 + Desktop)** | **PASS (after 2 real bugs fixed)** | Caught & fixed stray `sellerAuthorized` ReferenceError in Create/Buyer views and `390px` iOS WebKit header overflow (`452px → 390px`). Re-verified on live Railway: `crossOriginIsolated: true`, `0` overflows, `0` page errors, full seller→buyer→dispatch `S₁`→wrong-code reject→settle `S₂`→`#/verify` `CHAIN MATCH`, and Own-Wallet WASM boot with `0` errors on both Android Chrome & WebKit. *(Note: Playwright Pixel 7 emulation used; no local Android AVD SDK installed.)* |
+| **300-hold public Railway hub benchmark** | **IN PROGRESS** | `task-779` running (`150 settle + 150 cancel`, `kind: "benchmark"`, browser WASM over public WSS to Railway hub; ~18 min). |
+| **30-hold 1-hop capped-expiry run** | **IN PROGRESS** | `task-536` polling cleanly (`45+ min / 400 min`, `30/30` locked; expected completion ~`08:30 UTC` / `16:30 +08:00`). Update `LIMITS.md`, `INVARIANTS.md`, `README.md`, and UI copy upon completion. |
+

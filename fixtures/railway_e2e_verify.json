@@ -1,0 +1,40 @@
+{
+  "verifiedAt": "2026-12-15T14:20:06.566Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "checks": {
+    "crossOriginIsolated": true,
+    "hubOnline": true,
+    "hubPubkey": "03a78c044b8fba2b5d683cc5839f11e4990b237a6eccff6331427d7366fb3ab164",
+    "hubWsMultiaddr": "/dns4/hub-production-cd367ca1.up.railway.app/tcp/443/wss/p2p/Qme1jJXQCiVw6d5f69DBWCvyoKw9awxQJKmLQzzoxyKAFU",
+    "order1Id": "ord_fdbf2a8d0905",
+    "initialWalletBadge": "ACTIVE: [DEMO HOSTED BUYER NODE]",
+    "wssChannelOpenMs": 125515,
+    "ownWalletBadge": "ACTIVE: OWN BROWSER WALLET (WASM + Passkey)",
+    "order1LockMs": 1824,
+    "wrongCodeFeedback": "Invariant Held! Fiber rejected wrong code with -32000: Hash mismatch. Funds remain LOCKED.",
+    "order1SettleMs": 824,
+    "order2Id": "ord_fdbf2a8d0905"
+  },
+  "ok": false,
+  "error": "page.waitForSelector: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('#btn-pay-wasm') to be visible\n",
+  "uiBanners": [
+    "Own-Wallet Non-Custodial Mode Active: Your browser WASM node holds its own channel keys in IndexedDB and generated secret S (80-bit CSPRNG). Only H = sha256(S) is sent to the Hub; neither Carly nor the seller can settle without S."
+  ],
+  "consoleLogsTail": [
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[error] Failed to load resource: the server responded with a status of 422 ()",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[info] %cINFO%c crates/fiber-lib/src/fiber/payment.rs:1139%c handle_command; payment_hash=Hash256(0x2d3a0ca754102388a7681105c0a63bc9c3424241c2ac3b45ce9e4beb294cb42a) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c crates/fiber-lib/src/fiber/payment.rs:1139%c -- handle_command; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "[debug] %cTRACE%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c -- Actor; color: white; padding: 0 3px; background: gray; font-weight: bold; color: inherit background: inherit; color: inherit"
+  ]
+}

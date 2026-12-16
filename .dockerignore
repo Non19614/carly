@@ -1,0 +1,9 @@
+node_modules/
+nodes/
+tools/
+data/
+.git/
+feasibility-browser/
+*.log
+*.key
+.env*

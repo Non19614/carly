@@ -1,0 +1,55 @@
+{
+  "verifiedAt": "2026-12-16T01:50:19.402Z",
+  "topology": "1-hop (buyer -> hub)",
+  "promisedWindowMin": 160,
+  "capPassedMs": 24000000,
+  "defaultBatch": [
+    {
+      "label": "default-1",
+      "withCap": false,
+      "hash": "0xdf3ce32010943dd914131fe4410592ebc4e8c6759ea17361cf478529033cd74a",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 2080
+    },
+    {
+      "label": "default-2",
+      "withCap": false,
+      "hash": "0x785b030845e485abd0c9d3d9f816a096243d998e9b296910b757b34a842d4457",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "label": "default-3",
+      "withCap": false,
+      "hash": "0xe70579f0f3c8fe713cb77f24c399d3b9f495eadb9235e290e1bb9c001756e46d",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 16480
+    }
+  ],
+  "cappedBatch": [
+    {
+      "label": "capped-1",
+      "withCap": true,
+      "hash": "0x6f997ba8b28ed533d1503cda392a873bf25335cb05bd51d8e98125aa014c5fd7",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "label": "capped-2",
+      "withCap": true,
+      "hash": "0x5e717c69ff59313910af824f25e3f5f2a6dd2c70b96e8bc3ebbbf4b4bee56d26",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 400
+    },
+    {
+      "label": "capped-3",
+      "withCap": true,
+      "hash": "0x079d78e9def7d70984a9534d5f4c6849d2821e5f46a13d069c4eb2217debb678",
+      "promisedMin": 160,
+      "actualExpiryDeltaMin": 400
+    }
+  ],
+  "minDefaultDeltaMin": 400,
+  "maxCappedDeltaMin": 400,
+  "pass": true
+}

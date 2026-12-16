@@ -1,9 +1,13 @@
 /**
- * Carly Escrow Core — Pure Domain State Machine + Append-Only Hash-Chained Event Log
+ * Carly Escrow Core — Pure Domain State Machine + Append-Only Hash-Chained Event Log (M4 + M7)
  *
- * Invariant enforced by construction:
- * - Server NEVER generates or stores buyer secret S prior to delivery reveal.
- * - All terminal states (LOCKED / SETTLED / CANCELLED) are verified directly against live fnn RPC.
+ * Protocol invariants:
+ * - Goods hold (H2 = sha256(S2)): Server NEVER generates or stores buyer secret S2 prior to reveal.
+ * - Dispatch deposit (H1 = sha256(S1)): Seller-side holds unique 256-bit CSPRNG S1 per order,
+ *   capped at <= 20% of order total, refundable until dispatch (settle_invoice(H1, S1)).
+ * - Neutral protocol record: records factual state transitions only (no fault labels), plus
+ *   optional short statements from seller/buyer.
+ * - Authorization: 128-bit CSPRNG orderId, sellerToken (hashed), and buyerToken (hashed).
  */
 
 import crypto from "node:crypto";
@@ -19,6 +23,28 @@ import {
 import { decodeDeliveryCode, hashChainEntry } from "./crypto.mjs";
 
 const GENESIS_HASH = "0x" + "00".repeat(32);
+export const MAX_DEPOSIT_RATIO = 0.2; // Hard cap: dispatch deposit <= 20% of total order amount
+export const FNN_RANDOM_EXPIRY_RESERVE_MS = 14_400_000; // 4h hardcoded reserve in fnn v0.10.1
+
+function sha256Hex(bufOrHex) {
+  const buf =
+    typeof bufOrHex === "string"
+      ? Buffer.from(bufOrHex.replace(/^0x/, ""), "hex")
+      : bufOrHex;
+  return "0x" + crypto.createHash("sha256").update(buf).digest("hex");
+}
+
+function sha256Utf8Hex(str) {
+  return crypto.createHash("sha256").update(str, "utf8").digest("hex");
+}
+
+function timingSafeHashMatch(candidate, expectedHex) {
+  if (!candidate || typeof candidate !== "string" || !expectedHex) return false;
+  const candBuf = crypto.createHash("sha256").update(candidate, "utf8").digest();
+  const expBuf = Buffer.from(expectedHex, "hex");
+  if (candBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(candBuf, expBuf);
+}
 
 export class EscrowService {
   constructor({ sellerFiber, demoBuyerFiber = null, dataDir = "data" }) {
@@ -28,8 +54,15 @@ export class EscrowService {
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.ordersFile = path.join(this.dataDir, "orders.json");
     this.eventsFile = path.join(this.dataDir, "events.json");
+    this.anchorFile = path.join(this.dataDir, "anchor.json");
     this.orders = this._loadJson(this.ordersFile, {});
     this.events = this._loadJson(this.eventsFile, []);
+    this.latestAnchor = this._loadJson(this.anchorFile, null);
+    this.usedDepositHashes = new Set(
+      Object.values(this.orders)
+        .map((o) => o.depositPaymentHash?.toLowerCase())
+        .filter(Boolean)
+    );
   }
 
   _loadJson(filePath, fallback) {
@@ -62,45 +95,133 @@ export class EscrowService {
     return entry;
   }
 
+  sanitizeOrder(order) {
+    if (!order) return order;
+    const {
+      sellerTokenHash,
+      buyerTokenHash,
+      depositPreimageHex,
+      creatorIp,
+      ...pub
+    } = order;
+    return pub;
+  }
+
+  countOpenOrders(ip = null) {
+    const openStates = new Set(["AWAITING_BUYER_HASH", "INVOICE_OPEN", "LOCKED"]);
+    let total = 0;
+    let byIp = 0;
+    for (const o of Object.values(this.orders)) {
+      if (openStates.has(o.status)) {
+        total += 1;
+        if (ip && o.creatorIp === ip) byIp += 1;
+      }
+    }
+    return { total, byIp };
+  }
+
   createOrder({
     sellerHandle,
     itemName,
     amountCkb,
+    depositCkb = 0,
+    depositPaymentHash = null,
     deliveryWindowMs = DEFAULT_FINAL_EXPIRY_DELTA_MS,
     checkoutExpirySecs = DEFAULT_CHECKOUT_EXPIRY_SECS,
+    creatorIp = null,
+    kind = "product",
   }) {
     if (!sellerHandle || !itemName) {
       throw new Error("sellerHandle and itemName are required");
     }
+    const orderKind = kind === "benchmark" ? "benchmark" : "product";
     const ckbNum = Number(amountCkb);
     if (!Number.isFinite(ckbNum) || ckbNum <= 0) {
       throw new Error("amountCkb must be a positive number");
     }
+    const depNum = Number(depositCkb || 0);
+    if (!Number.isFinite(depNum) || depNum < 0) {
+      throw new Error("depositCkb must be >= 0");
+    }
+    const maxDepositCkb = +(ckbNum * MAX_DEPOSIT_RATIO).toFixed(6);
+    if (depNum > maxDepositCkb + 1e-9) {
+      const err = new Error(
+        `Dispatch deposit (${depNum} CKB) exceeds 20% cap (${maxDepositCkb} CKB max for a ${ckbNum} CKB order)`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
     validateDeliveryWindowMs(deliveryWindowMs);
 
-    const amountShannons = BigInt(Math.round(ckbNum * Number(SHANNONS_PER_CKB)));
-    const id = "ord_" + crypto.randomBytes(6).toString("hex");
+    const goodsCkb = +(ckbNum - depNum).toFixed(8);
+    if (goodsCkb <= 0) {
+      throw new Error("Goods hold amount after deposit must be positive");
+    }
+
+    const totalShannons = BigInt(Math.round(ckbNum * Number(SHANNONS_PER_CKB)));
+    const depositShannons = BigInt(Math.round(depNum * Number(SHANNONS_PER_CKB)));
+    const goodsShannons = totalShannons - depositShannons;
+
+    const id = "ord_" + crypto.randomBytes(16).toString("hex"); // 128-bit CSPRNG order ID
+    const sellerToken = "sel_" + crypto.randomBytes(16).toString("hex"); // 128-bit CSPRNG seller capability token
+    const sellerTokenHash = sha256Utf8Hex(sellerToken);
+
+    // Seller's browser generates S1 and sends ONLY H1 = sha256(S1). Server NEVER sees S1 before dispatch!
+    let normalizedDepHash = null;
+    if (depositShannons > 0n) {
+      if (!depositPaymentHash || !/^0x[0-9a-fA-F]{64}$/.test(depositPaymentHash)) {
+        const err = new Error("depositPaymentHash (H1 = sha256(S1) generated in seller's browser) is required when depositCkb > 0");
+        err.statusCode = 400;
+        throw err;
+      }
+      normalizedDepHash = depositPaymentHash.toLowerCase();
+      if (this.usedDepositHashes.has(normalizedDepHash)) {
+        const err = new Error("depositPaymentHash H1 already used on another order; generate a fresh S1 per order");
+        err.statusCode = 409;
+        throw err;
+      }
+      this.usedDepositHashes.add(normalizedDepHash);
+    }
+
     const order = {
       id,
+      kind: orderKind,
+      sellerTokenHash,
+      buyerTokenHash: null,
+      creatorIp,
       sellerHandle: String(sellerHandle).trim(),
       itemName: String(itemName).trim(),
       asset: "CKB",
       amountCkb: ckbNum,
-      amountShannons: amountShannons.toString(),
-      amountHex: "0x" + amountShannons.toString(16),
+      depositCkb: depNum,
+      goodsCkb,
+      depositCapRatio: MAX_DEPOSIT_RATIO,
+      amountShannons: totalShannons.toString(),
+      amountHex: "0x" + goodsShannons.toString(16), // Goods hold amount
+      depositShannons: depositShannons.toString(),
+      depositHex: depositShannons > 0n ? "0x" + depositShannons.toString(16) : null,
       mockNgnPreview: {
         isMocked: true,
         label: MOCK_FX.label,
         estimatedNgn: Math.round(ckbNum * MOCK_FX.usdPerCkb * MOCK_FX.ngnPerUsd),
       },
       deliveryWindowMs,
+      maxNonResponsiveWaitMs: deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS,
       checkoutExpirySecs,
       status: "AWAITING_BUYER_HASH",
+      // Dispatch deposit hold (seller-browser S1, server holds H1 only until dispatch)
+      depositStatus: depositShannons > 0n ? "AWAITING_LOCK" : "NONE",
+      depositPaymentHash: normalizedDepHash,
+      depositInvoiceAddress: null,
+      depositSettledPreimage: null,
+      // Goods hold (buyer-held S2)
       paymentHash: null,
       invoiceAddress: null,
       settledPreimage: null,
+      statements: [],
       metrics: {
         lockMs: null,
+        depositSettleMs: null,
         settleMs: null,
         cancelMs: null,
       },
@@ -109,64 +230,98 @@ export class EscrowService {
     };
     this.orders[id] = order;
     this._appendEvent("ORDER_CREATED", id, {
+      kind: orderKind,
       sellerHandle: order.sellerHandle,
       itemName: order.itemName,
-      amountHex: order.amountHex,
+      amountCkb: ckbNum,
+      depositCkb: depNum,
+      goodsCkb,
+      depositPaymentHash: normalizedDepHash,
       deliveryWindowMs,
     });
-    return order;
+    return { order: this.sanitizeOrder(order), sellerToken };
+  }
+
+  verifySellerToken(orderId, candidateToken) {
+    const order = this.getOrder(orderId);
+    return timingSafeHashMatch(candidateToken, order.sellerTokenHash);
+  }
+
+  verifyBuyerToken(orderId, candidateToken) {
+    const order = this.getOrder(orderId);
+    return timingSafeHashMatch(candidateToken, order.buyerTokenHash);
   }
 
   getOrder(orderId) {
     const o = this.orders[orderId];
-    if (!o) throw new Error(`Order not found: ${orderId}`);
+    if (!o) {
+      const err = new Error(`Order not found: ${orderId}`);
+      err.statusCode = 404;
+      throw err;
+    }
     return o;
   }
 
-  listOrders() {
-    return Object.values(this.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }
-
   /**
-   * Buyer submits ONLY paymentHash = sha256(S). Hub-hosted seller mints hold invoice.
+   * Buyer submits ONLY goods paymentHash H2 = sha256(S2).
+   * Hub-hosted seller mints goods hold invoice (H2) AND (if depositCkb > 0) dispatch deposit hold invoice (H1).
+   * Returns a one-time 128-bit buyerToken for pre-dispatch cancel and neutral buyer statements.
    */
   async issueHoldInvoice(orderId, paymentHash) {
     const order = this.getOrder(orderId);
+    if (order.depositPaymentHash && order.depositPaymentHash.toLowerCase() === paymentHash.toLowerCase()) {
+      const err = new Error("Goods paymentHash H2 must be distinct from deposit paymentHash H1");
+      err.statusCode = 400;
+      throw err;
+    }
     if (order.paymentHash && order.invoiceAddress) {
       if (order.paymentHash.toLowerCase() !== paymentHash.toLowerCase()) {
         throw new Error("Order already bound to a different payment_hash");
       }
-      return order;
+      return { order: this.sanitizeOrder(order), buyerToken: null };
     }
 
-    const inv = await this.sellerFiber.newHoldInvoice({
+    const goodsInv = await this.sellerFiber.newHoldInvoice({
       amountHex: order.amountHex,
       paymentHash,
-      description: `Carly Escrow ${order.id}: ${order.itemName}`,
+      description: `Carly Goods Escrow ${order.id}: ${order.itemName}`,
       checkoutExpirySecs: order.checkoutExpirySecs,
       finalExpiryDeltaMs: order.deliveryWindowMs,
     });
 
+    if (order.depositPaymentHash && order.depositHex) {
+      const depInv = await this.sellerFiber.newHoldInvoice({
+        amountHex: order.depositHex,
+        paymentHash: order.depositPaymentHash,
+        description: `Carly Dispatch Deposit (refundable until dispatch) ${order.id}`,
+        checkoutExpirySecs: order.checkoutExpirySecs,
+        finalExpiryDeltaMs: order.deliveryWindowMs,
+      });
+      order.depositInvoiceAddress = depInv.invoice_address;
+      order.depositStatus = "INVOICE_OPEN";
+    }
+
+    const buyerToken = "buy_" + crypto.randomBytes(16).toString("hex");
+    order.buyerTokenHash = sha256Utf8Hex(buyerToken);
     order.paymentHash = paymentHash.toLowerCase();
-    order.invoiceAddress = inv.invoice_address;
+    order.invoiceAddress = goodsInv.invoice_address;
     order.status = "INVOICE_OPEN";
     order.updatedAt = new Date().toISOString();
-    this._appendEvent("HOLD_INVOICE_ISSUED", order.id, {
+    this._appendEvent("HOLD_INVOICES_ISSUED", order.id, {
       paymentHash: order.paymentHash,
+      depositPaymentHash: order.depositPaymentHash,
       finalExpiryDeltaMs: order.deliveryWindowMs,
     });
-    return order;
+    return { order: this.sanitizeOrder(order), buyerToken };
   }
 
   /**
-   * Sync live status directly from fnn get_invoice (never trust client-reported balances/states).
+   * Sync live status directly from fnn get_invoice (goods hold + deposit hold).
    */
   async syncOrder(orderId) {
     const order = this.getOrder(orderId);
     if (!order.paymentHash) return order;
 
-    const inv = await this.sellerFiber.getInvoice(order.paymentHash);
-    const fiberStatus = inv.status; // Open | Received | Paid | Cancelled | Expired
     const map = {
       Open: "INVOICE_OPEN",
       Received: "LOCKED",
@@ -174,24 +329,55 @@ export class EscrowService {
       Cancelled: "CANCELLED",
       Expired: "EXPIRED",
     };
+
+    const inv = await this.sellerFiber.getInvoice(order.paymentHash);
+    const fiberStatus = inv.status;
     const nextStatus = map[fiberStatus] || order.status;
+    let changed = false;
+
     if (nextStatus !== order.status) {
       order.status = nextStatus;
       order.updatedAt = new Date().toISOString();
+      changed = true;
       if (nextStatus === "LOCKED") {
-        this._appendEvent("FUNDS_LOCKED", order.id, {
+        this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
           paymentHash: order.paymentHash,
           fiberStatus,
         });
+      } else if (nextStatus === "EXPIRED") {
+        this._appendEvent("GOODS_HOLD_EXPIRED_UNREVEALED", order.id, {
+          paymentHash: order.paymentHash,
+        });
       }
-      this._persist();
     }
+
+    if (order.depositPaymentHash) {
+      try {
+        const dInv = await this.sellerFiber.getInvoice(order.depositPaymentHash);
+        const nextDep = map[dInv.status] || order.depositStatus;
+        if (nextDep !== order.depositStatus) {
+          order.depositStatus = nextDep;
+          order.updatedAt = new Date().toISOString();
+          changed = true;
+          if (nextDep === "LOCKED") {
+            this._appendEvent("DEPOSIT_LOCKED", order.id, {
+              paymentHash: order.depositPaymentHash,
+            });
+          } else if (nextDep === "EXPIRED") {
+            this._appendEvent("DEPOSIT_EXPIRED_UNREVEALED", order.id, {
+              paymentHash: order.depositPaymentHash,
+            });
+          }
+        }
+      } catch {}
+    }
+
+    if (changed) this._persist();
     return { ...order, fiberStatus };
   }
 
   /**
-   * [FALLBACK — DEMO HOSTED BUYER NODE] Pays invoice from local testnet buyer node so M1
-   * is independently verifiable before M3 wires the browser WASM node.
+   * [DEMO HOSTED BUYER NODE] Locks both dispatch deposit (H1, if configured) and goods hold (H2).
    */
   async payWithDemoHostedBuyer(orderId) {
     if (!this.demoBuyerFiber) {
@@ -202,20 +388,38 @@ export class EscrowService {
       throw new Error("Order has no hold invoice yet");
     }
     const t0 = Date.now();
-    await this.demoBuyerFiber.sendPayment(order.invoiceAddress);
-    // Poll seller node until Received
+    const cappedTlcLimitMs = order.deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS;
+
+    if (order.depositInvoiceAddress && order.depositPaymentHash && order.depositStatus === "INVOICE_OPEN") {
+      await this.demoBuyerFiber.sendPayment(order.depositInvoiceAddress, cappedTlcLimitMs);
+      for (let i = 0; i < 60; i++) {
+        const dInv = await this.sellerFiber.getInvoice(order.depositPaymentHash);
+        if (dInv.status === "Received") {
+          order.depositStatus = "LOCKED";
+          this._appendEvent("DEPOSIT_LOCKED", order.id, {
+            paymentHash: order.depositPaymentHash,
+            buyerMode: "DEMO_HOSTED_BUYER_FALLBACK",
+            tlcExpiryLimitMs: cappedTlcLimitMs,
+          });
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }
+
+    await this.demoBuyerFiber.sendPayment(order.invoiceAddress, cappedTlcLimitMs);
     for (let i = 0; i < 60; i++) {
       const inv = await this.sellerFiber.getInvoice(order.paymentHash);
       if (inv.status === "Received") {
         order.metrics.lockMs = Date.now() - t0;
         order.status = "LOCKED";
         order.updatedAt = new Date().toISOString();
-        this._appendEvent("FUNDS_LOCKED", order.id, {
+        this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
           paymentHash: order.paymentHash,
           lockMs: order.metrics.lockMs,
           buyerMode: "DEMO_HOSTED_BUYER_FALLBACK",
         });
-        return order;
+        return this.sanitizeOrder(order);
       }
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -223,7 +427,46 @@ export class EscrowService {
   }
 
   /**
-   * Seller submits buyer's delivery code S at handover. Enforced directly by fnn settle_invoice.
+   * M4: Seller marks order dispatched by revealing S1 on the dispatch deposit hold invoice H1.
+   * If candidatePreimageHex is supplied (e.g. attack test), forwards it directly to fnn settle_invoice
+   * so wrong S1 fails with -32000 Hash mismatch and replay fails with -32000 Invoice is already paid.
+   */
+  async dispatchWithDepositPreimage(orderId, candidatePreimageHex) {
+    const order = this.getOrder(orderId);
+    if (!order.depositPaymentHash) {
+      const err = new Error("Order has no dispatch deposit configured");
+      err.statusCode = 400;
+      throw err;
+    }
+    const preimageHex = String(candidatePreimageHex || "").trim();
+    if (!preimageHex || !/^0x[0-9a-fA-F]{64}$/.test(preimageHex)) {
+      const err = new Error("Valid 32-byte 0x-prefixed depositPreimage (S1 from seller's browser) is required");
+      err.statusCode = 400;
+      throw err;
+    }
+    const t0 = Date.now();
+    await this.sellerFiber.settleInvoice(order.depositPaymentHash, preimageHex);
+    for (let i = 0; i < 60; i++) {
+      const dInv = await this.sellerFiber.getInvoice(order.depositPaymentHash);
+      if (dInv.status === "Paid") {
+        order.metrics.depositSettleMs = Date.now() - t0;
+        order.depositStatus = "SETTLED";
+        order.depositSettledPreimage = preimageHex;
+        order.updatedAt = new Date().toISOString();
+        this._appendEvent("DEPOSIT_SETTLED", order.id, {
+          paymentHash: order.depositPaymentHash,
+          preimage: preimageHex,
+          depositSettleMs: order.metrics.depositSettleMs,
+        });
+        return this.sanitizeOrder(order);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return this.sanitizeOrder(await this.syncOrder(orderId));
+  }
+
+  /**
+   * Seller submits buyer's delivery code S2 at handover. Enforced directly by fnn settle_invoice(H2, S2).
    */
   async settleWithDeliveryCode(orderId, codeOrPreimageHex) {
     const order = this.getOrder(orderId);
@@ -237,10 +480,8 @@ export class EscrowService {
     }
     const preimageHex = decodeDeliveryCode(codeOrPreimageHex);
     const t0 = Date.now();
-    // Forward directly to fnn settle_invoice — wrong preimage or cancelled invoice fails at protocol layer!
     await this.sellerFiber.settleInvoice(order.paymentHash, preimageHex);
 
-    // Poll until Paid
     for (let i = 0; i < 60; i++) {
       const inv = await this.sellerFiber.getInvoice(order.paymentHash);
       if (inv.status === "Paid") {
@@ -248,27 +489,45 @@ export class EscrowService {
         order.status = "SETTLED";
         order.settledPreimage = preimageHex;
         order.updatedAt = new Date().toISOString();
-        this._appendEvent("ESCROW_SETTLED", order.id, {
+        this._appendEvent("GOODS_HOLD_SETTLED", order.id, {
           paymentHash: order.paymentHash,
           preimage: preimageHex,
           settleMs: order.metrics.settleMs,
         });
-        return order;
+        return this.sanitizeOrder(order);
       }
       await new Promise((r) => setTimeout(r, 50));
     }
-    return this.syncOrder(orderId);
+    return this.sanitizeOrder(await this.syncOrder(orderId));
   }
 
   /**
-   * Seller cancels order -> fnn cancel_invoice immediately refunds buyer.
+   * Cancel unsettled holds (deposit H1 if still open/locked + goods H2 if still open/locked).
+   * When called as preDispatchBuyerCancel=true, refuses if deposit is already SETTLED (409).
    */
-  async cancelOrder(orderId) {
+  async cancelOrder(orderId, { preDispatchOnly = false, initiatedBy = "seller" } = {}) {
     const order = this.getOrder(orderId);
     if (!order.paymentHash) {
       throw new Error("Order has no hold invoice to cancel");
     }
+    if (preDispatchOnly && order.depositStatus === "SETTLED") {
+      const err = new Error("Dispatch deposit already settled; pre-dispatch cancel is no longer available.");
+      err.statusCode = 409;
+      throw err;
+    }
+
     const t0 = Date.now();
+    if (order.depositPaymentHash && ["INVOICE_OPEN", "LOCKED"].includes(order.depositStatus)) {
+      try {
+        await this.sellerFiber.cancelInvoice(order.depositPaymentHash);
+        order.depositStatus = "CANCELLED";
+        this._appendEvent("DEPOSIT_CANCELLED", order.id, {
+          paymentHash: order.depositPaymentHash,
+          initiatedBy,
+        });
+      } catch {}
+    }
+
     await this.sellerFiber.cancelInvoice(order.paymentHash);
     for (let i = 0; i < 60; i++) {
       const inv = await this.sellerFiber.getInvoice(order.paymentHash);
@@ -276,18 +535,99 @@ export class EscrowService {
         order.metrics.cancelMs = Date.now() - t0;
         order.status = "CANCELLED";
         order.updatedAt = new Date().toISOString();
-        this._appendEvent("ESCROW_CANCELLED", order.id, {
+        this._appendEvent("GOODS_HOLD_CANCELLED", order.id, {
           paymentHash: order.paymentHash,
           cancelMs: order.metrics.cancelMs,
+          initiatedBy,
         });
-        return order;
+        this._appendEvent("ORDER_CANCELLED", order.id, { initiatedBy });
+        return this.sanitizeOrder(order);
       }
       await new Promise((r) => setTimeout(r, 50));
     }
-    return this.syncOrder(orderId);
+    return this.sanitizeOrder(await this.syncOrder(orderId));
   }
 
-  getEvents() {
+  /**
+   * M4 Two-Sided Neutral Record: attach an optional short statement (<= 280 chars) from seller or buyer.
+   */
+  addStatement(orderId, role, text) {
+    const order = this.getOrder(orderId);
+    const cleaned = String(text || "").trim();
+    if (!cleaned || cleaned.length > 280) {
+      const err = new Error("Statement must be 1..280 characters");
+      err.statusCode = 400;
+      throw err;
+    }
+    const stmt = {
+      role,
+      text: cleaned,
+      timestamp: new Date().toISOString(),
+    };
+    order.statements = order.statements || [];
+    order.statements.push(stmt);
+    order.updatedAt = stmt.timestamp;
+    this._appendEvent("PARTY_STATEMENT", order.id, { role, text: cleaned });
+    return this.sanitizeOrder(order);
+  }
+
+  getEventsForOrder(orderId) {
+    this.getOrder(orderId);
+    return this.events.filter((e) => e.orderId === orderId);
+  }
+
+  /**
+   * M7 Public Verify Log: returns full hash-chained protocol events (no tokens, no unrevealed secrets).
+   */
+  getPublicVerifyLog() {
     return this.events;
+  }
+
+  recordAnchor(anchorMeta) {
+    this.latestAnchor = anchorMeta;
+    fs.writeFileSync(this.anchorFile, JSON.stringify(anchorMeta, null, 2));
+    return anchorMeta;
+  }
+
+  getLatestAnchor() {
+    return this.latestAnchor;
+  }
+
+  /**
+   * M7 Public Stats: strictly separates product orders from labelled benchmark/test runs.
+   */
+  getStats() {
+    const allOrders = Object.values(this.orders);
+    const summarize = (list) => {
+      const median = (arr) => {
+        const nums = arr.filter((n) => typeof n === "number" && Number.isFinite(n)).sort((a, b) => a - b);
+        if (!nums.length) return null;
+        return nums[Math.floor((nums.length - 1) / 2)];
+      };
+      return {
+        totalOrders: list.length,
+        locked: list.filter((o) => o.status === "LOCKED").length,
+        settled: list.filter((o) => o.status === "SETTLED").length,
+        cancelled: list.filter((o) => o.status === "CANCELLED").length,
+        expired: list.filter((o) => o.status === "EXPIRED").length,
+        depositSettled: list.filter((o) => o.depositStatus === "SETTLED").length,
+        depositCancelled: list.filter((o) => o.depositStatus === "CANCELLED").length,
+        medianLockMs: median(list.map((o) => o.metrics?.lockMs)),
+        medianDepositSettleMs: median(list.map((o) => o.metrics?.depositSettleMs)),
+        medianSettleMs: median(list.map((o) => o.metrics?.settleMs)),
+        medianCancelMs: median(list.map((o) => o.metrics?.cancelMs)),
+      };
+    };
+    const productList = allOrders.filter((o) => (o.kind || "product") === "product");
+    const benchmarkList = allOrders.filter((o) => o.kind === "benchmark");
+    const prodSummary = summarize(productList);
+    return {
+      ...prodSummary,
+      openOrders: this.countOpenOrders().total,
+      totalEvents: this.events.length,
+      productOrders: prodSummary,
+      benchmarkOrders: summarize(benchmarkList),
+      latestAnchor: this.latestAnchor,
+    };
   }
 }

@@ -1,0 +1,56 @@
+{
+  "verifiedAt": "2026-12-15T17:09:27.128Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "passed": 4,
+  "total": 4,
+  "ok": true,
+  "checks": [
+    {
+      "id": "M7-A1",
+      "name": "GET /api/stats returns live counts, medians & volume",
+      "pass": true,
+      "details": {
+        "totalOrders": 3,
+        "settled": 1,
+        "cancelled": 2,
+        "depositSettled": 1,
+        "medianLockMs": 324,
+        "medianSettleMs": 143,
+        "hubVolumeUsage": {
+          "mountPath": "/data",
+          "usedMB": 156.36,
+          "totalMB": 433.25,
+          "availMB": 267.17,
+          "usedPct": 36.09
+        }
+      }
+    },
+    {
+      "id": "M7-A2",
+      "name": "GET /api/verify-log leaks zero capability tokens or hashes",
+      "pass": true,
+      "details": {
+        "eventCount": 22,
+        "noLeaks": true
+      }
+    },
+    {
+      "id": "M7-A3",
+      "name": "#/verify in-browser hash-chain & preimage verifier returns MATCH",
+      "pass": true,
+      "details": {
+        "cleanBadge": "VERIFIED (22/22 events, 2/2 preimages)",
+        "cleanBanner": "MATCH: All 22 hash-chained protocol events and 2 revealed preimages verified in this browser."
+      }
+    },
+    {
+      "id": "M7-A4",
+      "name": "Tamper Test button triggers CHAIN_BROKEN / PREIMAGE_MISMATCH in-browser",
+      "pass": true,
+      "details": {
+        "tamperBadge": "TAMPER DETECTED",
+        "tamperBanner": "TAMPER DETECTED: seq 12: CHAIN_BROKEN (entryHash mismatch) · seq 12: PREIMAGE_MISMATCH (sha256(S) != H)"
+      }
+    }
+  ]
+}

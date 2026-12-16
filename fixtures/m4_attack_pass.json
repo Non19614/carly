@@ -1,0 +1,113 @@
+{
+  "verifiedAt": "2026-12-15T17:09:07.202Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "passed": 10,
+  "total": 10,
+  "ok": true,
+  "checks": [
+    {
+      "id": "M4-A1",
+      "name": "Deposit > 20% cap rejected (HTTP 400)",
+      "pass": true,
+      "details": {
+        "status": 400,
+        "error": "Dispatch deposit (3 CKB) exceeds 20% cap (2 CKB max for a 10 CKB order)"
+      }
+    },
+    {
+      "id": "M4-A2",
+      "name": "Wrong S1 on /dispatch rejected by fnn (-32000 Hash mismatch)",
+      "pass": true,
+      "details": {
+        "status": 422,
+        "fiberCode": -32000,
+        "error": "Hash mismatch"
+      }
+    },
+    {
+      "id": "M4-A3",
+      "name": "Buyer pre-dispatch cancel refunds BOTH deposit (H1) & goods (H2)",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "orderStatus": "CANCELLED",
+        "depositStatus": "CANCELLED"
+      }
+    },
+    {
+      "id": "M4-A4",
+      "name": "Valid S1 settles deposit (DEPOSIT_SETTLED); replay S1 rejected (-32000)",
+      "pass": true,
+      "details": {
+        "settleStatus": "SETTLED",
+        "depositSettleMs": 129,
+        "replayHttp": 422,
+        "replayError": "Invoice is already paid"
+      }
+    },
+    {
+      "id": "M4-A5",
+      "name": "Buyer pre-dispatch cancel rejected after deposit settled (409)",
+      "pass": true,
+      "details": {
+        "status": 409,
+        "error": "Dispatch deposit already settled; pre-dispatch cancel is no longer available."
+      }
+    },
+    {
+      "id": "M4-A6",
+      "name": "Deposit secret S1 cannot unlock goods hold H2 (-32000 Hash mismatch)",
+      "pass": true,
+      "details": {
+        "status": 422,
+        "fiberCode": -32000,
+        "error": "Hash mismatch"
+      }
+    },
+    {
+      "id": "M4-A7",
+      "name": "Order A's S1 cannot be reused on Order C (-32000 Hash mismatch)",
+      "pass": true,
+      "details": {
+        "status": 422,
+        "error": "Hash mismatch",
+        "distinctH1": true
+      }
+    },
+    {
+      "id": "M4-A8",
+      "name": "Goods hold H2 settles cleanly with buyer secret S2",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "orderStatus": "SETTLED",
+        "settleMs": 143
+      }
+    },
+    {
+      "id": "M4-A9",
+      "name": "Two-sided neutral statements authenticated (401 unauth, 200 seller+buyer, 0 fault labels)",
+      "pass": true,
+      "details": {
+        "unauthHttp": 401,
+        "statementCount": 2,
+        "hasFaultLabel": false
+      }
+    },
+    {
+      "id": "M4-A10",
+      "name": "Hub /data volume usage logged at /api/health",
+      "pass": true,
+      "details": {
+        "hubVolumeUsage": {
+          "mountPath": "/data",
+          "usedMB": 156.36,
+          "totalMB": 433.25,
+          "availMB": 267.17,
+          "usedPct": 36.09
+        },
+        "openOrders": 0
+      }
+    }
+  ]
+}

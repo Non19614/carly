@@ -1,0 +1,86 @@
+{
+  "verifiedAt": "2026-12-15T14:34:23.315Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "passed": 8,
+  "total": 8,
+  "ok": true,
+  "checks": [
+    {
+      "id": "A1",
+      "name": "Global GET /api/orders enumeration blocked",
+      "pass": true,
+      "details": {
+        "status": 403,
+        "error": "Global order listing is disabled to prevent order enumeration. Open your specific 128-bit order link."
+      }
+    },
+    {
+      "id": "A2",
+      "name": "Global GET /api/events enumeration blocked",
+      "pass": true,
+      "details": {
+        "status": 400,
+        "error": "Specify ?orderId=ord_<id> to fetch events for a specific order (global enumeration disabled)."
+      }
+    },
+    {
+      "id": "A3",
+      "name": "Random 128-bit order ID guessing returns 404",
+      "pass": true,
+      "details": {
+        "status": 404,
+        "guessId": "ord_81a374b899f10a9ba18fb758cb86d373"
+      }
+    },
+    {
+      "id": "A4",
+      "name": "128-bit orderId & sellerToken issued; no token/hash leaked on GET",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "orderIdLen": 36,
+        "sellerTokenLen": 36,
+        "noLeak": true,
+        "sellerAuthorizedWithoutHeader": false
+      }
+    },
+    {
+      "id": "A5",
+      "name": "Unauthenticated POST /cancel rejected (401)",
+      "pass": true,
+      "details": {
+        "status": 401,
+        "error": "Seller capability token required (X-Carly-Seller-Token) to cancel an escrow."
+      }
+    },
+    {
+      "id": "A6",
+      "name": "Wrong sellerToken POST /cancel rejected (403)",
+      "pass": true,
+      "details": {
+        "status": 403,
+        "error": "Invalid seller capability token for this order."
+      }
+    },
+    {
+      "id": "A7",
+      "name": "Valid sellerToken POST /cancel succeeds (200 CANCELLED)",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "orderStatus": "CANCELLED",
+        "cancelMs": 47,
+        "lockedStatusBefore": "LOCKED"
+      }
+    },
+    {
+      "id": "A8",
+      "name": "Scoped GET /api/events?orderId=<id> returns only target order events",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "eventCount": 4
+      }
+    }
+  ]
+}

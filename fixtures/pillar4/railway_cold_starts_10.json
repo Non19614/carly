@@ -1,0 +1,72 @@
+{
+  "status": "COMPLETED",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "updatedAt": "2026-12-15T14:55:49.333Z",
+  "completed": 10,
+  "target": 10,
+  "successes": 10,
+  "wilson95": {
+    "p": 100,
+    "low": 72.25,
+    "high": 100
+  },
+  "totalColdStartMs": {
+    "min": 92734,
+    "p50": 116194,
+    "p95": 121943,
+    "max": 212658,
+    "mean": 120494.7
+  },
+  "trials": [
+    {
+      "run": 1,
+      "ok": true,
+      "totalColdStartMs": 101849
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "totalColdStartMs": 116194
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "totalColdStartMs": 109616
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "totalColdStartMs": 116395
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "totalColdStartMs": 121943
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "totalColdStartMs": 212658
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "totalColdStartMs": 120977
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "totalColdStartMs": 117907
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "totalColdStartMs": 92734
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "totalColdStartMs": 94674
+    }
+  ]
+}

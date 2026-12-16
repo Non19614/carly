@@ -1,0 +1,84 @@
+{
+  "verifiedAt": "2026-12-16T01:54:27.170Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "passed": 7,
+  "total": 8,
+  "ok": false,
+  "checks": [
+    {
+      "id": "F1",
+      "name": "POST /api/orders rejects depositPreimage S1 (400 SECURITY_VIOLATION)",
+      "pass": true,
+      "details": {
+        "status": 400,
+        "error": "SECURITY_VIOLATION: Never send deposit secret S1 when creating an order; send only depositPaymentHash = sha256(S1)."
+      }
+    },
+    {
+      "id": "F2",
+      "name": "Server never sees or leaks S1 before dispatch",
+      "pass": true,
+      "details": {
+        "orderId": "ord_686ed8912bb177e8347af93422c079f8",
+        "depositStatus": "LOCKED",
+        "s1Leaked": false
+      }
+    },
+    {
+      "id": "F3",
+      "name": "Reusing depositPaymentHash H1 across orders rejected (409)",
+      "pass": true,
+      "details": {
+        "status": 409,
+        "error": "depositPaymentHash H1 already used on another order; generate a fresh S1 per order"
+      }
+    },
+    {
+      "id": "F4",
+      "name": "Dispatch requires seller's real S1 (wrong S1 -> -32000; real S1 -> DEPOSIT_SETTLED)",
+      "pass": true,
+      "details": {
+        "badHttp": 422,
+        "goodStatus": "SETTLED"
+      }
+    },
+    {
+      "id": "F5",
+      "name": "GET /api/stats separates productOrders from benchmarkOrders",
+      "pass": true,
+      "details": {
+        "productOrders": 0,
+        "benchmarkOrders": 1
+      }
+    },
+    {
+      "id": "F6",
+      "name": "CKB Testnet Anchor tx verified in-browser at #/verify (ANCHOR MATCH)",
+      "pass": true,
+      "details": {
+        "txHash": "0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e",
+        "anchorClean": "ANCHOR MATCH: On-chain CKB Testnet tx (pending) commits seq #6 head 0x841a154d7342b3cd...\n                 CKB Testnet Tx: 0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e"
+      }
+    },
+    {
+      "id": "F7",
+      "name": "Tamper Test fails against on-chain CKB Testnet anchor (ANCHOR_MISMATCH)",
+      "pass": true,
+      "details": {
+        "anchorTampered": "ANCHOR_MISMATCH: log seq #6 hash does not match on-chain CKB tx 0xbdd217edb91d...\n                 CKB Testnet Tx: 0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e"
+      }
+    },
+    {
+      "id": "F8",
+      "name": "#/benchmarks renders labelled 300-hold harness & /api/health reports 70% volume alert",
+      "pass": false,
+      "details": {
+        "hubVolumeAlert": {
+          "thresholdPct": 70,
+          "triggered": false,
+          "usedPct": 36.12
+        }
+      }
+    }
+  ]
+}

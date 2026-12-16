@@ -1,0 +1,143 @@
+{
+  "testedAt": "2026-12-16T02:31:42.872Z",
+  "appUrl": "https://app-production-cad57e53.up.railway.app",
+  "note": "Android Chrome tested via Playwright Chromium Pixel 7 mobile emulation (no Android AVD SDK installed locally). WebKit tested via Playwright WebKit (Safari engine).",
+  "results": {
+    "androidChromePixel7": {
+      "name": "Android-Chrome-Pixel7",
+      "ok": false,
+      "crossOriginIsolated": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 422 ()"
+      ],
+      "pageErrors": [],
+      "overflowPages": [],
+      "steps": {
+        "createOrder": {
+          "ok": true,
+          "orderId": "ord_e4b8c06238b9570df98b9599fd45bbad"
+        },
+        "buyerHostedLock": {
+          "ok": true,
+          "badge": "ACTIVE: [DEMO HOSTED BUYER NODE]",
+          "lockMs": 1323,
+          "hasCode": true
+        },
+        "sellerDispatchDeposit": {
+          "ok": true,
+          "ms": 526
+        },
+        "wrongCodeReject": {
+          "ok": true,
+          "msg": "Invariant Held! Fiber rejected wrong code with -32000: Hash mismatch. Funds remain LOCKED."
+        },
+        "sellerSettleGoods": {
+          "ok": false,
+          "ms": 842
+        },
+        "publicVerify": {
+          "ok": true,
+          "snippet": "CHAIN MATCH: All 6 hash-chained protocol events and 2 revealed preimages verified in this browser."
+        }
+      },
+      "wasmOwnWalletCheck": {},
+      "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#tab-browser')\n"
+    },
+    "webkitIphone14": {
+      "name": "WebKit-iPhone14",
+      "ok": false,
+      "crossOriginIsolated": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 422 ()"
+      ],
+      "pageErrors": [],
+      "overflowPages": [],
+      "steps": {
+        "createOrder": {
+          "ok": true,
+          "orderId": "ord_1267e377d75232f3bc93fe71256ee488"
+        },
+        "buyerHostedLock": {
+          "ok": true,
+          "badge": "ACTIVE: [DEMO HOSTED BUYER NODE]",
+          "lockMs": 1297,
+          "hasCode": true
+        },
+        "sellerDispatchDeposit": {
+          "ok": true,
+          "ms": 779
+        },
+        "wrongCodeReject": {
+          "ok": true,
+          "msg": "Invariant Held! Fiber rejected wrong code with -32000: Hash mismatch. Funds remain LOCKED."
+        },
+        "sellerSettleGoods": {
+          "ok": false,
+          "ms": 839
+        },
+        "publicVerify": {
+          "ok": true,
+          "snippet": "CHAIN MATCH: All 13 hash-chained protocol events and 4 revealed preimages verified in this browser."
+        }
+      },
+      "wasmOwnWalletCheck": {},
+      "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#tab-browser')\n"
+    },
+    "webkitDesktop": {
+      "name": "WebKit-Desktop",
+      "ok": false,
+      "crossOriginIsolated": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 422 ()"
+      ],
+      "pageErrors": [],
+      "overflowPages": [],
+      "steps": {
+        "createOrder": {
+          "ok": true,
+          "orderId": "ord_a8281056689a38f9f5044ea03f280f37"
+        },
+        "buyerHostedLock": {
+          "ok": true,
+          "badge": "ACTIVE: [DEMO HOSTED BUYER NODE]",
+          "lockMs": 1317,
+          "hasCode": true
+        },
+        "sellerDispatchDeposit": {
+          "ok": true,
+          "ms": 734
+        },
+        "wrongCodeReject": {
+          "ok": true,
+          "msg": "Invariant Held! Fiber rejected wrong code with -32000: Hash mismatch. Funds remain LOCKED."
+        },
+        "sellerSettleGoods": {
+          "ok": false,
+          "ms": 843
+        },
+        "publicVerify": {
+          "ok": true,
+          "snippet": "CHAIN MATCH: All 20 hash-chained protocol events and 6 revealed preimages verified in this browser."
+        }
+      },
+      "wasmOwnWalletCheck": {},
+      "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#tab-browser')\n"
+    },
+    "replayHubStopped": {
+      "ok": true,
+      "health": {
+        "ok": true,
+        "hubOnline": false,
+        "replayFallback": true
+      },
+      "replayApi": {
+        "mode": "REPLAY_MODE",
+        "runsCount": 0
+      },
+      "homeShowsOfflineBanner": true,
+      "replayPageHasLabel": true,
+      "replayPageHasRecordedRuns": true,
+      "pageErrors": []
+    }
+  }
+}

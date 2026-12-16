@@ -6,7 +6,7 @@ All figures below were measured live on **CKB Testnet (`Pudge`)** using **`fnn v
 
 ## 1. Headline Reliability (100-Hold Rerun — Primary 1-Hop Architecture)
 
-Fixture: [run100_summary.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/pillar3/run100_summary.json) (2026-12-15, `buyer -> hub-hosted-seller`, running alongside 30 active 160-min TLC holds).
+Fixture: [run100_summary.json](../fixtures/pillar3/run100_summary.json) (2026-12-15, `buyer -> hub-hosted-seller`, running alongside 30 active 160-min TLC holds).
 
 | Core Path | Runs (`n`) | Success | Rate | Wilson 95% CI | Lock ms (p50 / p95 / max) | Settle or Cancel ms (p50 / p95 / max) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ Fixture: [run100_summary.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 ## 3. Post-Milestone Kit v2 Attack Pass Log
 
 ### M1 — Escrow Core with Measured Outcomes (`2026-12-15`, **PASS — 9/9**)
-Fixture: [m1_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/m1_attack_pass.json)
+Fixture: [m1_attack_pass.json](../fixtures/m1_attack_pass.json)
 
 | Attack ID | Attack Vector | Expected | Measured Result | Status |
 | --- | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ Fixture: [m1_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtu
 | **A9** | Recompute SHA-256 hash chain over `GET /api/events` | Every `prevHash` and `entryHash` matches | 8/8 events verified intact | **PASS** |
 
 ### M2 — Seller Pay-Safely Link & Unaided Judge Browser Flow (`2026-12-15`, **PASS — 7/7 Local E2E**)
-Fixture: [m2_attack_pass.json](file:///Users/mac/Desktop/Hackathons/ckb%20/fixtures/m2_attack_pass.json) (real Chrome, live CKB Testnet `fnn v0.10.1` + `@nervosnetwork/fiber-js@0.10.1`)
+Fixture: [m2_attack_pass.json](../fixtures/m2_attack_pass.json) (real Chrome, live CKB Testnet `fnn v0.10.1` + `@nervosnetwork/fiber-js@0.10.1`)
 
 | Check ID | Verification / Attack | Measured Result | Status |
 | --- | --- | --- | --- |
@@ -80,6 +80,42 @@ Public URL: `https://app-production-cad57e53.up.railway.app` · Public Hub WSS: 
 | **R8 — 10× Cold-Start Benchmark (Final Build)** | `fixtures/pillar4/railway_cold_starts_10.json` (10 fresh Chrome contexts against public Railway URL) | **10/10 (100.0%)**, Wilson 95% CI **`[72.25%, 100.00%]`** · min `92.7 s`, p50 `116.2 s`, p95 `121.9 s`, max `212.7 s`, mean `120.5 s` (Run 6 tail spike `212.7 s` explains earlier local 240 s timeout variance) | **PASS (10/10)** |
 | **R9 — 5-Min Judge Path on Phone (Mobile Data)** | Physical phone on cellular data + fallback video | *Not yet run by user* | *Pending* |
 
+### M4 — Seller-Held Dispatch Deposit & Two-Sided Neutral Record (`2026-12-15`, **PASS — 10/10 Live Railway**)
+Fixture: [m4_attack_pass.json](../fixtures/m4_attack_pass.json) (`https://app-production-cad57e53.up.railway.app`)
+
+| Attack ID | Attack Vector / Check | Measured Result | Status |
+| --- | --- | --- | --- |
+| **M4-A1** | Deposit > 20% cap (`3 CKB` on `10 CKB` order) | Rejected `HTTP 400` (`exceeds 20% cap`) | **PASS** |
+| **M4-A2** | Wrong `S₁` on `POST /dispatch` | Rejected `HTTP 422`, `fnn` `-32000 Hash mismatch`; deposit stayed `LOCKED` | **PASS** |
+| **M4-A3** | Seller never dispatches → buyer pre-dispatch cancel | Both deposit (`H₁`) and goods (`H₂`) cancelled (`100%` buyer refund) | **PASS** |
+| **M4-A4** | Valid `S₁` settles deposit (`129 ms`), then replay `S₁` | Settled `DEPOSIT_SETTLED`; replay rejected `HTTP 422` (`Invoice is already paid`) | **PASS** |
+| **M4-A5** | Buyer pre-dispatch cancel after deposit settled | Rejected `HTTP 409` | **PASS** |
+| **M4-A6** | Use deposit secret `S₁` to unlock goods hold `H₂` | Rejected `HTTP 422`, `fnn` `-32000 Hash mismatch` | **PASS** |
+| **M4-A7** | Reuse Order A's `S₁` on Order C | Rejected `HTTP 422`, `fnn` `-32000 Hash mismatch` (`distinctH1: true`) | **PASS** |
+| **M4-A8** | Settle goods hold `H₂` with buyer secret `S₂` | Settled `GOODS_HOLD_SETTLED` in `143 ms` | **PASS** |
+| **M4-A9** | Neutral statements (unauth vs seller + buyer) | Unauth rejected `HTTP 401`; seller + buyer recorded (`0` fault labels) | **PASS** |
+| **M4-A10** | Hub `/data` volume size logged at `/api/health` | `156.36 MB / 433.25 MB` (`36.09%` used, `267.17 MB` avail) | **PASS** |
+
+### M7 — Public `/verify` In-Browser Verifier & `/api/stats` (`2026-12-15`, **PASS — 4/4 Live Chrome on Railway**)
+Fixture: [m7_attack_pass.json](../fixtures/m7_attack_pass.json) (`https://app-production-cad57e53.up.railway.app/#/verify`)
+
+| Attack ID | Attack Vector / Check | Measured Result | Status |
+| --- | --- | --- | --- |
+| **M7-A1** | `GET /api/stats` live counts, medians & Hub volume | `totalOrders: 3`, `settled: 1`, `cancelled: 2`, `depositSettled: 1`, median lock `324 ms` / settle `143 ms`, volume `156.36 MB` | **PASS** |
+| **M7-A2** | `GET /api/verify-log` token/secret hygiene | `22` events, `0` leaked `sel_`/`buy_`/`sellerTokenHash` | **PASS** |
+| **M7-A3** | `#/verify` in real Chrome recomputes SHA-256 chain + `sha256(S)==H` | `VERIFIED (22/22 events, 2/2 preimages)` — `MATCH` | **PASS** |
+| **M7-A4** | Click **Tamper Test** button in real Chrome | `TAMPER DETECTED: seq 12: CHAIN_BROKEN (entryHash mismatch) · seq 12: PREIMAGE_MISMATCH (sha256(S) != H)` | **PASS** |
+
+### Pre-Feature Hardening Pass — Capped TLC Expiry, Browser `S₁`, CKB Anchor & Benchmark Separation (`2026-12-16`, **PASS — 8/8 Live Railway**)
+Fixtures: [tlc_expiry_cap_test.json](../fixtures/pillar3/tlc_expiry_cap_test.json), [fixes_attack_pass.json](../fixtures/fixes_attack_pass.json)
+
+| Check ID | Target / Attack | Measured Result | Status |
+| --- | --- | --- | --- |
+| **TLC-CAP** | 1-hop `buyer -> hub`: 3 default `send_payment` holds vs 3 capped (`window + 4h reserve = 400m`) | Default padded to **`400m`, `2,080m` (34.7h), `16,480m` (11.4d)**; capped holds all exact **`400.00m` (6h 40m)**. 30-hold 1-hop capped expiry daemon polling up to 8h (`fixtures/pillar3/one_hop_capped_expire_30.json`). | **PASS** |
+| **F1–F4** | Seller-browser `S₁` exclusivity (`400 SECURITY_VIOLATION` on `S₁` in `/orders`, `0` server leaks before dispatch, `409` on `H₁` reuse, wrong `S₁` rejected `-32000`, real `S₁` settles) | All 4 passed live on Railway (`ord_686ed891...`, `s1Leaked: false`) | **PASS** |
+| **F5 & F8** | Separate `productOrders` vs `benchmarkOrders` in `/api/stats`, `#/benchmarks` 300-hold page, hourly Hub volume alert at 70% | `productOrders: 0`, `benchmarkOrders: 1`; `#/benchmarks` renders `[BENCHMARK / TESTNET HARNESS DATA]`; `hubVolumeAlert: { thresholdPct: 70, triggered: false, usedPct: 36.12 }` | **PASS** |
+| **F6 & F7** | On-chain CKB Testnet anchor tx (`POST /api/anchor`) verified in-browser at `#/verify` + Tamper Test against anchor | Live CKB Testnet tx `0xbdd217edb91d14731a1c2940aeeaecb77fe3650777224a03d42a65861598249e` → **`ANCHOR MATCH`**; Tamper Test → **`ANCHOR_MISMATCH`** | **PASS** |
+
 - **Hub-funded buyer channel note:** `fnn v0.10.1` `OpenChannelParams` has no `push_amount` field (`crates/fiber-json-types/src/channel.rs`); the default first-escrow path runs on `[DEMO HOSTED BUYER NODE]` (`~239 ms` lock) with an optional advanced **"Switch to Own Browser Wallet (WASM + Passkey)"** flow + retry button.
 
 ---
@@ -92,3 +128,4 @@ Public URL: `https://app-production-cad57e53.up.railway.app` · Public Hub WSS: 
 | Date (UTC) | Plan | Used | Credit | Remaining | Status / Warning |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | HOBBY (Trial=true) | $0.4568 | $5.00 | $4.5432 (9.1% used) | OK (stop warning triggers at <= $1.50 remaining) |
+| 2026-12-16 | HOBBY (Trial=true) | $0.5573 | $5.00 | $4.4427 (11.1% used) | OK (stop warning triggers at <= $1.50 remaining) |

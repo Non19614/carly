@@ -9,6 +9,7 @@
  * - Zero private key logging; S is never accepted on /invoice
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -16,25 +17,288 @@ import { ccc } from "@ckb-ccc/core";
 import { FiberClient, FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
 
-const PORT = Number(process.env.CARLY_API_PORT || 4000);
+const PORT = Number(process.env.PORT || process.env.CARLY_API_PORT || 4000);
+const BIND_HOST = process.env.CARLY_BIND_HOST || "::";
 const DATA_DIR = path.resolve(process.env.CARLY_DATA_DIR || "data");
+const WEB_DIST_DIR = path.resolve(process.env.CARLY_WEB_DIST_DIR || "web/dist");
 const SELLER_FIBER_RPC = process.env.CARLY_SELLER_FIBER_RPC || "http://127.0.0.1:8237";
 const DEMO_BUYER_FIBER_RPC = process.env.CARLY_DEMO_BUYER_FIBER_RPC || "http://127.0.0.1:8227";
-const HUB_WS_MULTIADDR =
-  process.env.CARLY_HUB_WS_MULTIADDR ||
-  "/ip4/127.0.0.1/tcp/8238/ws/p2p/QmW8rimpbyX5JytEv9FwYCeyU8fvUkgZDCULf69E7XiQCG";
+const HUB_RPC_TOKEN = process.env.CARLY_HUB_RPC_TOKEN || null;
+const HUB_WS_DOMAIN = process.env.CARLY_HUB_WS_DOMAIN || "";
+const HUB_WS_MULTIADDR_OVERRIDE = process.env.CARLY_HUB_WS_MULTIADDR || "";
 const FAUCET_FALLBACK_KEY_PATH = process.env.CARLY_FAUCET_FALLBACK_KEY_PATH || "nodes/udt-minter.key";
+const FAUCET_FALLBACK_KEY_ENV = process.env.CARLY_FAUCET_FALLBACK_KEY || "";
+
+// Fixed upstream CKB testnet RPC + strict allowlist & caps
+const FIXED_CKB_RPC_URL = "https://testnet.ckbapp.dev/";
+const MAX_CKB_RPC_BYTES = 64 * 1024; // 64 KB
+const CKB_RPC_RPM_PER_IP = Number(process.env.CARLY_CKB_RPC_RPM || 80);
+const ALLOWED_CKB_RPC_METHODS = new Set([
+  "get_tip",
+  "get_indexer_tip",
+  "get_tip_block_number",
+  "get_tip_header",
+  "get_header",
+  "get_header_by_number",
+  "get_block",
+  "get_block_by_number",
+  "get_block_hash",
+  "get_block_median_time",
+  "get_transaction",
+  "get_transaction_proof",
+  "get_live_cell",
+  "get_cells",
+  "get_cells_capacity",
+  "get_transactions",
+  "get_epoch_by_number",
+  "get_current_epoch",
+  "get_blockchain_info",
+  "get_fee_rate_statistics",
+  "get_fee_rate_statics",
+  "get_consensus",
+  "local_node_info",
+  "send_transaction",
+  "test_tx_pool_accept",
+]);
+
+// Daily caps for faucet, reserve fallback (testnet-only), and demo-buyer funding
+// Sized so multiple judges sharing hackathon Wi-Fi / NAT are not locked out.
+const DAILY_CAPS = {
+  faucetPerIpPerDay: Number(process.env.CARLY_FAUCET_PER_IP_DAY || 15),
+  faucetGlobalPerDay: Number(process.env.CARLY_FAUCET_GLOBAL_DAY || 60),
+  faucetReserveFallbackPerDay: Number(process.env.CARLY_FAUCET_RESERVE_DAY || 25),
+  faucetReserveCkbPerSend: 600, // Hard testnet-only per-send cap
+  demoBuyerPerIpPerDay: Number(process.env.CARLY_DEMO_BUYER_PER_IP_DAY || 30),
+  demoBuyerGlobalPerDay: Number(process.env.CARLY_DEMO_BUYER_GLOBAL_DAY || 150),
+  demoBuyerMaxOrderCkb: Number(process.env.CARLY_DEMO_BUYER_MAX_CKB || 50),
+  maxOpenOrdersPerIp: Number(process.env.CARLY_MAX_OPEN_ORDERS_PER_IP || 10),
+  maxTotalOpenOrders: Number(process.env.CARLY_MAX_TOTAL_OPEN_ORDERS || 200),
+};
+
+let lastHubVolumeUsage = null;
+const VOLUME_ALERT_THRESHOLD_PCT = 70;
+
+async function fetchHubVolumeUsage() {
+  if (!HUB_RPC_TOKEN) return null;
+  try {
+    const base = SELLER_FIBER_RPC.replace(/\/+$/, "");
+    const r = await fetch(`${base}/volume-usage`, {
+      headers: { Authorization: `Bearer ${HUB_RPC_TOKEN}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!r.ok) return null;
+    const vol = await r.json();
+    lastHubVolumeUsage = { ...vol, checkedAt: new Date().toISOString() };
+    if (typeof vol.usedPct === "number" && vol.usedPct >= VOLUME_ALERT_THRESHOLD_PCT) {
+      console.warn(`[VOLUME_ALERT] Hub /data volume at ${vol.usedPct}% (>= ${VOLUME_ALERT_THRESHOLD_PCT}% threshold)!`);
+    }
+    return lastHubVolumeUsage;
+  } catch {
+    return lastHubVolumeUsage;
+  }
+}
+
+// Hourly Hub volume check with 70% alert
+setTimeout(() => fetchHubVolumeUsage().catch(() => {}), 8_000).unref();
+setInterval(() => fetchHubVolumeUsage().catch(() => {}), 3_600_000).unref();
+
+// On-chain CKB Testnet Log Head Anchor (commits CARLY-ANCHOR-V1|<seq>|<headHash> in outputData)
+async function anchorLogHeadOnCkb() {
+  const events = escrowService.getPublicVerifyLog();
+  if (!events.length) {
+    return { ok: false, error: "No events in log yet to anchor" };
+  }
+  const head = events[events.length - 1];
+  const existing = escrowService.getLatestAnchor();
+  if (existing && existing.anchoredSeq === head.seq && existing.anchoredHeadHash === head.entryHash) {
+    return { ok: true, alreadyAnchored: true, anchor: existing };
+  }
+  const rawReserveKey =
+    FAUCET_FALLBACK_KEY_ENV ||
+    (FAUCET_FALLBACK_KEY_PATH && fs.existsSync(FAUCET_FALLBACK_KEY_PATH)
+      ? fs.readFileSync(FAUCET_FALLBACK_KEY_PATH, "utf8").trim()
+      : "");
+  if (!rawReserveKey) {
+    return { ok: false, error: "Testnet anchor key not configured" };
+  }
+  const keyHex = rawReserveKey.startsWith("0x") ? rawReserveKey : "0x" + rawReserveKey;
+  const client = new ccc.ClientPublicTestnet();
+  const signer = new ccc.SignerCkbPrivateKey(client, keyHex);
+  const myLock = (await signer.getRecommendedAddressObj()).script;
+  const payloadStr = `CARLY-ANCHOR-V1|${head.seq}|${head.entryHash}`;
+  const payloadHex = "0x" + Buffer.from(payloadStr, "utf8").toString("hex");
+  const tx = ccc.Transaction.from({
+    outputs: [{ lock: myLock, capacity: ccc.fixedPointFrom(160) }],
+    outputsData: [payloadHex],
+  });
+  await tx.completeInputsByCapacity(signer);
+  await tx.completeFeeBy(signer, 2000);
+  const txHash = await signer.sendTransaction(tx);
+  const anchor = escrowService.recordAnchor({
+    txHash,
+    network: "ckb-testnet",
+    anchoredSeq: head.seq,
+    anchoredHeadHash: head.entryHash,
+    payload: payloadStr,
+    anchoredAt: new Date().toISOString(),
+    explorerUrl: `https://pudge.explorer.nervos.org/transaction/${txHash}`,
+  });
+  console.log(`[ckb-anchor] Anchored log seq=${head.seq} head=${head.entryHash.slice(0, 14)}... tx=${txHash}`);
+  return { ok: true, anchor };
+}
+
+// Schedule periodic CKB testnet anchoring every 6 hours
+setInterval(() => anchorLogHeadOnCkb().catch(() => {}), 6 * 3_600_000).unref();
+
+function loadBenchmarkFixtures() {
+  const readJson = (rel) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.resolve(rel), "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  return {
+    label: "[BENCHMARK / TESTNET HARNESS DATA — SEPARATED FROM PRODUCT ORDERS]",
+    run300Harness: readJson("fixtures/pillar3/run100_summary.json"),
+    tlcExpiryCapTest: readJson("fixtures/pillar3/tlc_expiry_cap_test.json"),
+    browserOneHop30: readJson("fixtures/pillar4/one_hop_hold_30.json"),
+    railwayColdStarts10: readJson("fixtures/pillar4/railway_cold_starts_10.json"),
+    m1AttackPass: readJson("fixtures/m1_attack_pass.json"),
+    m2AttackPass: readJson("fixtures/m2_attack_pass.json"),
+    authAttackPass: readJson("fixtures/railway_auth_attack_pass.json"),
+    m4AttackPass: readJson("fixtures/m4_attack_pass.json"),
+    m7AttackPass: readJson("fixtures/m7_attack_pass.json"),
+  };
+}
+
+let dailyState = {
+  dateUtc: new Date().toISOString().slice(0, 10),
+  faucetGlobal: 0,
+  faucetReserveFallbacks: 0,
+  faucetByIp: {},
+  demoBuyerGlobal: 0,
+  demoBuyerByIp: {},
+  ckbRpcAllowed: 0,
+  ckbRpcBlocked: 0,
+};
+
+function getDailyState() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (dailyState.dateUtc !== today) {
+    dailyState = {
+      dateUtc: today,
+      faucetGlobal: 0,
+      faucetReserveFallbacks: 0,
+      faucetByIp: {},
+      demoBuyerGlobal: 0,
+      demoBuyerByIp: {},
+      ckbRpcAllowed: 0,
+      ckbRpcBlocked: 0,
+    };
+  }
+  return dailyState;
+}
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const UPTIME_LOG_PATH = path.join(DATA_DIR, "uptime.log");
 
-const sellerFiber = new FiberClient(SELLER_FIBER_RPC);
-const demoBuyerFiber = DEMO_BUYER_FIBER_RPC ? new FiberClient(DEMO_BUYER_FIBER_RPC) : null;
+const sellerFiber = new FiberClient(SELLER_FIBER_RPC, HUB_RPC_TOKEN);
+const demoBuyerFiber = DEMO_BUYER_FIBER_RPC ? new FiberClient(DEMO_BUYER_FIBER_RPC, HUB_RPC_TOKEN) : null;
 const escrowService = new EscrowService({
   sellerFiber,
   demoBuyerFiber,
   dataDir: DATA_DIR,
 });
+
+const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58Encode(buf) {
+  let n = BigInt("0x" + buf.toString("hex"));
+  let out = "";
+  while (n > 0n) {
+    out = B58_ALPHABET[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of buf) {
+    if (b === 0) out = "1" + out;
+    else break;
+  }
+  return out;
+}
+
+function pubkeyToPeerId(pubkeyHex) {
+  if (!pubkeyHex) return "";
+  const pk = Buffer.from(pubkeyHex.replace(/^0x/, ""), "hex");
+  const digest = crypto.createHash("sha256").update(pk).digest();
+  return base58Encode(Buffer.concat([Buffer.from([0x12, 0x20]), digest]));
+}
+
+function resolveHubWsMultiaddr(nodeInfo) {
+  if (HUB_WS_MULTIADDR_OVERRIDE) return HUB_WS_MULTIADDR_OVERRIDE;
+  const peerId = pubkeyToPeerId(nodeInfo?.pubkey);
+  if (HUB_WS_DOMAIN && peerId) {
+    return `/dns4/${HUB_WS_DOMAIN}/tcp/443/wss/p2p/${peerId}`;
+  }
+  if (peerId) {
+    return `/ip4/127.0.0.1/tcp/8238/ws/p2p/${peerId}`;
+  }
+  return "/ip4/127.0.0.1/tcp/8238/ws/p2p/QmW8rimpbyX5JytEv9FwYCeyU8fvUkgZDCULf69E7XiQCG";
+}
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+};
+
+const SECURITY_HEADERS = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+function serveStaticFile(res, reqPath) {
+  if (!fs.existsSync(WEB_DIST_DIR)) return false;
+  const safePath = path.normalize(reqPath === "/" ? "/index.html" : reqPath).replace(/^(\.\.(\/|\\|$))+/, "");
+  let fullPath = path.join(WEB_DIST_DIR, safePath);
+  if (!fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+    fullPath = path.join(WEB_DIST_DIR, "index.html");
+  }
+  if (!fs.existsSync(fullPath)) return false;
+  const ext = path.extname(fullPath).toLowerCase();
+  const data = fs.readFileSync(fullPath);
+  res.writeHead(200, {
+    ...SECURITY_HEADERS,
+    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+    "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=3600",
+  });
+  res.end(data);
+  return true;
+}
+
+function loadReplayFixtures() {
+  const readJson = (rel) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.resolve(rel), "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  return {
+    mode: "REPLAY_MODE",
+    disclaimer: "[REPLAY MODE — RECORDED CKB TESTNET RUNS] Displayed because live Hub is unreachable or replay was requested. All numbers come from saved real fnn v0.10.1 testnet fixtures.",
+    m2LocalE2E: readJson("fixtures/m2_attack_pass.json"),
+    run100Summary: readJson("fixtures/pillar3/run100_summary.json"),
+    browserOneHop30: readJson("fixtures/pillar4/one_hop_hold_30.json"),
+  };
+}
 
 // --- Per-IP sliding-window rate limiter ---
 const rateBuckets = new Map();
@@ -88,6 +352,69 @@ async function recordHealthCheck() {
 recordHealthCheck().catch(() => {});
 setInterval(() => recordHealthCheck().catch(() => {}), 60_000).unref();
 
+// One-time background bootstrap: fund Hub & demo-buyer on L1 if needed and open 1-hop channel to Hub
+async function ensureDemoBuyerChannel() {
+  if (!demoBuyerFiber) return;
+  try {
+    const hubInfo = await sellerFiber.nodeInfo();
+    const client = new ccc.ClientPublicTestnet();
+
+    // 1. Ensure Hub itself has L1 CKB so it can auto-accept incoming buyer channels (100 CKB reserve per channel)
+    if (hubInfo.default_funding_lock_script) {
+      const hubLock = ccc.Script.from({
+        codeHash: hubInfo.default_funding_lock_script.code_hash,
+        hashType: hubInfo.default_funding_lock_script.hash_type,
+        args: hubInfo.default_funding_lock_script.args,
+      });
+      const hubAddr = ccc.Address.from({ script: hubLock, prefix: "ckt" }).toString();
+      const hubBal = await client.getBalanceSingle(hubLock);
+      if (hubBal < ccc.fixedPointFrom(500)) {
+        console.log("[hub-bootstrap] Funding Hub L1 address via testnet faucet:", hubAddr);
+        await fundTestnetAddressWithFallback(hubAddr);
+      } else {
+        console.log("[hub-bootstrap] Hub L1 balance OK:", Number(hubBal) / 1e8, "CKB");
+      }
+    }
+
+    const dChs = await demoBuyerFiber.listChannels();
+    if (dChs.some((c) => ["ChannelReady", "AwaitingTxSignatures", "AwaitingChannelReady"].includes(c.state?.state_name))) {
+      return;
+    }
+    const buyerInfo = await demoBuyerFiber.nodeInfo();
+    const peerId = pubkeyToPeerId(hubInfo.pubkey);
+    await demoBuyerFiber.call("connect_peer", [{ address: `/ip4/127.0.0.1/tcp/8238/p2p/${peerId}`, save: true }]);
+
+    const lock = ccc.Script.from({
+      codeHash: buyerInfo.default_funding_lock_script.code_hash,
+      hashType: buyerInfo.default_funding_lock_script.hash_type,
+      args: buyerInfo.default_funding_lock_script.args,
+    });
+    const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
+    let bal = await client.getBalanceSingle(lock);
+    if (bal < ccc.fixedPointFrom(600)) {
+      console.log("[demo-bootstrap] Funding demo-buyer L1 address via testnet faucet:", addr);
+      await fundTestnetAddressWithFallback(addr);
+      for (let i = 0; i < 45; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        bal = await client.getBalanceSingle(lock);
+        if (bal >= ccc.fixedPointFrom(600)) break;
+      }
+    }
+    if (bal >= ccc.fixedPointFrom(600)) {
+      const opened = await demoBuyerFiber.openChannel({
+        pubkey: hubInfo.pubkey,
+        fundingAmountHex: "0xba43b7400", // 500 CKB
+        publicChannel: false,
+      });
+      console.log("[demo-bootstrap] Opened 500 CKB demo-buyer -> hub channel:", opened.temporary_channel_id);
+    }
+  } catch (err) {
+    console.warn("[demo-bootstrap] notice:", err.message);
+  }
+}
+setTimeout(() => ensureDemoBuyerChannel().catch(() => {}), 5_000).unref();
+setInterval(() => ensureDemoBuyerChannel().catch(() => {}), 45_000).unref();
+
 // --- Testnet Faucet with Automatic Hub L1 Fallback ---
 async function fundTestnetAddressWithFallback(address) {
   // Primary: official Nervos Testnet Faucet API
@@ -104,10 +431,16 @@ async function fundTestnetAddressWithFallback(address) {
     }
     throw new Error(`Faucet HTTP ${upstream.status}`);
   } catch (faucetErr) {
-    // Fallback: send 600 CKB directly from local testnet funding reserve key (never logged)
-    if (FAUCET_FALLBACK_KEY_PATH && fs.existsSync(FAUCET_FALLBACK_KEY_PATH)) {
+    // Fallback: send 600 CKB directly from testnet funding reserve key (never logged, strictly capped per day)
+    const ds = getDailyState();
+    const rawReserveKey =
+      FAUCET_FALLBACK_KEY_ENV ||
+      (FAUCET_FALLBACK_KEY_PATH && fs.existsSync(FAUCET_FALLBACK_KEY_PATH)
+        ? fs.readFileSync(FAUCET_FALLBACK_KEY_PATH, "utf8").trim()
+        : "");
+    if (rawReserveKey && ds.faucetReserveFallbacks < DAILY_CAPS.faucetReserveFallbackPerDay) {
       try {
-        const keyHex = "0x" + fs.readFileSync(FAUCET_FALLBACK_KEY_PATH, "utf8").trim();
+        const keyHex = rawReserveKey.startsWith("0x") ? rawReserveKey : "0x" + rawReserveKey;
         const client = new ccc.ClientPublicTestnet();
         const signer = new ccc.SignerCkbPrivateKey(client, keyHex);
         const destLock = (await ccc.Address.fromString(address, client)).script;
@@ -117,6 +450,7 @@ async function fundTestnetAddressWithFallback(address) {
         await tx.completeInputsByCapacity(signer);
         await tx.completeFeeBy(signer, 2000);
         const txHash = await signer.sendTransaction(tx);
+        ds.faucetReserveFallbacks += 1;
         return {
           ok: true,
           source: "carly-testnet-reserve-fallback",
@@ -133,7 +467,7 @@ async function fundTestnetAddressWithFallback(address) {
     }
     return {
       ok: false,
-      error: `Official faucet failed (${faucetErr.message}) and no reserve fallback configured. Fund ${address} manually at https://faucet.nervos.org/`,
+      error: `Official faucet failed (${faucetErr.message}) and reserve fallback unavailable or daily cap reached. Fund ${address} manually at https://faucet.nervos.org/`,
     };
   }
 }
@@ -141,10 +475,11 @@ async function fundTestnetAddressWithFallback(address) {
 function sendJson(res, statusCode, data, extraHeaders = {}) {
   const body = JSON.stringify(data, null, 2);
   res.writeHead(statusCode, {
+    ...SECURITY_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Order-Kind",
     ...extraHeaders,
   });
   res.end(body);
@@ -163,7 +498,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Order-Kind",
     });
     return res.end();
   }
@@ -172,8 +507,14 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
 
-  // Apply per-IP rate limits (skip /api/health so watchdog never trips rate limit)
-  if (p !== "/api/health") {
+  // Serve static Vite build for non-/api requests (with COOP/COEP headers)
+  if (!p.startsWith("/api/")) {
+    if ((req.method === "GET" || req.method === "HEAD") && serveStaticFile(res, p)) return;
+    return sendJson(res, 404, { error: "Not found" });
+  }
+
+  // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks)
+  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks") {
     const genLimit = checkRateLimit(ip, "general", 60, 60_000);
     if (!genLimit.allowed) {
       return sendJson(res, 429, { error: "Rate limit exceeded (60 req/min per IP)" }, { "Retry-After": String(genLimit.retryAfterSec) });
@@ -187,50 +528,225 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    if (req.method === "GET" && p === "/api/health") {
-      const info = await sellerFiber.nodeInfo();
-      const channels = await sellerFiber.listChannels();
-      const okCount = recentChecks.filter((c) => c.ok).length;
+    if (req.method === "POST" && p === "/api/ckb-rpc") {
+      const ds = getDailyState();
+      const rpcLimit = checkRateLimit(ip, "ckb-rpc", CKB_RPC_RPM_PER_IP, 60_000);
+      if (!rpcLimit.allowed) {
+        ds.ckbRpcBlocked += 1;
+        return sendJson(
+          res,
+          429,
+          { error: `CKB RPC rate limit exceeded (${CKB_RPC_RPM_PER_IP} req/min per IP)` },
+          { "Retry-After": String(rpcLimit.retryAfterSec) }
+        );
+      }
+
+      const chunks = [];
+      let totalBytes = 0;
+      for await (const c of req) {
+        totalBytes += c.length;
+        if (totalBytes > MAX_CKB_RPC_BYTES) {
+          ds.ckbRpcBlocked += 1;
+          return sendJson(res, 413, {
+            error: `Payload too large (max ${MAX_CKB_RPC_BYTES} bytes)`,
+          });
+        }
+        chunks.push(c);
+      }
+      const rawBody = Buffer.concat(chunks).toString("utf8");
+      let parsed;
+      try {
+        parsed = JSON.parse(rawBody);
+      } catch {
+        ds.ckbRpcBlocked += 1;
+        return sendJson(res, 400, { error: "Invalid JSON-RPC body" });
+      }
+
+      const calls = Array.isArray(parsed) ? parsed : [parsed];
+      if (calls.length === 0 || calls.length > 10) {
+        ds.ckbRpcBlocked += 1;
+        return sendJson(res, 400, { error: "JSON-RPC batch must contain 1..10 calls" });
+      }
+      for (const call of calls) {
+        if (!call || typeof call.method !== "string" || !ALLOWED_CKB_RPC_METHODS.has(call.method)) {
+          ds.ckbRpcBlocked += 1;
+          console.warn("[ckb-rpc] blocked method:", call?.method);
+          return sendJson(res, 403, {
+            error: `Disallowed CKB RPC method: ${String(call?.method ?? "missing")}`,
+          });
+        }
+      }
+
+      ds.ckbRpcAllowed += 1;
+      const upstream = await fetch(FIXED_CKB_RPC_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: rawBody,
+        signal: AbortSignal.timeout(15_000),
+      });
+      const text = await upstream.text();
+      res.writeHead(upstream.status, {
+        ...SECURITY_HEADERS,
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "Content-Type": "application/json; charset=utf-8",
+      });
+      return res.end(text);
+    }
+
+    if (req.method === "GET" && p === "/api/benchmarks") {
+      return sendJson(res, 200, loadBenchmarkFixtures());
+    }
+
+    if (req.method === "POST" && p === "/api/anchor") {
+      const aLimit = checkRateLimit(ip, "anchor", 2, 60_000);
+      if (!aLimit.allowed) {
+        return sendJson(res, 429, { error: "Anchor rate limit exceeded (2 req/min per IP)" });
+      }
+      const resAnchor = await anchorLogHeadOnCkb();
+      return sendJson(res, resAnchor.ok ? 200 : 400, resAnchor);
+    }
+
+    if (req.method === "GET" && p === "/api/stats") {
+      const stats = escrowService.getStats();
+      const hubVolumeUsage = await fetchHubVolumeUsage();
+      const hubVolumeAlert = {
+        thresholdPct: VOLUME_ALERT_THRESHOLD_PCT,
+        triggered: Boolean(hubVolumeUsage && typeof hubVolumeUsage.usedPct === "number" && hubVolumeUsage.usedPct >= VOLUME_ALERT_THRESHOLD_PCT),
+        usedPct: hubVolumeUsage?.usedPct ?? null,
+      };
+      let fiberVersion = "0.10.1";
+      try {
+        fiberVersion = (await sellerFiber.nodeInfo()).version;
+      } catch {}
       return sendJson(res, 200, {
         ok: true,
-        service: "carly-escrow-api",
-        milestone: "M2",
         network: "ckb-testnet",
-        startedAt,
-        uptimeSeconds: Math.floor((Date.now() - startedMs) / 1000),
-        uptimeLogPath: "data/uptime.log",
-        watchdogChecks: recentChecks.length,
-        watchdogOkRatePct: recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 100,
-        recentChecks: recentChecks.slice(-10),
-        fiberVersion: info.version,
-        hubPubkey: info.pubkey,
-        hubWsMultiaddr: HUB_WS_MULTIADDR,
-        readyChannels: channels.filter((c) => c.state?.state_name === "ChannelReady").length,
-        demoHostedBuyerAvailable: Boolean(demoBuyerFiber),
-        cashOutNotice: {
-          realPath: "Real Naira cash-out requires a licensed Nigerian off-ramp/VASP partner (xUDT -> USDT/USDC -> regulated NGN bank payout).",
-          demoStatus: "[MOCKED] Demo Naira payout preview only — no real fiat movement.",
-        },
+        fiberVersion,
+        ...stats,
+        hubVolumeUsage,
+        hubVolumeAlert,
       });
     }
 
+    if (req.method === "GET" && p === "/api/verify-log") {
+      return sendJson(res, 200, {
+        ok: true,
+        genesisHash: "0x" + "00".repeat(32),
+        latestAnchor: escrowService.getLatestAnchor(),
+        events: escrowService.getPublicVerifyLog(),
+      });
+    }
+
+    if (req.method === "GET" && p === "/api/replay") {
+      return sendJson(res, 200, loadReplayFixtures());
+    }
+
+    if (req.method === "GET" && p === "/api/health") {
+      const okCount = recentChecks.filter((c) => c.ok).length;
+      try {
+        const info = await sellerFiber.nodeInfo();
+        const channels = await sellerFiber.listChannels();
+        let demoReady = false;
+        if (demoBuyerFiber) {
+          try {
+            const dChs = await demoBuyerFiber.listChannels();
+            demoReady = dChs.some((c) => c.state?.state_name === "ChannelReady" && BigInt(c.local_balance || 0) > 0n);
+          } catch {}
+        }
+        const hubVolumeUsage = await fetchHubVolumeUsage();
+        const hubVolumeAlert = {
+          thresholdPct: VOLUME_ALERT_THRESHOLD_PCT,
+          triggered: Boolean(hubVolumeUsage && typeof hubVolumeUsage.usedPct === "number" && hubVolumeUsage.usedPct >= VOLUME_ALERT_THRESHOLD_PCT),
+          usedPct: hubVolumeUsage?.usedPct ?? null,
+        };
+        const openCounts = escrowService.countOpenOrders();
+        return sendJson(res, 200, {
+          ok: true,
+          hubOnline: true,
+          replayFallback: false,
+          service: "carly-escrow-api",
+          milestone: "M4+M7",
+          network: "ckb-testnet",
+          startedAt,
+          uptimeSeconds: Math.floor((Date.now() - startedMs) / 1000),
+          uptimeLogPath: "data/uptime.log",
+          watchdogChecks: recentChecks.length,
+          watchdogOkRatePct: recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 100,
+          recentChecks: recentChecks.slice(-10),
+          fiberVersion: info.version,
+          hubPubkey: info.pubkey,
+          hubWsMultiaddr: resolveHubWsMultiaddr(info),
+          readyChannels: channels.filter((c) => c.state?.state_name === "ChannelReady").length,
+          demoHostedBuyerAvailable: demoReady,
+          hubVolumeUsage,
+          hubVolumeAlert,
+          openOrders: openCounts.total,
+          dailyUsageCounters: {
+            dateUtc: getDailyState().dateUtc,
+            faucetGlobal: getDailyState().faucetGlobal,
+            faucetReserveFallbacks: getDailyState().faucetReserveFallbacks,
+            demoBuyerGlobal: getDailyState().demoBuyerGlobal,
+            ckbRpcAllowed: getDailyState().ckbRpcAllowed,
+            ckbRpcBlocked: getDailyState().ckbRpcBlocked,
+            caps: DAILY_CAPS,
+          },
+          cashOutNotice: {
+            realPath: "Real Naira cash-out requires a licensed Nigerian off-ramp/VASP partner (xUDT -> USDT/USDC -> regulated NGN bank payout).",
+            demoStatus: "[MOCKED] Demo Naira payout preview only — no real fiat movement.",
+          },
+        });
+      } catch (hubErr) {
+        return sendJson(res, 200, {
+          ok: true,
+          hubOnline: false,
+          replayFallback: true,
+          hubError: hubErr.message,
+          service: "carly-escrow-api",
+          milestone: "M2",
+          network: "ckb-testnet",
+          startedAt,
+          uptimeSeconds: Math.floor((Date.now() - startedMs) / 1000),
+          watchdogChecks: recentChecks.length,
+          watchdogOkRatePct: recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 0,
+        });
+      }
+    }
+
     if (req.method === "GET" && p === "/api/orders") {
-      return sendJson(res, 200, { orders: escrowService.listOrders() });
+      return sendJson(res, 403, {
+        error: "Global order listing is disabled to prevent order enumeration. Open your specific 128-bit order link.",
+      });
     }
 
     if (req.method === "POST" && p === "/api/orders") {
+      const openCounts = escrowService.countOpenOrders(ip);
+      if (openCounts.byIp >= DAILY_CAPS.maxOpenOrdersPerIp || openCounts.total >= DAILY_CAPS.maxTotalOpenOrders) {
+        return sendJson(res, 429, {
+          error: `Open-order cap reached (per-IP max ${DAILY_CAPS.maxOpenOrdersPerIp}, total max ${DAILY_CAPS.maxTotalOpenOrders}).`,
+        });
+      }
       const body = await readJsonBody(req);
-      const order = escrowService.createOrder(body);
-      return sendJson(res, 201, { order });
+      if (body.depositPreimage || body.depositSecret || body.s1 || body.S1) {
+        return sendJson(res, 400, {
+          error: "SECURITY_VIOLATION: Never send deposit secret S1 when creating an order; send only depositPaymentHash = sha256(S1).",
+        });
+      }
+      const kind = body.kind || req.headers["x-carly-order-kind"] || "product";
+      const { order, sellerToken } = escrowService.createOrder({ ...body, kind, creatorIp: ip });
+      return sendJson(res, 201, { order, sellerToken });
     }
 
-    const orderMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]+)$/);
+    const orderMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})$/);
     if (req.method === "GET" && orderMatch) {
-      const order = await escrowService.syncOrder(orderMatch[1]);
-      return sendJson(res, 200, { order });
+      const synced = await escrowService.syncOrder(orderMatch[1]);
+      const sellerHeader = req.headers["x-carly-seller-token"] || "";
+      const buyerHeader = req.headers["x-carly-buyer-token"] || "";
+      const sellerAuthorized = sellerHeader ? escrowService.verifySellerToken(orderMatch[1], String(sellerHeader)) : false;
+      const buyerAuthorized = buyerHeader ? escrowService.verifyBuyerToken(orderMatch[1], String(buyerHeader)) : false;
+      return sendJson(res, 200, { order: escrowService.sanitizeOrder(synced), sellerAuthorized, buyerAuthorized });
     }
 
-    const invMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]+)\/invoice$/);
+    const invMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/invoice$/);
     if (req.method === "POST" && invMatch) {
       const body = await readJsonBody(req);
       if (body.preimage || body.preimageHex || body.deliveryCode || body.secret) {
@@ -238,66 +754,131 @@ const server = http.createServer(async (req, res) => {
           error: "SECURITY_VIOLATION: Never send delivery secret S when creating a hold invoice; send only paymentHash = sha256(S).",
         });
       }
-      const order = await escrowService.issueHoldInvoice(invMatch[1], body.paymentHash);
+      const { order, buyerToken } = await escrowService.issueHoldInvoice(invMatch[1], body.paymentHash);
+      return sendJson(res, 200, { order, buyerToken });
+    }
+
+    const dispatchMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/dispatch$/);
+    if (req.method === "POST" && dispatchMatch) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      if (!token) {
+        return sendJson(res, 401, { error: "Seller capability token required (X-Carly-Seller-Token) to mark dispatched." });
+      }
+      if (!escrowService.verifySellerToken(dispatchMatch[1], token)) {
+        return sendJson(res, 403, { error: "Invalid seller capability token for this order." });
+      }
+      const order = await escrowService.dispatchWithDepositPreimage(dispatchMatch[1], body.depositPreimage || null);
       return sendJson(res, 200, { order });
     }
 
-    const demoPayMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]+)\/demo-buyer-pay$/);
+    const preCancelMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/cancel-pre-dispatch$/);
+    if (req.method === "POST" && preCancelMatch) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const buyerTok = String(req.headers["x-carly-buyer-token"] || body.buyerToken || "");
+      const sellerTok = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      let role = null;
+      if (buyerTok && escrowService.verifyBuyerToken(preCancelMatch[1], buyerTok)) role = "buyer";
+      else if (sellerTok && escrowService.verifySellerToken(preCancelMatch[1], sellerTok)) role = "seller";
+      if (!role) {
+        return sendJson(res, 401, { error: "Valid buyer or seller capability token required for pre-dispatch cancel." });
+      }
+      const order = await escrowService.cancelOrder(preCancelMatch[1], { preDispatchOnly: true, initiatedBy: role });
+      return sendJson(res, 200, { order });
+    }
+
+    const stmtMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/statement$/);
+    if (req.method === "POST" && stmtMatch) {
+      const body = await readJsonBody(req);
+      const buyerTok = String(req.headers["x-carly-buyer-token"] || "");
+      const sellerTok = String(req.headers["x-carly-seller-token"] || "");
+      let role = null;
+      if (sellerTok && escrowService.verifySellerToken(stmtMatch[1], sellerTok)) role = "seller";
+      else if (buyerTok && escrowService.verifyBuyerToken(stmtMatch[1], buyerTok)) role = "buyer";
+      if (!role) {
+        return sendJson(res, 401, { error: "Valid seller or buyer capability token required to attach a statement." });
+      }
+      const order = escrowService.addStatement(stmtMatch[1], role, body.text);
+      return sendJson(res, 200, { order });
+    }
+
+    const demoPayMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/demo-buyer-pay$/);
     if (req.method === "POST" && demoPayMatch) {
+      const ds = getDailyState();
+      const ipCount = ds.demoBuyerByIp[ip] || 0;
+      if (ipCount >= DAILY_CAPS.demoBuyerPerIpPerDay || ds.demoBuyerGlobal >= DAILY_CAPS.demoBuyerGlobalPerDay) {
+        return sendJson(res, 429, {
+          error: `Demo hosted buyer daily cap reached (per-IP ${DAILY_CAPS.demoBuyerPerIpPerDay}/day, global ${DAILY_CAPS.demoBuyerGlobalPerDay}/day).`,
+        });
+      }
+      const existing = escrowService.getOrder(demoPayMatch[1]);
+      if (existing && Number(existing.amountCkb) > DAILY_CAPS.demoBuyerMaxOrderCkb) {
+        return sendJson(res, 400, {
+          error: `Demo hosted buyer max order size is ${DAILY_CAPS.demoBuyerMaxOrderCkb} CKB.`,
+        });
+      }
       const order = await escrowService.payWithDemoHostedBuyer(demoPayMatch[1]);
+      ds.demoBuyerGlobal += 1;
+      ds.demoBuyerByIp[ip] = ipCount + 1;
       return sendJson(res, 200, {
-        order,
+        order: escrowService.sanitizeOrder(order),
         fallbackNotice: "[FALLBACK — DEMO HOSTED BUYER NODE] Paid via Carly demo testnet buyer node; delivery secret S remained exclusively client-side.",
       });
     }
 
-    const settleMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]+)\/settle$/);
+    const settleMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/settle$/);
     if (req.method === "POST" && settleMatch) {
       const body = await readJsonBody(req);
       const code = body.deliveryCode ?? body.preimageHex;
       const order = await escrowService.settleWithDeliveryCode(settleMatch[1], code);
-      return sendJson(res, 200, { order });
+      return sendJson(res, 200, { order: escrowService.sanitizeOrder(order) });
     }
 
-    const cancelMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]+)\/cancel$/);
+    const cancelMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/cancel$/);
     if (req.method === "POST" && cancelMatch) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      if (!token) {
+        return sendJson(res, 401, {
+          error: "Seller capability token required (X-Carly-Seller-Token) to cancel an escrow.",
+        });
+      }
+      if (!escrowService.verifySellerToken(cancelMatch[1], token)) {
+        return sendJson(res, 403, {
+          error: "Invalid seller capability token for this order.",
+        });
+      }
       const order = await escrowService.cancelOrder(cancelMatch[1]);
-      return sendJson(res, 200, { order });
+      return sendJson(res, 200, { order: escrowService.sanitizeOrder(order) });
     }
 
     if (req.method === "GET" && p === "/api/events") {
-      return sendJson(res, 200, { events: escrowService.getEvents() });
-    }
-
-    if (req.method === "POST" && p === "/api/hub/open-buyer-channel") {
-      const body = await readJsonBody(req);
-      if (!body.buyerPubkey || !/^[0-9a-fA-F]{66}$/.test(body.buyerPubkey)) {
-        return sendJson(res, 400, { error: "Valid 33-byte compressed buyerPubkey (66 hex chars) required" });
+      const orderId = url.searchParams.get("orderId");
+      if (!orderId || !/^ord_[a-f0-9]{12,32}$/.test(orderId)) {
+        return sendJson(res, 400, {
+          error: "Specify ?orderId=ord_<id> to fetch events for a specific order (global enumeration disabled).",
+        });
       }
-      const amountHex = body.fundingAmountHex || "0xba43b7400";
-      const result = await sellerFiber.openChannel({
-        pubkey: body.buyerPubkey,
-        fundingAmountHex: amountHex,
-        publicChannel: false,
-      });
-      return sendJson(res, 200, { ok: true, temporaryChannelId: result.temporary_channel_id, fundingAmountHex: amountHex });
-    }
-
-    if (req.method === "POST" && p === "/api/hub/push-starter") {
-      const body = await readJsonBody(req);
-      if (!body.invoice || typeof body.invoice !== "string") {
-        return sendJson(res, 400, { error: "Buyer Fiber invoice required" });
-      }
-      const result = await sellerFiber.sendPayment(body.invoice);
-      return sendJson(res, 200, { ok: true, paymentHash: result.payment_hash, status: result.status });
+      return sendJson(res, 200, { events: escrowService.getEventsForOrder(orderId) });
     }
 
     if (req.method === "POST" && p === "/api/faucet") {
+      const ds = getDailyState();
+      const ipCount = ds.faucetByIp[ip] || 0;
+      if (ipCount >= DAILY_CAPS.faucetPerIpPerDay || ds.faucetGlobal >= DAILY_CAPS.faucetGlobalPerDay) {
+        return sendJson(res, 429, {
+          error: `Faucet daily cap reached (per-IP ${DAILY_CAPS.faucetPerIpPerDay}/day, global ${DAILY_CAPS.faucetGlobalPerDay}/day).`,
+        });
+      }
       const body = await readJsonBody(req);
       if (!body.address || !/^ckt1[a-z0-9]+$/.test(body.address)) {
         return sendJson(res, 400, { error: "Valid CKB testnet address (ckt1...) required" });
       }
       const resFund = await fundTestnetAddressWithFallback(body.address);
+      if (resFund.ok) {
+        ds.faucetGlobal += 1;
+        ds.faucetByIp[ip] = ipCount + 1;
+      }
       return sendJson(res, resFund.ok ? 200 : 503, resFund);
     }
 
@@ -316,6 +897,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Carly API listening on http://127.0.0.1:${PORT} (Seller Fiber RPC: ${SELLER_FIBER_RPC})`);
+server.listen(PORT, BIND_HOST, () => {
+  console.log(`Carly API + Web listening on http://[${BIND_HOST}]:${PORT} (Seller Fiber RPC: ${SELLER_FIBER_RPC})`);
 });

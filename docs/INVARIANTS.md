@@ -21,36 +21,53 @@ Every Carly invariant is defined as **(1) Rule**, **(2) Enforcement Layer**, and
 
 ## Invariant 3 — Checkout Expiry vs. Hold TLC Expiry Separation
 - **Rule:** Unpaid checkout links expire after `invoice.expiry` (rejecting late locks), while **locked** escrows remain claimable until `final_expiry_delta` (protocol range `160 min` to `327.9h` on 2-hop / `332h` on 1-hop) and auto-refund if `S` is never revealed before TLC expiry.
-- **Enforcement:** `fnn` validates `invoice.expiry` on `send_payment` (`Open → Expired`) and enforces `final_expiry_delta` on the channel TLC. Carly's UI **must never** conflate `invoice.expiry` with escrow refund time (see Finding #1 in [FINDINGS.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/FINDINGS.md)).
+- **Enforcement:** `fnn` validates `invoice.expiry` on `send_payment` (`Open → Expired`) and enforces `final_expiry_delta` on the channel TLC. Carly's UI **must never** conflate `invoice.expiry` with escrow refund time (see Finding #1 in [FINDINGS.md](FINDINGS.md)).
 - **Attacking Tests:**
   1. Wait past `invoice.expiry` on an unpaid invoice, attempt `send_payment` → **Must fail** with `"invoice is expired"`. *(Verified: 30/30 in `fixtures/pillar3/path3A_unpaid_expiry_30.json`.)*
   2. Pass `final_expiry_delta = 9,599,999 ms` (`MIN - 1`) or `1,209,600,001 ms` (`MAX + 1`) → **Must fail** at `new_invoice`. *(Verified: `fixtures/pillar2/2a_expiry_delta.json`.)*
-  3. Lock 30 holds at `final_expiry_delta = 9,600,000 ms` (160 min), never reveal `S`, never cancel → All 30 TLCs must auto-expire and refund buyer. *(Running live in background: `scripts/pillar3-tlc-expire-160m.mjs`.)*
+  3. **Reconciled TLC Expiry Behaviour (`fixtures/pillar3/path3B_tlc_expire_30.json` & `fixtures/pillar3/tlc_expiry_cap_test.json`):**
+     - When `send_payment` omits `tlc_expiry_limit` (default 14 days), `fnn v0.10.1` randomly pads the actual TLC expiry far beyond `final_expiry_delta` (measured **`400 min` to `16,480 min` = 11.4 days** on a 160-min invoice; our earlier 2-hop 30-hold default run had **0/30** refunded by `+210m`, Wilson 95% CI `[0.00%, 11.35%]`).
+     - `fnn v0.10.1` enforces a hardcoded **`14,400,000 ms` (4-hour / 240-min) random expiry reserve** in `send_payment` (passing `9,660,000 ms` fails with `tlc_expiry_limit 9660000 is too small for random expiry reserve 14400000`).
+     - Therefore Carly passes **`tlc_expiry_limit = deliveryWindowMs + 14,400,000 ms`** on every payment, capping worst-case non-responsive seller wait at **`deliveryWindow + 4 hours`** (minimum **`6h 40m` / `400 min`** on 1-hop; verified 3/3 exact `400.00 min` in `tlc_expiry_cap_test.json`; 30-hold 1-hop capped expiry run polling in `fixtures/pillar3/one_hop_capped_expire_30.json`). Cooperative seller `cancel_invoice` refunds in `< 100 ms`.
 
-## Invariant 4 — Seller Protection Defaults & Staged Escrow Independence (M4 Dispatch Deposit + M5 Milestones)
-- **Rule:** Carly's default seller protection combines **Option A (Dispatch Deposit — moved into M4)** and **Option C (Public Withheld-Code Record on `/verify`)**; **Option B (Courier-Evidence-Only Release)** is opt-in and explicitly labelled **`[WEAKER — TRUSTS COURIER EVIDENCE]`**.
-  - **Dispatch-deposit secret custody (`S₁`):** If the **buyer** holds `S₁` and reveals it on dispatch confirmation (prior to final inspection `S₂`), Stage 1 is a conditional dispatch hold; if the **seller** holds `S₁` (settling immediately on dispatch without buyer reveal), Stage 1 is explicitly modeled as an **upfront non-refundable delivery-fee payment**, not an escrow.
-  - In every multi-stage escrow (`H₁ = sha256(S₁)` + `H₂ = sha256(S₂)`), revealing `S₁` settles **only** Stage 1 and **never** unlocks Stage 2.
-- **Enforcement:** Distinct `payment_hash` values (`H₁ ≠ H₂`) and separate Fiber hold invoices per stage.
-- **Attacking Test:** Lock Stage 1 (`H₁`) and Stage 2 (`H₂`) → reveal `S₁` and settle Stage 1 → attempt `settle_invoice(H₂, S₁)` → **Must fail** with `-32000 Hash mismatch`; Stage 2 must remain `Received` until `S₂` is revealed or Stage 2 is cancelled/expired.
+## Invariant 4 — Seller-Held Dispatch Deposit (M4), Neutral Record & Staged Independence
+- **Rule:** Carly's default seller protection combines **Option A (M4 Seller-Held Dispatch Deposit)** and **Option C (Two-Sided Neutral Protocol Record on `/verify`)**; **Option B (Courier-Evidence-Only Release)** is opt-in and explicitly labelled **`[WEAKER — TRUSTS COURIER EVIDENCE]`**.
+  - **Seller-held dispatch deposit (M4):** A separate Fiber hold invoice (`H₁ = sha256(S₁)`) capped at **≤ 20% of the total order amount**, where `S₁` is a unique per-order 256-bit CSPRNG secret generated on the seller side and revealed only at dispatch/pickup (`POST /api/orders/:id/dispatch`). The deposit is **refundable until dispatch** (via buyer pre-dispatch cancel or expiry if never dispatched). The remaining goods amount (`≥ 80%`) stays locked under the buyer's secret `S₂` (`H₂ = sha256(S₂)`). **Residual risk (disclosed):** A malicious seller can falsely mark an order dispatched and claim the ≤20% deposit without actually shipping (mitigated by the 20% cap and the public neutral record).
+  - **Two-sided neutral protocol record (Option C, M4/M7):** The hash-chained public log records **neutral protocol facts only** (`DEPOSIT_SETTLED`, `DEPOSIT_CANCELLED`, `GOODS_HOLD_SETTLED`, `GOODS_HOLD_CANCELLED`, `GOODS_HOLD_EXPIRED_UNREVEALED`, `ORDER_CANCELLED`, `PARTY_STATEMENT`) with **no fault labels**. Each party may optionally attach a short statement (≤ 280 chars).
+  - **Cross-stage cryptographic independence:** `S₁` can never unlock `H₂`, and Order A's `S₁` can never be reused on Order B.
+- **Enforcement:** Distinct per-order CSPRNG secrets (`S₁ ≠ S₂`, unique `S₁` per order) and separate Fiber hold invoices (`H₁ ≠ H₂`), plus hard `depositCkb <= 0.20 * amountCkb` validation.
+- **Attacking Tests (`fixtures/m4_attack_pass.json`, **10/10 PASS** on live Railway):** Deposit > 20% rejected (`400`); wrong `S₁` rejected (`-32000 Hash mismatch`); buyer pre-dispatch cancel refunds both `H₁` and `H₂`; valid `S₁` settles deposit and replay fails (`-32000 Invoice is already paid`); post-dispatch buyer cancel rejected (`409`); `S₁` rejected on goods hold `H₂` (`-32000 Hash mismatch`); Order A's `S₁` rejected on Order C (`-32000 Hash mismatch`); neutral statements authenticated (`401` unauth, `0` fault labels).
 
 ## Invariant 5 — Stablecoin Asset Integrity (Milestone M6)
 - **Rule:** A USD-pegged xUDT escrow invoice can only be paid and settled in the exact whitelisted `udt_type_script` (`code_hash`, `hash_type`, `args`)—never silently substituted with native CKB or an unverified UDT.
 - **Enforcement:** `fnn` binds `udt_type_script` inside the signed Fiber invoice and validates channel asset type on `send_payment`.
 - **Attacking Test:** Create a `TUSD` xUDT hold invoice and attempt payment from a node with only a native CKB channel (no matching UDT channel) → **Must fail** route finding / asset check. *(Verified positive xUDT path: `fixtures/pillar1/1c_udt_hold_settle.json`.)*
 
-## Invariant 6 — Public Track Record Verifiability (Milestone M7)
-- **Rule:** Every seller completion/cancel record shown on `/verify` must be backed by an append-only hash-chained event log referencing real Fiber `payment_hash` values (and `S` after settlement, proving `sha256(S) == payment_hash`), so neither Carly nor the seller can forge a fake settled order without a valid preimage matching a real locked hash.
-- **Enforcement:** Client-side verifier recomputes `sha256(S) == payment_hash` for every `SETTLED` entry and verifies the event hash chain `entry_hash = sha256(prev_hash || canonical_payload)`.
-- **Attacking Test:** Mutate any historical order amount, status, or preimage in the exported log → `/verify` client verifier **must** flag `CHAIN_BROKEN` or `PREIMAGE_MISMATCH`.
+## Invariant 6 — Tamper-Evidence of Published Records & On-Chain CKB Anchor (Milestone M7)
+- **Rule (Honest Scope):** The append-only hash-chained log on `/verify` provides **tamper-evidence of published protocol records** (and commits its head hash on-chain to CKB Testnet) — it is **not** standalone cryptographic proof that an off-chain Fiber payment occurred.
+- **Enforcement:**
+  1. Every event commits `entryHash = sha256(prevHash | canonical_payload)`.
+  2. Settled events include revealed `preimage`, allowing the browser to verify `sha256(S) == paymentHash`.
+  3. Carly periodically anchors `CARLY-ANCHOR-V1|<seq>|<headHash>` into a CKB Testnet transaction (`outputData`), and `/verify` independently fetches that tx from CKB Testnet (`get_transaction`) to check **`ANCHOR MATCH`**.
+- **Attacking Test (`fixtures/fixes_attack_pass.json`):** Mutate the anchored record in-browser via **Tamper Test** → `/verify` immediately flags **`CHAIN_BROKEN`** and **`ANCHOR_MISMATCH`** against the live on-chain CKB Testnet tx.
 
-## Invariant 7 — Pre-Reveal Secret Hygiene & Key Custody Boundary
+## Invariant 7 — Pre-Reveal Secret Hygiene, Own-Wallet Key Custody & Reserve Cap
 - **Rule:**
-  1. No private keys (`ckb/key`, `fiber/sk`, browser WASM `fiberKey`/`ckbKey`) are ever printed to logs, committed to git, or transmitted to Carly servers.
-  2. The buyer's delivery secret `S` is **never sent to any server before the delivery reveal**. During checkout and while funds are locked, only `H = sha256(S)` is sent to Carly's API and Hub. **At delivery reveal, `S` reaches the API and Hub by design** so the Hub-hosted seller node can execute `settle_invoice(H, S)` on Fiber.
-  3. **Custody boundary (`[DISCLOSED]`):** Buyer locked funds are non-custodial; once settled, the seller's settled balance is a hosted balance on Carly's Hub until withdrawn.
-- **Enforcement:** `.gitignore` excludes `nodes/`, `data/`, `*.key`, `.env*`; `POST /api/orders/:id/invoice` actively rejects any payload containing `deliveryCode`/`preimage`/`secret` (`400 SECURITY_VIOLATION`); `S` is generated client-side via CSPRNG.
-- **Attacking Test:** (1) Attempt to pass `S` to `/invoice` → blocked `400 SECURITY_VIOLATION`. (2) Inspect `data/orders.json`, `data/events.json`, and `GET /api/orders/:id` while `LOCKED` → zero occurrences of `S`. *(Verified: `fixtures/m1_attack_pass.json`, A2 & A3.)*
+  1. **Own-wallet key custody (scoped to Own-Wallet mode):** In **Own Browser Wallet (WASM + Passkey)** mode, the buyer's channel keys (`fiberKey` / `ckbKey`) are generated and stored exclusively in browser storage/IndexedDB and are **never** transmitted to Carly servers or printed to logs. In **`[DEMO HOSTED BUYER NODE]`** mode, Carly explicitly operates the demo buyer's testnet Fiber node.
+  2. **Pre-reveal secret hygiene:** In **both** modes, the buyer's delivery secret `S` is **never sent to any server before the delivery reveal**. During checkout and while funds are locked, only `H = sha256(S)` is sent to Carly's API and Hub. **At delivery reveal, `S` reaches the API and Hub by design** so the Hub-hosted seller node can execute `settle_invoice(H, S)` on Fiber.
+  3. **Testnet reserve fallback key (strictly scoped):** The optional `CARLY_FAUCET_FALLBACK_KEY` is **testnet-only** (enforced by rejecting any non-`ckt1` address), never committed to git or printed to logs, and strictly capped at **600 testnet CKB per send** and **25 sends/day** (`15,000 testnet CKB/day` max).
+  4. **Custody boundary (`[DISCLOSED]`):** Buyer locked funds are non-custodial; once settled, the seller's settled balance is a hosted balance on Carly's Hub until withdrawn.
+
+## Invariant 8 — Endpoint Authorization & Non-Enumeration
+- **Rule:**
+  - **Order IDs** are **128-bit CSPRNG** (`ord_<32 hex>`), preventing ID guessing.
+  - **`POST /api/orders`** returns a one-time **128-bit CSPRNG `sellerToken`** (`sel_<32 hex>`); only `sha256(sellerToken)` is stored server-side.
+  - **`POST /api/orders/:id/cancel`** requires a valid `X-Carly-Seller-Token` (verified via constant-time `timingSafeEqual`; missing → `401`, invalid → `403`).
+  - **`POST /api/orders/:id/settle`** is authorized cryptographically by possessing the exact delivery secret `S` satisfying `sha256(S) == payment_hash` (enforced by `fnn`).
+  - **Seller capability token storage:** Passed ONLY in the **URL hash fragment** (`#/seller/<orderId>#st=<sellerToken>`) and immediately stripped into `localStorage` via `history.replaceState` — **never in URL query strings or server access logs**.
+  - **Buyer delivery secret `S₂` storage:** Stored in browser `localStorage` with an explicit UI warning against clearing site data plus a 1-click **AES-256-GCM (PBKDF2-SHA256)** encrypted backup download.
+  - **Open-order caps:** Per-IP max `10` open orders and global max `200` open orders (`HTTP 429` when exceeded).
+- **Attacking Tests:** Unauthenticated cancel (`401`), wrong `sellerToken` cancel (`403`), global `GET /api/orders` (`403`), global `GET /api/events` (`400`), random 128-bit order ID lookup (`404`). *(Verified on live Railway URL: `fixtures/railway_auth_attack_pass.json`.)*
 
 ---
 
@@ -59,6 +76,6 @@ Every Carly invariant is defined as **(1) Rule**, **(2) Enforcement Layer**, and
 **Invariant Boundary (Buyer-Withholds-Code Risk):**
 Invariant 1 (*Delivery-Code Preimage Exclusivity*) guarantees that no seller or hub can claim locked funds without the buyer's secret `S`. At handover, the **buyer inspects the item first, then reveals `S`** (if the buyer refuses `S` after inspecting, the rider keeps the item). To protect sellers against dispatch no-shows and serial withholders:
 
-- **Default — Option A (Dispatch Deposit, M4):** Small Stage 1 payment covers shipping/RTO. If the buyer holds `S₁` (revealed at dispatch), it is a conditional dispatch hold; if the seller holds `S₁` (settling upfront at dispatch), it is explicitly modeled as an **upfront non-refundable delivery-fee payment**, not an escrow.
-- **Default — Option C (Public Withheld-Code Record, M7):** Expired/withheld-code orders are recorded on the public hash-chained log so sellers can inspect buyer expiry history before shipping.
+- **Default — Option A (Seller-Held Dispatch Deposit, M4):** Separate Fiber hold invoice (`H₁ = sha256(S₁)`, capped at **≤ 20%** of order total, **refundable until dispatch**). `S₁` is generated in the **seller's browser** and only `H₁` is sent to the server on order creation; the server never sees `S₁` before dispatch. Goods hold (`≥ 80%`) stays locked under buyer secret `S₂`. Seller false-dispatch is a documented residual risk.
+- **Default — Option C (Two-Sided Neutral Protocol Record, M4/M7):** Records **neutral protocol facts only** (`deposit_settled`, `dispatch_recorded`, `goods_hold_expired_unrevealed`, etc.) with **no fault labels**; each party may attach a short statement.
 - **Opt-In — Option B (Courier-Evidence-Only Release `[WEAKER — TRUSTS COURIER EVIDENCE]`):** Allows settlement gated on courier handover evidence; explicitly labelled weaker because it weakens Invariant 1 by trusting the courier not to collude with the seller.

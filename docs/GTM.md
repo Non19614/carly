@@ -1,0 +1,60 @@
+# Go-To-Market & Commercialization Plan (`docs/GTM.md`)
+
+> **Audit Rule:** Every market figure below is cited from verified sources in [`docs/DEMAND.md`](DEMAND.md). No numbers are invented. Field interviews ([`docs/DISCOVERY.md`](DISCOVERY.md)) are optional and **0** are logged; none are fabricated.
+
+---
+
+## 1. Target Audience Segments (Sourced Sizes)
+
+| Segment | Pain Point | Sourced Market Signal | Primary Source |
+| --- | --- | --- | --- |
+| **Beachhead: Lagos Instagram & WhatsApp Social-Commerce Sellers & Buyers (Nigeria)** | Buyers refuse to prepay strangers in DMs; sellers refuse Pay-on-Delivery (POD) due to ghost orders & Return-to-Origin (RTO) dispatch costs. | **98%** of Nigerian smartphone users use social/comms apps, **88%** use banking/fintech apps, and **88%** are on **Android** (matching Carly's verified Android Chrome WASM target). NIBSS logged **67,518** digital payment fraud cases (**₦25.85B**) in 2025 with **Lagos accounting for 63.43%** of national fraud volume; KPMG Nigeria (Oct 2025) identifies fraud/dispute fear as a primary constraint on online retail growth. *(Directional context: TechCabal 2022 survey reported 24% scammed on social media; sample size undisclosed.)* | [NIBSS (Jan 2026)](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/), [KPMG Nigeria (Oct 2025)](https://kpmg.com/ng/en/insights/2025/10/navigating-the-evolving-landscape-of-consumer-and-retail-trends.html), [KPMG/Orange Smartphone Study 2025 via Punch](https://punchng.com/fintech-apps-reach-88-of-nigerian-smartphone-users-report/) |
+| **Secondary: Cross-Border / Emerging-Market Social Merchants Facing COD RTO** | COD carries **20%–30%** RTO rates (up to **40%** in fashion/footwear) vs **10%–15%** for prepaid, with **35%** ghost customers disappearing at delivery. | GoKwik & Shiprocket logistics benchmarks show sellers lose forward + reverse freight and ad spend on every refused COD parcel; Loqate/GBG (304 retail executives) measured **\$17.20** average direct merchant cost per failed US first-time delivery. | [GoKwik (Jun 2026)](https://www.gokwik.co/blog/what-is-return-to-origin-rto-in-ecommerce), [Shiprocket](https://www.shiprocket.in/blog/rto-protection-for-sellers/), [Loqate PDF](https://www.loqate.com/media/bjgbpizl/fixing-failed-deliveries-final.pdf) |
+| **Global Reference: Social-Ad & Marketplace Buyers** | Paying upfront after clicking social ads leads to undelivered goods or counterfeits. | US FTC 2025 Data Spotlight (Apr 2026): **>40%** of social-media scam victims ordered after a social ad (**\$95M+** reported losses); UK Finance 2025: **131,447** APP purchase scam cases (**£87.1M**, avg **£662.62**); Lloyds Bank: **68%–>70%** of purchase scams start on Meta platforms. *(Honest boundary: US/UK buyers have card chargebacks & UK PSR reimbursement, so crypto checkout adoption there is unproven.)* | [FTC Apr 2026 Spotlight](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020), [UK Finance 2025](https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2025-press-release) |
+
+---
+
+## 2. Acquisition Channels
+
+1. **Link-Driven Viral Loop (Zero-Install Buyer Entry):** Every seller shares a `"Pay Safely with Carly"` link (`#/pay/<128-bit-id>`) inside existing Instagram/WhatsApp DMs. Buyers do not install an app or register an account before seeing the escrow link.
+2. **Public `/verify` Reputation Badge for Honest Vendors:** Vendors link their public Carly `/verify` completion history in their Instagram bio / WhatsApp Business catalog to differentiate themselves from scam pages.
+3. **Lagos Dispatch-Rider & Micro-Vendor Partnerships:** Partnering with Lagos same-day dispatch fleets and high-ticket IG categories (sneakers, phones/gadgets, wigs/fashion) where a single ghost POD order costs ₦3,000–₦6,000 in wasted dispatch fees.
+4. **Embeddable Widget (Planned M8):** Drop-in `"Pay Safely with Carly"` button for Nigerian bio-link storefronts (Bumpa, Selar, Flutterwave Store, custom sites).
+
+---
+
+## 3. Fee Model (Fiber Micro-Fee Economics)
+
+- **Zero fee on cancelled / expired holds:** Cancelled Fiber hold invoices unwind off-chain in `<100 ms` with **0 L1 gas** and **0 settlement fee**.
+- **Settled escrow fee (target production model):** **0.5%–1.0%** of settled goods value (capped per order), collected as a tiny Fiber routing/settlement fee only when `GOODS_HOLD_SETTLED` completes — substantially below traditional escrow/marketplace fees (2.5%–5%+) because Fiber off-chain settlement has near-zero marginal cost.
+- **No chargeback overhead:** Because Fiber settlement is cryptographically final upon buyer reveal of `S₂`, Carly does not carry card-network chargeback reserves.
+
+---
+
+## 4. Phased Pilot Plan (Lagos Beachhead)
+
+| Phase | Scope | Success Gate (Observable, No Made-Up Forecasts) |
+| --- | --- | --- |
+| **Phase 0 (Current — Hackathon Testnet)** | Public Railway deployment on CKB Testnet (`fnn v0.10.1` + `@nervosnetwork/fiber-js@0.10.1`) with M4 seller-held dispatch deposit (≤20%) + M7 public `/verify` log. | 10/10 public cold-start pass (verified), M4 + M7 attack passes, phone-on-mobile-data judge run. |
+| **Phase 1 (Closed Lagos Vendor Pilot — 10–20 Vendors)** | Invite 10–20 Lagos IG/WhatsApp vendors (gadgets, sneakers, fashion) who already hold/accept USDT/USDC; run live xUDT stablecoin (`RUSD`/`USDI`) escrows on CKB Mainnet with real dispatch riders. | Measure real doorstep QR/80-bit handover completion rate, dispatch-deposit RTO reduction, and seller/buyer feedback ([`docs/DISCOVERY.md`](DISCOVERY.md)). |
+| **Phase 2 (Licensed Off-Ramp Integration)** | Integrate a licensed Nigerian VASP/off-ramp partner so sellers can convert settled USD-pegged xUDT to NGN bank payouts without Carly holding fiat custody. | End-to-end regulated xUDT → NGN payout with zero unlabelled mocks and full compliance sign-off. |
+
+---
+
+## 5. Real Cash-Out Regulatory Path (Nigeria)
+
+- **Current Hackathon State (`[MOCKED]`):** Naira payout previews in Carly are explicitly labelled `[MOCKED]`. Carly does **not** hold NGN fiat, collect bank credentials, or execute fiat transfers in this demo.
+- **Production Path:**
+  1. **Keep Carly strictly non-custodial on locked buyer funds** (`H₂ = sha256(S₂)` Fiber hold invoices).
+  2. **Move sellers to self-custodial or swept xUDT stablecoin wallets** (removing the `[DISCLOSED]` post-settlement Hub hosted balance).
+  3. **Partner with a Nigerian SEC-registered / CBN-compliant VASP & licensed off-ramp** (under Nigeria's SEC Accelerated Regulatory Incubation Program / VASP framework) to handle KYC/AML (NIN/BVN) and regulated `xUDT → USDT/USDC → NGN` bank settlement.
+  4. Obtain local Nigerian fintech legal counsel review prior to any public NGN launch.
+
+---
+
+## 6. Post-Hackathon Roadmap
+
+1. **M5 — Multi-Milestone Staged Escrow:** Independent hold invoices (`S₁, S₂, S₃`) for custom tailoring, freelance work, and interstate deliveries.
+2. **M6 — Live Mainnet Stablecoin (`RUSD` / `USDI`) Channels:** Price and settle all escrows in USD-pegged xUDT to eliminate CKB volatility over multi-day delivery windows.
+3. **Standalone Watchtower & Hub-Free Seller Nodes:** Add `--fiber-standalone-watchtower-rpc-url` for offline mobile browsers and 2-hop `trampoline_hops` routing so power sellers can run their own independent `fnn` nodes.
+4. **M8 — Embeddable Checkout Widget:** Drop-in `<script>` / `<iframe>` button for third-party social storefronts.

@@ -6,7 +6,9 @@ function log(msg) {
   logEl.textContent += "\n" + msg;
 }
 
+const _params = new URLSearchParams(window.location.search);
 const HUB_WS_MULTIADDR =
+  _params.get("hubMultiaddr") ||
   "/ip4/127.0.0.1/tcp/8238/ws/p2p/QmW8rimpbyX5JytEv9FwYCeyU8fvUkgZDCULf69E7XiQCG";
 
 let fiberInstance = null;
@@ -89,6 +91,10 @@ window.__fiberHarness = {
     await fiberInstance.stop();
     fiberInstance = null;
     return { stopped: true, elapsedMs: Math.round(performance.now() - t0) };
+  },
+
+  async invoke(cmd, params = []) {
+    return fiberInstance.invokeCommand(cmd, params);
   },
 
   async listChannels() {
