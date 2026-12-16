@@ -703,10 +703,7 @@ const server = http.createServer(async (req, res) => {
             ckbRpcBlocked: getDailyState().ckbRpcBlocked,
             caps: DAILY_CAPS,
           },
-          cashOutNotice: {
-            realPath: "Real Naira cash-out requires a licensed Nigerian off-ramp/VASP partner (xUDT -> USDT/USDC -> regulated NGN bank payout).",
-            demoStatus: "[MOCKED] Demo Naira payout preview only — no real fiat movement.",
-          },
+          settledBalanceNotice: "Testnet CKB has no fiat value. In this demo, the seller's settled balance stays on the Carly Hub; seller withdrawal is not built.",
         });
       } catch (hubErr) {
         return sendJson(res, 200, {

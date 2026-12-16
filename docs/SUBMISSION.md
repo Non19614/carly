@@ -35,10 +35,10 @@
 
 ## 4. Acquisition Strategy, Roadmap & Go-To-Market
 - **Primary Evidence:** [`docs/GTM.md`](GTM.md)
-  - **Acquisition:** Zero-install `"Pay Safely with Carly"` links in IG/WhatsApp DMs, public `#/verify` reputation links in vendor bios, Lagos dispatch-rider & high-ticket micro-vendor pilots (10–20 vendors), and planned M8 embeddable widget.
+  - **Acquisition:** Zero-install `"Pay Safely with Carly"` links in IG/WhatsApp DMs, one-tap `wa.me` share buttons for locked/dispatched/released updates, and a 10–20 vendor Lagos pilot paired with dispatch riders.
   - **Fee Model:** `0` fee on cancelled/expired holds; target `0.5%–1.0%` micro-fee on settled escrows only.
   - **Real Cash-Out Regulatory Path:** Partnering with a Nigerian SEC/CBN-compliant VASP/off-ramp (`xUDT → USDT/USDC → NGN`); Carly never holds NGN fiat custody without licensed partners and legal review.
-  - **Roadmap:** M5 multi-milestone staged escrows → M6 mainnet xUDT stablecoin (`RUSD`/`USDI`) channels → standalone watchtower & 2-hop `trampoline_hops` → M8 embeddable widget.
+  - **Roadmap (not built):** Public Railway Hub `test TUSD` channel, seller withdrawal from the Carly Hub, 2-hop `trampoline_hops` routing, and a regulated fiat off-ramp via a licensed partner.
 
 ---
 
@@ -55,9 +55,9 @@
 ---
 
 ## 6. Explicit Disclosure of Everything Mocked or Scoped
-- **`[MOCKED]` Naira (NGN) Payout Preview:** Indicative NGN FX estimate only; no real NGN bank payout or fiat custody occurs in this testnet demo.
+- **No Fiat / Naira Conversion:** Testnet CKB has no fiat value; all UI amounts are displayed in `test CKB` or `test TUSD`.
 - **`[DEMO HOSTED BUYER NODE]` Default First Escrow:** First escrow defaults to a Carly-operated testnet buyer Fiber node (measured **`239 ms`** lock on Railway) so judges can test immediately without waiting for L1 confirmation; **Own Browser Wallet (WASM + Passkey)** is claimed only after switching tabs and opening a browser channel (measured **`1,824 ms`** browser lock; cold-start channel open **10 of 10 in this run, median 116 s, max 213 s**).
-- **`[DISCLOSED]` Post-Settlement Hosted Seller Balance:** Locked buyer funds are non-custodial; once settled with `S₂`, the seller's settled balance sits on Carly's Hub node until withdrawn.
+- **`[DISCLOSED]` Post-Settlement Seller Balance:** Locked buyer funds are non-custodial; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). No arbitration by design — expiry, neutral record, and statements only.
 - **`[REPLAY MODE]` Fallback:** If the live Hub is unreachable, `#/replay` serves clearly labelled real recorded CKB Testnet runs.
 - **Testnet Only:** Uses free CKB Testnet (`Pudge`) coins and a strictly capped testnet-only reserve fallback (`600 CKB/send`, `25/day` max).
 

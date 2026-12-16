@@ -20,14 +20,6 @@ export const TEST_TUSD_UDT_SCRIPT = Object.freeze({
   args: "0xb1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000",
 });
 
-// [MOCKED] Indicative display rates ONLY — real NGN settlement requires a licensed Nigerian off-ramp partner.
-export const MOCK_FX = Object.freeze({
-  isMocked: true,
-  label: "[MOCKED] Indicative FX — Simulated Naira Preview",
-  ngnPerUsd: 1600,
-  usdPerCkb: 0.005,
-});
-
 export function validateDeliveryWindowMs(ms) {
   if (!Number.isInteger(ms)) {
     throw new Error("deliveryWindowMs must be an integer number of milliseconds");

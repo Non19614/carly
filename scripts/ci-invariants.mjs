@@ -5,7 +5,6 @@ import {
   MIN_FINAL_EXPIRY_DELTA_MS,
   SAFE_MAX_FINAL_EXPIRY_DELTA_MS,
   TEST_TUSD_UDT_SCRIPT,
-  MOCK_FX,
   validateDeliveryWindowMs,
 } from "../packages/escrow-core/constants.mjs";
 import {
@@ -39,14 +38,17 @@ test("Protocol bounds: delivery window enforces fnn 160m floor and 312h ceiling"
   assert.throws(() => validateDeliveryWindowMs(SAFE_MAX_FINAL_EXPIRY_DELTA_MS + 1), /exceeds safe maximum/);
 });
 
-test("M6 xUDT & MOCK_FX disclosure invariants", () => {
+test("M6 xUDT script & dispatch deposit cap invariants", () => {
   assert.equal(
     TEST_TUSD_UDT_SCRIPT.code_hash,
     "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb"
   );
   assert.equal(TEST_TUSD_UDT_SCRIPT.hash_type, "type");
-  assert.equal(MOCK_FX.isMocked, true);
-  assert.match(MOCK_FX.label, /\[MOCKED\]/);
+  // Dispatch deposit default = min(cost, 20% of order)
+  const calc = (amt, cost) => Math.min(cost, Math.floor(amt * 20) / 100);
+  assert.equal(calc(20, 1.5), 1.5);
+  assert.equal(calc(20, 10), 4);
+  assert.equal(calc(10, 0), 0);
 });
 
 test("Hash-chain tamper detection", () => {

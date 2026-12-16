@@ -41,10 +41,10 @@
 
 Lagos riders already carry paper waybills, so Carly uses one object everyone recognizes: a **dispatch slip with a perforated tear-off stub**.
 
-1. **Seller sends a Pay-Safely link** in a WhatsApp or Instagram DM (with an optional small dispatch fee to cover the rider).
-2. **Buyer locks payment** in one tap — their browser creates a private QR code and tear-off release stub that only the buyer holds.
-3. **Rider delivers the parcel.** The buyer inspects it, then lets the rider scan the QR code (or reads the stub). Scanning opens the seller handover screen with the code pre-filled — one tap stamps the slip **`RELEASED`** and pays the seller.
-4. **If the parcel never arrives**, the seller can cancel for an instant refund, or the slip automatically stamps **`VOID`** when the delivery window expires and returns the buyer's money.
+1. **Seller sends a Pay-Safely link** in a WhatsApp or Instagram DM, entering their dispatch cost (deposit defaults to `min(dispatch cost, 20% of order)`, refundable until dispatch).
+2. **Buyer locks payment** in one tap — their browser creates a private QR code and 80-bit release stub (with encrypted backup, show-again recovery, and send-to-myself on WhatsApp) and tracks status across **Locked → Dispatched → Released / Refunded / Expired**.
+3. **Rider delivers the parcel.** The buyer inspects it and lets the rider scan the QR (or read the stub). The seller's browser checks `sha256(code) == H₂` **locally first** — showing **`Valid. Hand over the parcel.`** before settling and rejecting bad codes without calling Fiber. One tap stamps **`RELEASED`**.
+4. **If the parcel never arrives**, the seller can cancel for an instant refund (`REFUNDED`), or the slip automatically refunds when the delivery window expires (`EXPIRED`). WhatsApp share buttons (`wa.me`) cover locked, dispatched, and released updates (no push notifications).
 
 > Neither Carly nor the seller can take the locked payment without the buyer's release code.
 
@@ -155,17 +155,20 @@ Everything below was run on live **CKB Testnet (`fnn v0.10.1`)** and backed by r
 
 | What has been observed on CKB Testnet | Where the boundary is |
 | :--- | :--- |
-| Browser WASM node (`@nervosnetwork/fiber-js@0.10.1`) locks, settles, and cancels 300/300 holds over public WSS | First order defaults to a demo buyer node for instant clicks; own-wallet cold start takes ~93–213 s on L1 (background setup supported). |
-| Wrong delivery codes fail inside `fnn` (`-32000: Hash mismatch`); cancelled holds cannot be settled even with real `S` | Buyer secret `S` lives in browser `localStorage`; clearing site data without exporting a backup loses `S`. |
-| Seller dispatch deposit (`H₁`, ≤ 20%) settles on dispatch while goods hold (`H₂`) stays locked | Covers rider dispatch costs only — a buyer who inspects the parcel and still refuses to reveal `S₂` can wait for the goods hold to refund; settled seller balance sits on our Hub until withdrawn. |
+| Browser WASM node (`@nervosnetwork/fiber-js@0.10.1`) locks, settles, and cancels 300/300 holds over public WSS | First order defaults to a demo buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready (~93–213 s on L1). |
+| Wrong delivery codes are rejected locally before calling Fiber, and `fnn` rejects direct wrong-code settles with `-32000: Hash mismatch` | Buyer secret `S` lives in browser `localStorage`; back it up via encrypted `.enc.json` download or send-to-myself on WhatsApp before clearing storage. |
+| Seller dispatch deposit (`H₁`, `min(cost, 20%)`) settles on dispatch while goods hold (`H₂`) stays locked | Covers rider dispatch costs only — a buyer who inspects the parcel and still refuses to reveal `S₂` can wait for the goods hold to refund; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). |
 | Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve (`400 min` cap on a `160 min` window); all 30 holds refunded at `262.7 min` on host wakeup after `fnn`'s safety margin tripped. |
 | `test TUSD` xUDT hold invoices pass 5/5 asset/preimage attacks and 60/60 settle/cancel runs | Verified on local CKB Testnet `fnn` nodes; public Railway Hub currently runs native CKB channels only. |
-| In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. |
+| In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. No arbitration by design — expiry, neutral record, and statements only. |
 | Full 6-step judge flow verified on iPhone 14 Pro Max Safari over mobile data (`R9`, preimage `0x6ab6402a…947df`) | Tested by the builder on cellular data (`2026-12-17`); 2 unverified Discord testers tried the live link (catching a QR-scan bug, now fixed), while structured Lagos buyer/seller interviews remain open work. |
 
-- **Built but not observed:** Public Railway Hub `test TUSD` channel is not yet provisioned (local CKB Testnet `test TUSD` channel is verified `60/60`).
-- **Deliberately absent:** No fiat/Naira custody, no real bank off-ramp, no short numeric PINs (brute-forceable offline), no arbitrary N-milestone escrow (M5), and no embeddable store `<script>` widget (M8).
-- **Open work:** Provisioning a `test TUSD` channel on the public Railway Hub, standalone watchtower for long-offline browser tabs, 2-hop `trampoline_hops` routing, and legal review with a licensed Nigerian off-ramp partner.
+### Roadmap (not built)
+
+- Provisioning a `test TUSD` channel on the public Railway Hub (local CKB Testnet `test TUSD` is verified `60/60`).
+- Seller payout / withdrawal from the Carly Hub to a seller-supplied address.
+- 2-hop `trampoline_hops` routing once supported end-to-end.
+- Regulated fiat off-ramp via a licensed partner (testnet CKB has no fiat value; no Naira conversion is shipped).
 
 ---
 
@@ -209,8 +212,8 @@ Full analysis in [`docs/THREATS.md`](docs/THREATS.md).
 | :--- | :--- | :--- |
 | **Escrow lock, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
 | **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Carly-hosted testnet buyer node for instant clicks; switch to **Own browser wallet** on the slip. |
-| **Seller settled balance** | **HOSTED ON HUB (disclosed)** | Locked buyer funds are non-custodial; settled seller balance sits on Carly Hub until withdrawn. |
-| **Naira (₦) figures & bank cash-out** | **MOCKED PREVIEW** | Indicative FX preview only; real Naira payout requires a licensed Nigerian VASP/off-ramp partner. |
+| **Seller settled balance** | **STAYS ON HUB (demo limit)** | Locked buyer funds are non-custodial; in this testnet demo, the seller's settled balance stays on the Carly Hub (seller withdrawal is not built). |
+| **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB has no fiat value; all amounts are shown in `test CKB` or `test TUSD`. |
 
 ---
 
@@ -228,9 +231,9 @@ All 15 platform findings live in [`docs/FINDINGS.md`](docs/FINDINGS.md).
 
 ## Who it is for and how it grows
 
-Carly targets **Lagos Instagram and WhatsApp micro-vendors** (sneakers, phones, wigs, electronics — ₦20,000–₦250,000 orders) and buyers paying strangers in DMs. Distribution needs no app store: every seller link is a shareable WhatsApp/IG checkout card with a rich preview image (`/og-carly.png`) and a public `#/verify` track record.
+Carly targets **Lagos Instagram and WhatsApp micro-vendors** and buyers paying strangers in DMs. Distribution needs no app store: every seller link is a shareable WhatsApp/IG checkout card with a rich preview image (`/og-carly.png`) and one-tap `wa.me` share buttons for locked, dispatched, and released updates.
 
-Our fee model charges **`0%` on cancelled or expired orders** and targets `0.5%–1.0%` only on settled handovers. Growth starts with a 10–20 vendor Lagos pilot paired with dispatch riders, graduating to real Naira settlement only via a licensed Nigerian SEC/CBN-compliant off-ramp partner (`xUDT → USDT/USDC → NGN`).
+Our fee model charges **`0%` on cancelled or expired orders** and targets `0.5%–1.0%` only on settled handovers. Growth starts with a 10–20 vendor Lagos pilot paired with dispatch riders. No arbitration is offered by design (expiry, neutral record, and party statements only).
 
 **Early outside feedback:** Two people from Discord (roles unverified — not confirmed as Lagos buyers or sellers) tested the live link after we posted the build. One tester scanned the buyer QR code with her phone camera and got a raw hex string / Google Search instead of Carly; we fixed it immediately so the QR encodes a single-hash `#/seller/<id>?code=...` fragment deep link (never sent to the server, preserving Invariant 7) that opens the seller handover screen with the code pre-filled. Structured Lagos buyer/seller interviews remain open work.
 
@@ -277,6 +280,7 @@ Per the hackathon page: *"Successful submissions can claim up to \$20 as an AI t
 
 ## Deeper docs
 
+- [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — 10 key code paths, failure modes, and 15 judge Q&As
 - [`docs/JUDGES.md`](docs/JUDGES.md) — Time-boxed judge paths, mock table, and Edges evidence matrix
 - [`docs/INVARIANTS.md`](docs/INVARIANTS.md) & [`docs/THREATS.md`](docs/THREATS.md) — Formal rules, attacking tests, and T1–T9 threat model
 - [`docs/LIMITS.md`](docs/LIMITS.md) & [`docs/FINDINGS.md`](docs/FINDINGS.md) — Full benchmark tables and 15 `fnn v0.10.1` platform findings

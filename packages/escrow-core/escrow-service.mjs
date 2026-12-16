@@ -16,7 +16,6 @@ import path from "node:path";
 import {
   DEFAULT_CHECKOUT_EXPIRY_SECS,
   DEFAULT_FINAL_EXPIRY_DELTA_MS,
-  MOCK_FX,
   SHANNONS_PER_CKB,
   TEST_TUSD_BASE_UNITS,
   TEST_TUSD_UDT_SCRIPT,
@@ -232,13 +231,6 @@ export class EscrowService {
       amountHex: "0x" + goodsShannons.toString(16), // Goods hold amount in base units
       depositShannons: depositShannons.toString(),
       depositHex: depositShannons > 0n ? "0x" + depositShannons.toString(16) : null,
-      mockNgnPreview: {
-        isMocked: true,
-        label: isTusd ? "[MOCKED] Indicative FX — Simulated Naira Preview (test TUSD)" : MOCK_FX.label,
-        estimatedNgn: isTusd
-          ? Math.round(ckbNum * MOCK_FX.ngnPerUsd)
-          : Math.round(ckbNum * MOCK_FX.usdPerCkb * MOCK_FX.ngnPerUsd),
-      },
       deliveryWindowMs,
       maxNonResponsiveWaitMs: deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS,
       checkoutExpirySecs,
