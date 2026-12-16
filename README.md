@@ -1,14 +1,33 @@
-# Carly
+<a id="top"></a>
 
-**Your money waits until your parcel arrives.**
+<h1 align="center">Carly</h1>
 
-Buyers lock payment in a CKB Fiber hold invoice (`H = sha256(S)`) where only the buyer holds the release stub `S`; money moves to the seller only at physical handover, or refunds automatically.
+<p align="center">
+  <strong>Your money waits until your parcel arrives.</strong><br>
+  Buyers lock payment in a CKB Fiber hold invoice (<code>H = sha256(S)</code>) where only the buyer holds the release stub <code>S</code>; money moves to the seller only at physical handover, or refunds automatically.
+</p>
 
-**[Live app ↗](https://carly-escrow.vercel.app)** · **[Public /verify ↗](https://carly-escrow.vercel.app/#/verify)** · **[Judges dashboard ↗](https://carly-escrow.vercel.app/#/how-it-works)**
+<p align="center">
+  <a href="https://carly-escrow.vercel.app"><strong>Live app ↗</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://carly-escrow.vercel.app/#/verify"><strong>Public /verify ↗</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://carly-escrow.vercel.app/#/how-it-works"><strong>Judges dashboard ↗</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#run-it-yourself">Run it locally</a>
+</p>
 
-**Team Carly:** Emmanuel Olagbemisoye Software Developer — solo builder, Lagos, Nigeria.
+<p align="center">
+  <sub><strong>Team Carly:</strong> Emmanuel Olagbemisoye (Software Developer) — solo builder, Lagos, Nigeria.</sub>
+</p>
 
-![Carly buyer dispatch slip locked with QR code and 80-bit release stub](docs/screenshots/buyer-checkout.png)
+<p align="center">
+  <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; xUDT STABLECOIN &nbsp; / &nbsp; L1 ANCHOR</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/buyer-checkout.png" alt="Carly buyer dispatch slip locked with QR code and 80-bit release stub" width="760">
+</p>
 
 | Measured on CKB Testnet (`fnn v0.10.1`) | Result | Fixture |
 | :--- | :--- | :--- |
@@ -41,7 +60,7 @@ Everything below works logged out on the live CKB Testnet deployment.
 | Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve (`400 min` cap on a `160 min` window); all 30 holds refunded at `262.7 min` on wakeup after `fnn`'s expiry safety margin tripped. |
 | `test TUSD` xUDT hold invoices pass 5/5 asset/preimage attacks and 60/60 settle/cancel runs | Verified on local CKB Testnet `fnn` nodes; public Railway Hub currently runs native CKB channels only. |
 | In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. |
-| Full 6-step judge flow verified on iPhone 14 Pro Max Safari over mobile data (`R9`, settled preimage `0x6ab6402a…947df`) | Tested by the builder on cellular data (`2026-12-17`); independent outside-tester sample is still `n=0`. |
+| Full 6-step judge flow verified on iPhone 14 Pro Max Safari over mobile data (`R9`, settled preimage `0x6ab6402a…947df`) | Tested by the builder on cellular data (`2026-12-17`); 2 unverified Discord testers tried the live link (catching a QR-scan bug, now fixed), while structured Lagos buyer/seller interviews remain open work. |
 
 - **Built but not observed:** Public Railway Hub `test TUSD` channel is not yet provisioned (local CKB Testnet `test TUSD` channel is verified `60/60`).
 - **Deliberately absent:** No fiat/Naira custody, no real bank off-ramp, no short numeric PINs (brute-forceable offline), no arbitrary N-milestone escrow (M5), and no embeddable store `<script>` widget (M8).
