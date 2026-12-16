@@ -1212,7 +1212,7 @@ async function renderCreateView() {
 async function renderBuyerView(orderId) {
   const { order } = await api("GET", `/api/orders/${orderId}`);
   const secret = await getOrCreateOrderSecret(orderId);
-  const qrDeepLink = `${location.origin}/#/seller/${orderId}#code=${encodeURIComponent(secret.deliveryCode)}`;
+  const qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
   const qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
   // Step-by-step zero-scroll buyer flow: "setup" (when setting up own wallet) | "pay" (main slip)
   let buyerStep = "pay";
@@ -1722,8 +1722,8 @@ async function renderBuyerView(orderId) {
 // =========================================================================
 async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
   const sellerToken = getSellerToken(orderId, urlToken);
-  // Strip #st=... or #code=... fragment from address bar immediately so secrets never linger in URL/history
-  if ((urlToken || scannedCode) && (location.hash.includes("#st=") || location.hash.includes("#code="))) {
+  // Strip st=... or code=... from address bar immediately so secrets never linger in URL/history
+  if ((urlToken || scannedCode) && (location.hash.includes("st=") || location.hash.includes("code="))) {
     history.replaceState(null, "", `#/seller/${orderId}`);
   }
   const { order, sellerAuthorized } = await api(
@@ -2717,7 +2717,7 @@ async function route() {
     return renderReplayView(healthCache?.hubError ? `Hub error: ${healthCache.hubError}` : "");
   }
   const payMatch = h.match(/^#\/pay\/(ord_[a-f0-9]{12,32})$/);
-  const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:[#?](.+))?$/);
+  const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:(?:[#?]|%23)(.+))?$/);
   document.body.classList.toggle("app-focused", Boolean(payMatch || sellerMatch));
   if (payMatch) return renderBuyerView(payMatch[1]);
   if (sellerMatch) {
