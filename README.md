@@ -87,7 +87,7 @@ Neither of us was scammed in the "seller ran away" way. We paid first, and after
 
 ### Why would a Lagos buyer hold CKB?
 
-They would not. Phase 1 starts with cross-border and high-ticket Lagos vendors who already hold dollar stablecoins: the IMF's *Stablecoins in Nigeria* page reports approximately **\$59B** in crypto-asset inflows from **July 2023 to June 2024**, with Nigeria accounting for **about 60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)). Today Carly is **CKB Testnet only** — mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed off-ramp partner, **none of which are built**.
+They would not. Phase 1 starts on **both sides** with Nigerians who already hold dollar stablecoins (USDT/USDC) to hedge Naira depreciation — specifically the crypto-native buyers who already pay Lagos gadget vendors like **BurnaGadget** and **Gizmo** in crypto, funding their Fiber stablecoin channel from the wallets or exchanges they already use. The IMF's *Stablecoins in Nigeria* page reports approximately **\$59B** in crypto-asset inflows from **July 2023 to June 2024**, with Nigeria accounting for **about 60%** of sub-Saharan Africa's stablecoin inflows since 2019, driven by households, freelancers, and small businesses ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)). Today Carly is **CKB Testnet only** — mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
 
 ---
 
