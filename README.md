@@ -41,7 +41,7 @@ Everything below works logged out on the live CKB Testnet deployment.
 | Capped `tlc_expiry_limit` auto-refunds 30/30 unrevealed 1-hop holds in ≤ 4h 23m without force-closing | `fnn v0.10.1` enforces a hardcoded 4h random expiry reserve (`400 min` cap on a `160 min` window); all 30 holds refunded at `262.7 min` on wakeup after `fnn`'s expiry safety margin tripped. |
 | `test TUSD` xUDT hold invoices pass 5/5 asset/preimage attacks and 60/60 settle/cancel runs | Verified on local CKB Testnet `fnn` nodes; public Railway Hub currently runs native CKB channels only. |
 | In-browser `/verify` recomputes the SHA-256 event chain and checks the CKB Testnet L1 anchor tx | Tamper-evidence covers published log records, not standalone proof of an off-chain payment. |
-| Full 6-step judge flow verified on a physical phone over mobile data (`R9`, `https://carly-escrow.vercel.app`) | Tested by the builder on cellular data (`2026-12-17`); independent outside-tester sample is still `n=0`. |
+| Full 6-step judge flow verified on iPhone 14 Pro Max Safari over mobile data (`R9`, settled preimage `0x6ab6402a…947df`) | Tested by the builder on cellular data (`2026-12-17`); independent outside-tester sample is still `n=0`. |
 
 - **Built but not observed:** Public Railway Hub `test TUSD` channel is not yet provisioned (local CKB Testnet `test TUSD` channel is verified `60/60`).
 - **Deliberately absent:** No fiat/Naira custody, no real bank off-ramp, no short numeric PINs (brute-forceable offline), no arbitrary N-milestone escrow (M5), and no embeddable store `<script>` widget (M8).
