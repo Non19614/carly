@@ -13,12 +13,12 @@
 ---
 
 ## 2. Hosted Live URLs (Verified on Vercel + Railway)
-- **Live Web App (Vercel — HTTPS + `COOP: same-origin` / `COEP: require-corp`):** `https://carly-escrow.vercel.app`
+- **Live Web App (Vercel — HTTPS + `COOP: same-origin` / `COEP: require-corp`):** `https://carly-five.vercel.app`
 - **Live API + Hub App (Railway):** `https://app-production-cad57e53.up.railway.app`
-- **Unified Judges & Protocol Dashboard (`#/how-it-works` / `#/judges`):** `https://carly-escrow.vercel.app/#/how-it-works`
-- **Public Verification Log (`#/verify`):** `https://carly-escrow.vercel.app/#/verify`
-- **Labelled Testnet Harness & Outside Testers (`#/benchmarks`):** `https://carly-escrow.vercel.app/#/benchmarks`
-- **Fallback Replay Mode (`#/replay`):** `https://carly-escrow.vercel.app/#/replay`
+- **Unified Judges & Protocol Dashboard (`#/how-it-works` / `#/judges`):** `https://carly-five.vercel.app/#/how-it-works`
+- **Public Verification Log (`#/verify`):** `https://carly-five.vercel.app/#/verify`
+- **Labelled Testnet Harness & Outside Testers (`#/benchmarks`):** `https://carly-five.vercel.app/#/benchmarks`
+- **Fallback Replay Mode (`#/replay`):** `https://carly-five.vercel.app/#/replay`
 - **Public Hub WSS P2P Endpoint (port `8238` only; RPC private + Bearer auth):** `https://hub-production-cd367ca1.up.railway.app`
 
 ---

@@ -16,7 +16,7 @@
 | **3 min** | Core security rules & attacking tests | [INVARIANTS.md](INVARIANTS.md) | Exact enforcement + attacking test for wrong code, missing code, post-cancel settle, staged codes, and expiry. |
 | **3 min** | Market evidence (statistics-first) | [DEMAND.md](DEMAND.md) | Primary-source FTC, NIBSS (Nigeria), UK Finance, and India COD/RTO data + explicit boundaries on what is unproven. |
 | **5 min** | Architecture, threat model & platform findings | [ARCHITECTURE.md](ARCHITECTURE.md), [THREATS.md](THREATS.md), [FINDINGS.md](FINDINGS.md) | Why 1-hop hub-hosted seller + browser WASM works, 15 real `fnn v0.10.1` findings, and honest threat boundaries. |
-| **5 min** | Complete a live testnet escrow unassisted | `https://carly-escrow.vercel.app/#/how-it-works` + [LIMITS.md](LIMITS.md) | Open app → choose Demo wallet or Own Browser Wallet (WASM + Passkey) → lock escrow → test wrong code (`Hash mismatch`) → settle with real code `S` → verify `#/verify`. |
+| **5 min** | Complete a live testnet escrow unassisted | `https://carly-five.vercel.app/#/how-it-works` + [LIMITS.md](LIMITS.md) | Open app → choose Demo wallet or Own Browser Wallet (WASM + Passkey) → lock escrow → test wrong code (`Hash mismatch`) → settle with real code `S` → verify `#/verify`. |
 | **5 min** | Reproduce all testnet fixtures locally | `bash scripts/reproduce-all.sh` & `node scripts/verify-m6-udt.mjs` | Re-runs 100-hold reliability, M6 `test TUSD` xUDT 30× settle/cancel, and attack passes on CKB Testnet. |
 | **2 min** | Build roadmap & independent demos | [MILESTONES.md](MILESTONES.md) | 8 deepening milestones (M1–M8), each independently demoable on live testnet. |
 

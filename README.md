@@ -8,11 +8,17 @@
 </p>
 
 <p align="center">
-  <a href="https://carly-escrow.vercel.app"><strong>Live app ↗</strong></a>
+  <a href="https://github.com/Non19614/carly/actions/workflows/ci.yml">
+    <img src="https://github.com/Non19614/carly/actions/workflows/ci.yml/badge.svg" alt="CI">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://carly-five.vercel.app"><strong>Live app ↗</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://carly-escrow.vercel.app/#/verify"><strong>Public /verify ↗</strong></a>
+  <a href="https://carly-five.vercel.app/#/verify"><strong>Public /verify ↗</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://carly-escrow.vercel.app/#/how-it-works"><strong>Judges dashboard ↗</strong></a>
+  <a href="https://carly-five.vercel.app/#/how-it-works"><strong>Judges dashboard ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="#run-it-yourself">Run it locally</a>
 </p>
@@ -43,9 +49,9 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 | What to try | Link or command | Time |
 | :--- | :--- | :---: |
-| Buyer path: lock a test slip and get your QR + 80-bit stub | [Open live app ↗](https://carly-escrow.vercel.app) → **Try a test order** | 10 s |
+| Buyer path: lock a test slip and get your QR + 80-bit stub | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
 | Wrong-code attack: prove `fnn` rejects a fake stub (`Hash mismatch`) | Open **Seller view →** → **Judge proof: try wrong code** | 15 s |
-| Public `/verify` tamper test: break the SHA-256 chain & CKB anchor | [Open /verify ↗](https://carly-escrow.vercel.app/#/verify) → **Tamper Test** | 15 s |
+| Public `/verify` tamper test: break the SHA-256 chain & CKB anchor | [Open /verify ↗](https://carly-five.vercel.app/#/verify) → **Tamper Test** | 15 s |
 | Run the local M6 `test TUSD` + M7 verification scripts | `node scripts/verify-m6-udt.mjs` & `node scripts/verify-m7-attack-pass.mjs` | 2 min |
 
 ---
@@ -281,9 +287,9 @@ Per the hackathon page: *"Successful submissions can claim up to \$20 as an AI t
 | Judging criterion | Where to verify |
 | :--- | :--- |
 | **User demand & PMF** | [`docs/DEMAND.md`](docs/DEMAND.md), [`docs/GTM.md`](docs/GTM.md), WhatsApp preview card (`/og-carly.png`) |
-| **User experience** | [Live app ↗](https://carly-escrow.vercel.app) (3-screen buyer path, 0 jargon on buyer/seller slips, 390 px Chrome + WebKit) |
+| **User experience** | [Live app ↗](https://carly-five.vercel.app) (3-screen buyer path, 0 jargon on buyer/seller slips, 390 px Chrome + WebKit) |
 | **Technical soundness & Fiber primitives** | [`docs/INVARIANTS.md`](docs/INVARIANTS.md), [`docs/FINDINGS.md`](docs/FINDINGS.md), [`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json), [`m6_tusd_30.json`](fixtures/m6_tusd_30.json) |
-| **Completeness & transparency** | [`docs/JUDGES.md`](docs/JUDGES.md) (Edges table), [`docs/LIMITS.md`](docs/LIMITS.md), [Live /verify ↗](https://carly-escrow.vercel.app/#/verify) |
+| **Completeness & transparency** | [`docs/JUDGES.md`](docs/JUDGES.md) (Edges table), [`docs/LIMITS.md`](docs/LIMITS.md), [Live /verify ↗](https://carly-five.vercel.app/#/verify) |
 
 ---
 
