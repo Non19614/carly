@@ -18,6 +18,8 @@ import {
   DEFAULT_FINAL_EXPIRY_DELTA_MS,
   MOCK_FX,
   SHANNONS_PER_CKB,
+  TEST_TUSD_BASE_UNITS,
+  TEST_TUSD_UDT_SCRIPT,
   validateDeliveryWindowMs,
 } from "./constants.mjs";
 import { decodeDeliveryCode, hashChainEntry } from "./crypto.mjs";
@@ -55,9 +57,11 @@ export class EscrowService {
     this.ordersFile = path.join(this.dataDir, "orders.json");
     this.eventsFile = path.join(this.dataDir, "events.json");
     this.anchorFile = path.join(this.dataDir, "anchor.json");
+    this.testersFile = path.join(this.dataDir, "outside-testers.json");
     this.orders = this._loadJson(this.ordersFile, {});
     this.events = this._loadJson(this.eventsFile, []);
     this.latestAnchor = this._loadJson(this.anchorFile, null);
+    this.testerSessions = this._loadJson(this.testersFile, {});
     this.usedDepositHashes = new Set(
       Object.values(this.orders)
         .map((o) => o.depositPaymentHash?.toLowerCase())
@@ -123,8 +127,12 @@ export class EscrowService {
   createOrder({
     sellerHandle,
     itemName,
+    asset = "CKB",
     amountCkb,
     depositCkb = 0,
+    amountTusd = null,
+    depositTusd = 0,
+    udtTypeScript = null,
     depositPaymentHash = null,
     deliveryWindowMs = DEFAULT_FINAL_EXPIRY_DELTA_MS,
     checkoutExpirySecs = DEFAULT_CHECKOUT_EXPIRY_SECS,
@@ -134,19 +142,37 @@ export class EscrowService {
     if (!sellerHandle || !itemName) {
       throw new Error("sellerHandle and itemName are required");
     }
-    const orderKind = kind === "benchmark" ? "benchmark" : "product";
-    const ckbNum = Number(amountCkb);
-    if (!Number.isFinite(ckbNum) || ckbNum <= 0) {
-      throw new Error("amountCkb must be a positive number");
+    const normAsset = String(asset || "CKB").toUpperCase();
+    if (normAsset !== "CKB" && normAsset !== "TUSD") {
+      const err = new Error(`WRONG_ASSET: Unsupported asset "${asset}". Allowed: CKB, TUSD (test TUSD xUDT).`);
+      err.statusCode = 400;
+      throw err;
     }
-    const depNum = Number(depositCkb || 0);
+    if (normAsset === "TUSD" && udtTypeScript) {
+      const match =
+        String(udtTypeScript.code_hash || "").toLowerCase() === TEST_TUSD_UDT_SCRIPT.code_hash.toLowerCase() &&
+        String(udtTypeScript.hash_type || "").toLowerCase() === TEST_TUSD_UDT_SCRIPT.hash_type.toLowerCase() &&
+        String(udtTypeScript.args || "").toLowerCase() === TEST_TUSD_UDT_SCRIPT.args.toLowerCase();
+      if (!match) {
+        const err = new Error("WRONG_ASSET: Supplied udtTypeScript does not match whitelisted test TUSD xUDT script.");
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+    const orderKind = kind === "benchmark" ? "benchmark" : "product";
+    const isTusd = normAsset === "TUSD";
+    const ckbNum = isTusd ? Number(amountTusd ?? amountCkb) : Number(amountCkb);
+    if (!Number.isFinite(ckbNum) || ckbNum <= 0) {
+      throw new Error(isTusd ? "amountTusd must be a positive number" : "amountCkb must be a positive number");
+    }
+    const depNum = isTusd ? Number(depositTusd ?? depositCkb ?? 0) : Number(depositCkb || 0);
     if (!Number.isFinite(depNum) || depNum < 0) {
-      throw new Error("depositCkb must be >= 0");
+      throw new Error("deposit amount must be >= 0");
     }
     const maxDepositCkb = +(ckbNum * MAX_DEPOSIT_RATIO).toFixed(6);
     if (depNum > maxDepositCkb + 1e-9) {
       const err = new Error(
-        `Dispatch deposit (${depNum} CKB) exceeds 20% cap (${maxDepositCkb} CKB max for a ${ckbNum} CKB order)`
+        `Dispatch deposit (${depNum} ${isTusd ? "test TUSD" : "CKB"}) exceeds 20% cap (${maxDepositCkb} ${isTusd ? "test TUSD" : "CKB"} max for a ${ckbNum} ${isTusd ? "test TUSD" : "CKB"} order)`
       );
       err.statusCode = 400;
       throw err;
@@ -158,8 +184,9 @@ export class EscrowService {
       throw new Error("Goods hold amount after deposit must be positive");
     }
 
-    const totalShannons = BigInt(Math.round(ckbNum * Number(SHANNONS_PER_CKB)));
-    const depositShannons = BigInt(Math.round(depNum * Number(SHANNONS_PER_CKB)));
+    const baseScale = isTusd ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
+    const totalShannons = BigInt(Math.round(ckbNum * baseScale));
+    const depositShannons = BigInt(Math.round(depNum * baseScale));
     const goodsShannons = totalShannons - depositShannons;
 
     const id = "ord_" + crypto.randomBytes(16).toString("hex"); // 128-bit CSPRNG order ID
@@ -170,7 +197,7 @@ export class EscrowService {
     let normalizedDepHash = null;
     if (depositShannons > 0n) {
       if (!depositPaymentHash || !/^0x[0-9a-fA-F]{64}$/.test(depositPaymentHash)) {
-        const err = new Error("depositPaymentHash (H1 = sha256(S1) generated in seller's browser) is required when depositCkb > 0");
+        const err = new Error("depositPaymentHash (H1 = sha256(S1) generated in seller's browser) is required when deposit > 0");
         err.statusCode = 400;
         throw err;
       }
@@ -191,19 +218,26 @@ export class EscrowService {
       creatorIp,
       sellerHandle: String(sellerHandle).trim(),
       itemName: String(itemName).trim(),
-      asset: "CKB",
+      asset: normAsset,
+      assetLabel: isTusd ? "test TUSD" : "CKB",
+      udtTypeScript: isTusd ? { ...TEST_TUSD_UDT_SCRIPT } : null,
       amountCkb: ckbNum,
       depositCkb: depNum,
       goodsCkb,
+      amountTusd: isTusd ? ckbNum : null,
+      depositTusd: isTusd ? depNum : null,
+      goodsTusd: isTusd ? goodsCkb : null,
       depositCapRatio: MAX_DEPOSIT_RATIO,
       amountShannons: totalShannons.toString(),
-      amountHex: "0x" + goodsShannons.toString(16), // Goods hold amount
+      amountHex: "0x" + goodsShannons.toString(16), // Goods hold amount in base units
       depositShannons: depositShannons.toString(),
       depositHex: depositShannons > 0n ? "0x" + depositShannons.toString(16) : null,
       mockNgnPreview: {
         isMocked: true,
-        label: MOCK_FX.label,
-        estimatedNgn: Math.round(ckbNum * MOCK_FX.usdPerCkb * MOCK_FX.ngnPerUsd),
+        label: isTusd ? "[MOCKED] Indicative FX — Simulated Naira Preview (test TUSD)" : MOCK_FX.label,
+        estimatedNgn: isTusd
+          ? Math.round(ckbNum * MOCK_FX.ngnPerUsd)
+          : Math.round(ckbNum * MOCK_FX.usdPerCkb * MOCK_FX.ngnPerUsd),
       },
       deliveryWindowMs,
       maxNonResponsiveWaitMs: deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS,
@@ -284,18 +318,20 @@ export class EscrowService {
     const goodsInv = await this.sellerFiber.newHoldInvoice({
       amountHex: order.amountHex,
       paymentHash,
-      description: `Carly Goods Escrow ${order.id}: ${order.itemName}`,
+      description: `Carly Goods Escrow (${order.assetLabel || "CKB"}) ${order.id}: ${order.itemName}`,
       checkoutExpirySecs: order.checkoutExpirySecs,
       finalExpiryDeltaMs: order.deliveryWindowMs,
+      udtTypeScript: order.asset === "TUSD" ? order.udtTypeScript : null,
     });
 
     if (order.depositPaymentHash && order.depositHex) {
       const depInv = await this.sellerFiber.newHoldInvoice({
         amountHex: order.depositHex,
         paymentHash: order.depositPaymentHash,
-        description: `Carly Dispatch Deposit (refundable until dispatch) ${order.id}`,
+        description: `Carly Dispatch Deposit (${order.assetLabel || "CKB"}, refundable until dispatch) ${order.id}`,
         checkoutExpirySecs: order.checkoutExpirySecs,
         finalExpiryDeltaMs: order.deliveryWindowMs,
+        udtTypeScript: order.asset === "TUSD" ? order.udtTypeScript : null,
       });
       order.depositInvoiceAddress = depInv.invoice_address;
       order.depositStatus = "INVOICE_OPEN";
@@ -594,7 +630,104 @@ export class EscrowService {
   }
 
   /**
-   * M7 Public Stats: strictly separates product orders from labelled benchmark/test runs.
+   * Privacy-safe outside-tester measurement:
+   * Stores ZERO identity, ZERO IP address, ZERO user-agent strings.
+   * Never mixed with automated harness runs or product orders.
+   */
+  recordTesterSession({ sessionId, event, path: flowPath = "demo-wallet", browserClass = "other", elapsedMs = null, failureStep = null, feedback = null }) {
+    const sid = String(sessionId || "").trim();
+    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(sid)) {
+      const err = new Error("sessionId must be an 8..64 char anonymous random ID");
+      err.statusCode = 400;
+      throw err;
+    }
+    const allowedEvents = new Set(["start", "complete", "fail", "feedback"]);
+    if (!allowedEvents.has(event)) {
+      const err = new Error("event must be one of: start, complete, fail, feedback");
+      err.statusCode = 400;
+      throw err;
+    }
+    const allowedPaths = new Set(["demo-wallet", "own-wallet", "tusd-hosted", "seller-create"]);
+    const normPath = allowedPaths.has(flowPath) ? flowPath : "demo-wallet";
+    const allowedBrowsers = new Set(["chrome-desktop", "chrome-mobile", "safari-webkit", "firefox", "other"]);
+    const normBrowser = allowedBrowsers.has(browserClass) ? browserClass : "other";
+
+    const existing = this.testerSessions[sid] || {
+      startedAt: new Date().toISOString(),
+      path: normPath,
+      browserClass: normBrowser,
+      status: "started",
+      elapsedMs: null,
+      failureStep: null,
+      feedback: null,
+    };
+
+    if (event === "start") {
+      existing.path = normPath;
+      existing.browserClass = normBrowser;
+    } else if (event === "complete") {
+      existing.status = "completed";
+      if (typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < 3_600_000) {
+        existing.elapsedMs = Math.round(elapsedMs);
+      }
+    } else if (event === "fail") {
+      existing.status = "failed";
+      existing.failureStep = String(failureStep || "unknown").slice(0, 64);
+      if (typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < 3_600_000) {
+        existing.elapsedMs = Math.round(elapsedMs);
+      }
+    } else if (event === "feedback") {
+      const cleaned = String(feedback || "").trim().slice(0, 160);
+      if (cleaned) existing.feedback = cleaned;
+    }
+
+    this.testerSessions[sid] = existing;
+    fs.writeFileSync(this.testersFile, JSON.stringify(this.testerSessions, null, 2));
+    return { ok: true, status: existing.status };
+  }
+
+  getOutsideTesterAggregates() {
+    const list = Object.values(this.testerSessions || {});
+    const started = list.length;
+    const completedList = list.filter((s) => s.status === "completed");
+    const failedList = list.filter((s) => s.status === "failed");
+    const times = completedList
+      .map((s) => s.elapsedMs)
+      .filter((n) => typeof n === "number" && Number.isFinite(n))
+      .sort((a, b) => a - b);
+    const medianTimeMs = times.length ? times[Math.floor((times.length - 1) / 2)] : null;
+    const failuresByStep = {};
+    for (const s of failedList) {
+      const step = s.failureStep || "unknown";
+      failuresByStep[step] = (failuresByStep[step] || 0) + 1;
+    }
+    const byPath = {};
+    const byBrowserClass = {};
+    for (const s of list) {
+      byPath[s.path] = (byPath[s.path] || 0) + 1;
+      byBrowserClass[s.browserClass] = (byBrowserClass[s.browserClass] || 0) + 1;
+    }
+    const recentFeedback = list
+      .filter((s) => s.feedback)
+      .slice(-10)
+      .map((s) => ({ path: s.path, browserClass: s.browserClass, status: s.status, feedback: s.feedback }));
+    return {
+      privacyNote: "Anonymous consented outside-tester metrics only. Zero identity, zero IP storage, never mixed with harness benchmarks.",
+      started,
+      completed: completedList.length,
+      failed: failedList.length,
+      completionRatePct: started > 0 ? +((completedList.length / started) * 100).toFixed(1) : null,
+      medianTimeMs,
+      failuresByStep,
+      byPath,
+      byBrowserClass,
+      recentFeedback,
+    };
+  }
+
+  /**
+   * M7 Public Stats: strictly separates product orders from labelled benchmark/test runs
+   * AND from consented outside-tester aggregates.
    */
   getStats() {
     const allOrders = Object.values(this.orders);
@@ -627,6 +760,7 @@ export class EscrowService {
       totalEvents: this.events.length,
       productOrders: prodSummary,
       benchmarkOrders: summarize(benchmarkList),
+      outsideTesters: this.getOutsideTesterAggregates(),
       latestAnchor: this.latestAnchor,
     };
   }

@@ -12,13 +12,13 @@
 
 | Time Budget | What to Review | Where to Go | What You Will Verify |
 | --- | --- | --- | --- |
-| **2 min** | Executive feasibility & live testnet metrics | [GONOGO.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/GONOGO.md) | 30/30 1-hop browser hold→settle, 30/30 2-hop settle & cancel, xUDT channel hold→settle, 327.9h max hold window. |
-| **3 min** | Core security rules & attacking tests | [INVARIANTS.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/INVARIANTS.md) | Exact enforcement + attacking test for wrong code, missing code, post-cancel settle, staged codes, and expiry. |
-| **3 min** | Market evidence (statistics-first) | [DEMAND.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/DEMAND.md) | Primary-source FTC, NIBSS (Nigeria), UK Finance, and India COD/RTO data + explicit boundaries on what is unproven. |
-| **5 min** | Architecture, threat model & platform findings | [ARCHITECTURE.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/ARCHITECTURE.md), [THREATS.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/THREATS.md), [FINDINGS.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/FINDINGS.md) | Why 1-hop hub-hosted seller + browser WASM works, 14 real `fnn v0.10.1` findings, and honest threat boundaries. |
-| **5 min** | Complete a live testnet escrow unassisted *(M2+ hosted app)* | Hosted App URL *(added at M2)* + [LIMITS.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/LIMITS.md) | Open app → create passkey & browser WASM node (pre-opens 1-hop channel with progress screen + one-click testnet funding) → lock escrow → test wrong code (`Hash mismatch`) → settle with real code `S`. |
-| **5 min** | Reproduce all testnet fixtures locally | `bash scripts/reproduce-all.sh` & `node scripts/m1-attack-pass.mjs` | Re-runs 100-hold reliability, M1 9-check attack pass, and real Chrome WASM tests on CKB Testnet. |
-| **2 min** | Build roadmap & independent demos | [MILESTONES.md](file:///Users/mac/Desktop/Hackathons/ckb%20/docs/MILESTONES.md) | 8 deepening milestones (M1–M8), each independently demoable on live testnet. |
+| **2 min** | Executive feasibility & live testnet metrics | [GONOGO.md](GONOGO.md) | 30/30 1-hop browser hold→settle, 30/30 2-hop settle & cancel, xUDT channel hold→settle, 327.9h max hold window. |
+| **3 min** | Core security rules & attacking tests | [INVARIANTS.md](INVARIANTS.md) | Exact enforcement + attacking test for wrong code, missing code, post-cancel settle, staged codes, and expiry. |
+| **3 min** | Market evidence (statistics-first) | [DEMAND.md](DEMAND.md) | Primary-source FTC, NIBSS (Nigeria), UK Finance, and India COD/RTO data + explicit boundaries on what is unproven. |
+| **5 min** | Architecture, threat model & platform findings | [ARCHITECTURE.md](ARCHITECTURE.md), [THREATS.md](THREATS.md), [FINDINGS.md](FINDINGS.md) | Why 1-hop hub-hosted seller + browser WASM works, 15 real `fnn v0.10.1` findings, and honest threat boundaries. |
+| **5 min** | Complete a live testnet escrow unassisted | `https://carly-escrow.vercel.app/#/how-it-works` + [LIMITS.md](LIMITS.md) | Open app → choose Demo wallet or Own Browser Wallet (WASM + Passkey) → lock escrow → test wrong code (`Hash mismatch`) → settle with real code `S` → verify `#/verify`. |
+| **5 min** | Reproduce all testnet fixtures locally | `bash scripts/reproduce-all.sh` & `node scripts/verify-m6-udt.mjs` | Re-runs 100-hold reliability, M6 `test TUSD` xUDT 30× settle/cancel, and attack passes on CKB Testnet. |
+| **2 min** | Build roadmap & independent demos | [MILESTONES.md](MILESTONES.md) | 8 deepening milestones (M1–M8), each independently demoable on live testnet. |
 
 ---
 
@@ -41,4 +41,21 @@ Every mocked or fallback component is labeled here and in the UI:
 When reviewing the live demo (M1+), verify that **failure is enforced by Fiber, not just UI validation**:
 1. **Wrong Delivery Code:** Enter any code other than `S` → `fnn` rejects `settle_invoice` with `-32000 Hash mismatch`; funds stay `Received` (locked).
 2. **Cancel & Refund:** Seller clicks *Cancel Order* → `cancel_invoice` refunds buyer in ~53–105ms; subsequent `settle_invoice(S)` is rejected with `-32000 Invoice is already cancelled`.
-3. **Unrevealed Code Expiry:** Buyer never reveals `S` → TLC expires after `final_expiry_delta` (protocol minimum 160 min; measured refund time displayed in UX copy) and funds return to buyer.
+3. **Unrevealed Code Expiry:** Buyer never reveals `S` → TLC expires after `final_expiry_delta` (capped at `window + 4h` Fiber reserve; `30/30` 1-hop holds auto-refunded in `262.66–262.69 min` on `400m` cap) and funds return to buyer.
+
+---
+
+## 4. Edges (Claims of Difference, Evidence & Honest Status)
+
+No ahead-claims: every row states what is verified today and what remains unmeasured or out of scope.
+
+| Edge / Claim of Difference | Evidence Link | Measured Result | Status |
+| --- | --- | --- | --- |
+| **Non-custodial buyer-side key & secret custody in a real browser WASM node (`@nervosnetwork/fiber-js@0.10.1`)** | [`fixtures/railway_public_hub_300.json`](../fixtures/railway_public_hub_300.json), [`fixtures/pillar4/railway_cold_starts_10.json`](../fixtures/pillar4/railway_cold_starts_10.json), [`fixtures/m2_attack_pass.json`](../fixtures/m2_attack_pass.json) | `300/300` (`100%`, CI `[98.74%, 100%]`) live browser-WASM holds on public Railway Hub (`150/150` settle + `150/150` cancel); `10/10` (`100%`, CI `[72.25%, 100%]`) cold starts; `0` pre-reveal leaks of `S`. | **VERIFIED** |
+| **Two-sided protection: seller dispatch deposit (`H₁ = sha256(S₁)`, ≤ 20%) + buyer goods hold (`H₂ = sha256(S₂)`)** | [`fixtures/m4_attack_pass.json`](../fixtures/m4_attack_pass.json), [`fixtures/fixes_attack_pass.json`](../fixtures/fixes_attack_pass.json) | `10/10` M4 attack pass + `F1–F4` S₁ client-only secrecy & reuse rejection (`409`); wrong `S₁` rejected (`-32000`), real `S₁` settles deposit while `H₂` stays locked. | **VERIFIED** |
+| **Bounded worst-case auto-refund (`tlc_expiry_limit = window + 4h`) instead of `fnn`'s default 14-day padding** | [`fixtures/pillar3/tlc_expiry_cap_test.json`](../fixtures/pillar3/tlc_expiry_cap_test.json), [`fixtures/pillar3/one_hop_capped_expire_30.json`](../fixtures/pillar3/one_hop_capped_expire_30.json) | `30/30` (`100%`, CI `[88.65%, 100%]`) 1-hop capped holds auto-refunded via `ExpiryTooSoon` in `262.66–262.69 min` (vs. up to `16,480 min` / 11.4 days uncapped). | **VERIFIED** |
+| **M6 stablecoin-priced escrow (`test TUSD` xUDT) with wrong-asset & native-CKB-only rejection** | [`fixtures/m6_tusd_30.json`](../fixtures/m6_tusd_30.json), [`scripts/verify-m6-udt.mjs`](../scripts/verify-m6-udt.mjs) | `5/5` M6 attack pass (`WRONG_ASSET`, native-CKB-only rejected with `max outbound liquidity 0`, `Hash mismatch`); `30/30` settle (`p50 43 ms`) + `30/30` cancel (`p50 1 ms`), CI `[88.65%, 100%]` on local CKB Testnet `fnn v0.10.1`. | **PARTIAL** *(Verified on local CKB Testnet `fnn` hosted path; public Railway Hub & browser WASM own-wallet xUDT channel not yet provisioned)* |
+| **Tamper-evident public log anchored to CKB Testnet L1 (`#/verify`)** | [`fixtures/m7_attack_pass.json`](../fixtures/m7_attack_pass.json), [`fixtures/fixes_attack_pass.json`](../fixtures/fixes_attack_pass.json) | `4/4` M7 pass + `F6/F7` live CKB Testnet anchor `ANCHOR MATCH` and `Tamper Test` → `CHAIN_BROKEN` + `ANCHOR_MISMATCH`; `0` capability token leaks. | **VERIFIED** |
+| **Plain-language dispatch-slip UX (0 protocol jargon on buyer & seller main screens, WhatsApp OG card, 390 px Chrome + WebKit)** | [`web/index.html`](../web/index.html), [`web/main.js`](../web/main.js), [`docs/DESIGN.md`](DESIGN.md) | `0` banned protocol words (`channel`, `hold invoice`, `CKB`, `Fiber`) on `#/`, `#/pay/:id`, and `#/seller/:id` main slip; `0 px` overflow at `390 px` in Chrome & WebKit; `1200×630` `/og-carly.png` WhatsApp preview card. | **VERIFIED** |
+| **Privacy-safe outside-tester measurement (consented, zero IP/identity, separated from harness)** | [`server/index.mjs`](../server/index.mjs), `GET /api/stats` (`outsideTesters`), `#/benchmarks` | Consent bar + `POST /api/tester-sessions` + separate aggregate display live; `0` outside testers logged yet (never invented). | **VERIFIED (Instrumentation) / PENDING (Real tester sample n=0)** |
+| **Multi-milestone staged escrow (M5) & embeddable widget (M8)** | [`docs/MILESTONES.md`](MILESTONES.md) | Two-stage deposit + goods (`H₁` + `H₂`) is live; arbitrary N-milestone M5 and `<script>` M8 widget are post-hackathon roadmap. | **NOT CLAIMED / ROADMAP** |

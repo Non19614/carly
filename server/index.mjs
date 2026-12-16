@@ -161,6 +161,9 @@ function loadBenchmarkFixtures() {
   return {
     label: "[BENCHMARK / TESTNET HARNESS DATA — SEPARATED FROM PRODUCT ORDERS]",
     run300Harness: readJson("fixtures/pillar3/run100_summary.json"),
+    railwayPublicHub300: readJson("fixtures/railway_public_hub_300.json")?.summary || null,
+    oneHopCappedExpire30: readJson("fixtures/pillar3/one_hop_capped_expire_30.json"),
+    m6Tusd30: readJson("fixtures/m6_tusd_30.json"),
     tlcExpiryCapTest: readJson("fixtures/pillar3/tlc_expiry_cap_test.json"),
     browserOneHop30: readJson("fixtures/pillar4/one_hop_hold_30.json"),
     railwayColdStarts10: readJson("fixtures/pillar4/railway_cold_starts_10.json"),
@@ -594,7 +597,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && p === "/api/benchmarks") {
-      return sendJson(res, 200, loadBenchmarkFixtures());
+      return sendJson(res, 200, {
+        ...loadBenchmarkFixtures(),
+        outsideTesters: escrowService.getOutsideTesterAggregates(),
+      });
+    }
+
+    if (req.method === "POST" && p === "/api/tester-sessions") {
+      const body = await readJsonBody(req);
+      // Privacy-safe: IP is NEVER passed or persisted into tester session records
+      const result = escrowService.recordTesterSession(body);
+      return sendJson(res, 201, result);
     }
 
     if (req.method === "POST" && p === "/api/anchor") {

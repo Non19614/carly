@@ -12,11 +12,13 @@
 
 ---
 
-## 2. Hosted Live URLs (Verified on Railway)
-- **Live Web App (HTTPS + `COOP: same-origin` / `COEP: require-corp`):** `https://app-production-cad57e53.up.railway.app`
-- **Public Verification Log (In-Browser SHA-256 Chain + CKB Anchor Check):** `https://app-production-cad57e53.up.railway.app/#/verify`
-- **Labelled Testnet Harness Benchmarks Page:** `https://app-production-cad57e53.up.railway.app/#/benchmarks`
-- **Fallback Replay Mode (when Hub is unreachable):** `https://app-production-cad57e53.up.railway.app/#/replay`
+## 2. Hosted Live URLs (Verified on Vercel + Railway)
+- **Live Web App (Vercel — HTTPS + `COOP: same-origin` / `COEP: require-corp`):** `https://carly-escrow.vercel.app`
+- **Live API + Hub App (Railway):** `https://app-production-cad57e53.up.railway.app`
+- **Unified Judges & Protocol Dashboard (`#/how-it-works` / `#/judges`):** `https://carly-escrow.vercel.app/#/how-it-works`
+- **Public Verification Log (`#/verify`):** `https://carly-escrow.vercel.app/#/verify`
+- **Labelled Testnet Harness & Outside Testers (`#/benchmarks`):** `https://carly-escrow.vercel.app/#/benchmarks`
+- **Fallback Replay Mode (`#/replay`):** `https://carly-escrow.vercel.app/#/replay`
 - **Public Hub WSS P2P Endpoint (port `8238` only; RPC private + Bearer auth):** `https://hub-production-cd367ca1.up.railway.app`
 
 ---
@@ -77,9 +79,9 @@
 
 ---
 
-## 8. Team & AI Tooling Allowance Claim
+## 8. Team & AI Tooling Allowance
 - **Team:** **Emmanuel Olagbemisoye (Odun)** — solo builder, Lagos, Nigeria.
-- **AI Tooling Allowance Claim:** Per the *Show Me the Use Case: Fiber Network Product Hackathon* (CKBoost / Nervos) guidelines — under which successful submissions may claim **up to \$20** as an AI tooling allowance to help offset costs of AI developer tools, coding assistants, or model APIs used during the sprint — Emmanuel Olagbemisoye (Odun) is claiming the **up to \$20 AI tooling allowance** upon successful submission (receipts/billing proof attached in the CKBoost submission form). AI coding assistants (Antigravity / Gemini) were used for scaffolding, test harness generation, security hardening, and documentation auditing; all protocol behavior, CKB Testnet transactions, Fiber hold-invoice timings, and attack passes were executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
+- **AI Tooling Allowance:** Per the *Show Me the Use Case: Fiber Network Product Hackathon* page: *"Successful submissions can claim up to \$20 as an AI tooling allowance."* AI coding assistants (Antigravity / Gemini) were used during development; all protocol checks, CKB Testnet transactions, Fiber hold-invoice runs, and attack passes were executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
 
 ---
 
@@ -90,7 +92,7 @@
 | **All public links open logged out** | **PASS** | `200 OK` logged out on `/`, `/api/health`, `/api/stats`, `/api/benchmarks`, `/api/verify-log`, `/api/replay`; `0` broken relative links and `0` `file:///` links in `README.md`, `SUBMISSION.md`, `LIMITS.md`, `INVARIANTS.md`, `GTM.md`. |
 | **Fresh-clone README steps** | **PASS** | Tested in clean `/tmp/carly-fresh-clone`: `npm ci && npm run build` succeeded in `817 ms`; `npm start` booted `/api/health` cleanly (`ok: true`, automatic `[REPLAY MODE]` fallback when no local `fnn` node is running). |
 | **Secret scan of full git history** | **PASS** | Scanned all commits (`git log --all --stat` + full diff regex scan): `0` private keys, `0` `.key`/`.env` files, `0` Railway/Hub/Bearer tokens committed. `.gitignore` excludes `.env*`, `*.key`, `nodes/`, `data/`, `**/fiber/sk`. |
-| **Public repo or judge access** | **ACTION REQUIRED** | No `git remote` is configured yet (`git remote -v` empty) and local M4/M7/final-cycle changes are uncommitted. Push to GitHub (public or private repo with CKBoost judge access) before submitting. |
+| **Private repo pushed (`Non19614/carly`)** | **PASS (Invite judges)** | Pushed privately to `https://github.com/Non19614/carly`. Add hackathon judge GitHub handles as **Read** collaborators in Settings → Collaborators before judging opens. |
 | **Demo video (≤ 3 min, wallet flow shown)** | **ACTION REQUIRED** | Record ≤ 3-minute walkthrough following Section 7 script on `https://app-production-cad57e53.up.railway.app` (showing `[DEMO HOSTED BUYER NODE]` lock + switch to Own Browser Node WASM + dispatch `S₁` + wrong-code reject + settle `S₂` + `#/verify` anchor tamper test). |
 | **Railway trial credit remaining** | **PASS** | `\$4.4427` remaining of `\$5.00` (`\$0.5573` used, `11.1%` as of `2026-12-16`; daily cron active; stop warning at `<= \$1.50`). |
 | **Hub uptime & volume headroom** | **PASS** | `hubOnline: true`, `watchdogOkRatePct: 100%`, `readyChannels: 13`, Hub `/data` volume `156.67 / 433.25 MB` (`36.16%`, alert threshold `70%`). |

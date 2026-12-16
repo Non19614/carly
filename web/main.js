@@ -8,6 +8,81 @@ const healthPill = document.getElementById("health-pill");
 
 const BASE32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+function detectBrowserClass() {
+  const ua = navigator.userAgent || "";
+  const isMobile = /Mobi|Android|iPhone|iPad/i.test(ua);
+  if (/Firefox/i.test(ua)) return "firefox";
+  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) return "safari-webkit";
+  if (/Chrome|Chromium/i.test(ua)) return isMobile ? "chrome-mobile" : "chrome-desktop";
+  return "other";
+}
+
+function getTesterConsent() {
+  return localStorage.getItem("carly_tester_consent"); // "allow" | "skip" | null
+}
+
+function getTesterSessionId() {
+  let sid = sessionStorage.getItem("carly_tester_sid");
+  if (!sid) {
+    sid = "tst_" + bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
+    sessionStorage.setItem("carly_tester_sid", sid);
+    sessionStorage.setItem("carly_tester_t0", String(Date.now()));
+  }
+  return sid;
+}
+
+function logTesterEvent(event, extra = {}) {
+  if (getTesterConsent() !== "allow") return;
+  const sessionId = getTesterSessionId();
+  const t0 = Number(sessionStorage.getItem("carly_tester_t0") || Date.now());
+  const elapsedMs = Date.now() - t0;
+  fetch("/api/tester-sessions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId,
+      event,
+      browserClass: detectBrowserClass(),
+      elapsedMs,
+      ...extra,
+    }),
+  }).catch(() => {});
+}
+
+function renderOutsideTestersCard(ot) {
+  if (!ot) return "";
+  const failEntries = Object.entries(ot.failuresByStep || {});
+  return `
+    <div class="card" id="outside-testers-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h2 style="margin:0;">Outside Testers (Anonymous, Consented)</h2>
+        <span class="pill pill-info">SEPARATED FROM HARNESS</span>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:13.5px;">${ot.privacyNote}</p>
+      <div class="stat-strip" style="margin-bottom:14px;">
+        <div class="metric-box">
+          <div class="metric-val">${ot.started}</div>
+          <div class="metric-label">consented sessions started</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val">${ot.completed}${ot.completionRatePct !== null ? ` (${ot.completionRatePct}%)` : ""}</div>
+          <div class="metric-label">completed end-to-end</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val">${ot.medianTimeMs !== null ? `${(ot.medianTimeMs / 1000).toFixed(1)}s` : "—"}</div>
+          <div class="metric-label">median time to complete</div>
+        </div>
+      </div>
+      <div class="kv"><span>Failures by step</span><span>${failEntries.length ? failEntries.map(([k, v]) => `<code>${k}: ${v}</code>`).join(" · ") : "None recorded (0)"}</span></div>
+      ${
+        (ot.recentFeedback || []).length
+          ? `<div style="margin-top:10px;"><strong style="font-size:13px;">Optional 1-line tester notes:</strong>${ot.recentFeedback.map((f) => `<div class="kv"><span>${f.path} · ${f.browserClass}</span><span>"${f.feedback}"</span></div>`).join("")}</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
 let healthCache = null;
 let wasmFiber = null;
 let wasmNodeInfo = null;
@@ -863,23 +938,32 @@ async function renderCreateView() {
             </div>
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:10px;">
-                <label>Amount (Testnet CKB)</label>
+                <label>Pricing asset</label>
+                <select name="asset">
+                  <option value="CKB" selected>Testnet CKB</option>
+                  <option value="TUSD">test TUSD (testnet stable xUDT)</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:10px;">
+                <label>Amount</label>
                 <input name="amountCkb" type="number" step="0.1" min="1" max="400" value="10" required />
               </div>
+            </div>
+            <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:10px;">
                 <label>Dispatch fee (≤ 20%)</label>
                 <input name="depositCkb" type="number" step="0.1" min="0" max="80" value="1" required />
               </div>
-            </div>
-            <div class="field" style="margin-bottom:10px;">
-              <label>Delivery window</label>
-              <select name="deliveryWindowMs">
-                <option value="${3 * 3600 * 1000}">3 hours · Express Lagos</option>
-                <option value="${12 * 3600 * 1000}" selected>12 hours · Same-Day Lagos</option>
-                <option value="${24 * 3600 * 1000}">24 hours · Next-Day</option>
-                <option value="${72 * 3600 * 1000}">72 hours · Interstate</option>
-                <option value="${168 * 3600 * 1000}">7 days</option>
-              </select>
+              <div class="field" style="margin-bottom:10px;">
+                <label>Delivery window</label>
+                <select name="deliveryWindowMs">
+                  <option value="${3 * 3600 * 1000}">3 hours · Express</option>
+                  <option value="${12 * 3600 * 1000}" selected>12 hours · Same-Day</option>
+                  <option value="${24 * 3600 * 1000}">24 hours · Next-Day</option>
+                  <option value="${72 * 3600 * 1000}">72 hours · Interstate</option>
+                  <option value="${168 * 3600 * 1000}">7 days</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -912,11 +996,15 @@ async function renderCreateView() {
           s1Hex = "0x" + bytesToHex(rawS1);
           depositPaymentHash = "0x" + bytesToHex(await sha256Bytes(rawS1));
         }
+        const selectedAsset = fd.get("asset") || "CKB";
         const { order, sellerToken } = await api("POST", "/api/orders", {
           sellerHandle: fd.get("sellerHandle"),
           itemName: fd.get("itemName"),
+          asset: selectedAsset,
           amountCkb: Number(fd.get("amountCkb")),
           depositCkb,
+          amountTusd: selectedAsset === "TUSD" ? Number(fd.get("amountCkb")) : null,
+          depositTusd: selectedAsset === "TUSD" ? depositCkb : 0,
           depositPaymentHash,
           deliveryWindowMs: Number(fd.get("deliveryWindowMs")),
         });
@@ -1042,10 +1130,22 @@ async function renderBuyerView(orderId) {
       const backBtn = document.getElementById("btn-back-to-slip");
       if (backBtn) backBtn.onclick = () => { walletMode = "hosted-demo"; buyerStep = "pay"; render(); };
     } else if (!isLockedOrDone) {
+      const consent = getTesterConsent();
+      const consentBar =
+        consent === null
+          ? `<div id="tester-consent-bar" style="background:var(--surface);border-radius:var(--radius-control);padding:10px 12px;margin-bottom:14px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+               <span class="muted">Outside tester? Share anonymous timing only (no name, no IP).</span>
+               <span style="display:flex;gap:8px;">
+                 <button id="btn-consent-allow" type="button" style="border:none;background:var(--ink);color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Allow</button>
+                 <button id="btn-consent-skip" type="button" style="border:none;background:none;color:var(--ink-muted);padding:4px 6px;font-size:12px;cursor:pointer;">Skip</button>
+               </span>
+             </div>`
+          : "";
       // Calm, un-busy single-screen buyer checkout (Draw /checkout & /portfolio restraint)
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+          ${consentBar}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
             <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
@@ -1176,6 +1276,14 @@ async function renderBuyerView(orderId) {
           <div class="code-box" style="opacity:0.55;margin-bottom:20px;">${secret.deliveryCode}</div>
 
           <a class="btn btn-primary btn-full" href="#/">Start another test order</a>
+          ${
+            getTesterConsent() === "allow"
+              ? `<div style="display:flex;gap:6px;margin-top:10px;">
+                   <input id="tester-fb-input" maxlength="160" placeholder="Optional 1-line feedback..." style="flex:1;min-height:40px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:8px;font-size:13px;" />
+                   <button id="btn-tester-fb" class="btn" type="button" style="min-height:40px;padding:6px 12px;">Send</button>
+                 </div>`
+              : ""
+          }
           <div class="inline-actions" style="margin-top:8px;">
             <a href="#/seller/${order.id}">View seller receipt</a>
             <a href="#/how-it-works">How it works</a>
@@ -1185,6 +1293,31 @@ async function renderBuyerView(orderId) {
     }
 
     // Wire events
+    const btnAllow = document.getElementById("btn-consent-allow");
+    const btnSkip = document.getElementById("btn-consent-skip");
+    if (btnAllow) {
+      btnAllow.onclick = () => {
+        localStorage.setItem("carly_tester_consent", "allow");
+        logTesterEvent("start", { path: order.asset === "TUSD" ? "tusd-hosted" : "demo-wallet" });
+        render();
+      };
+    }
+    if (btnSkip) {
+      btnSkip.onclick = () => {
+        localStorage.setItem("carly_tester_consent", "skip");
+        render();
+      };
+    }
+    const btnFb = document.getElementById("btn-tester-fb");
+    if (btnFb) {
+      btnFb.onclick = () => {
+        const val = document.getElementById("tester-fb-input")?.value?.trim();
+        if (!val) return;
+        logTesterEvent("feedback", { feedback: val });
+        btnFb.textContent = "Sent";
+        btnFb.disabled = true;
+      };
+    }
     const tabBrowser = document.getElementById("tab-browser");
     const tabDemo = document.getElementById("tab-demo");
     if (tabBrowser) {
@@ -1260,9 +1393,11 @@ async function renderBuyerView(orderId) {
           const { buyerToken } = await api("POST", `/api/orders/${order.id}/invoice`, { paymentHash: secret.paymentHashHex });
           if (buyerToken) saveBuyerToken(order.id, buyerToken);
           const { order: locked } = await api("POST", `/api/orders/${order.id}/demo-buyer-pay`);
+          logTesterEvent("complete", { path: order.asset === "TUSD" ? "tusd-hosted" : "demo-wallet" });
           Object.assign(order, locked);
           render();
         } catch (err) {
+          logTesterEvent("fail", { path: order.asset === "TUSD" ? "tusd-hosted" : "demo-wallet", failureStep: "demo-lock" });
           stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
           btnPayDemo.disabled = false;
         }
@@ -1430,7 +1565,7 @@ async function renderSellerView(orderId, urlToken = "") {
                 ${
                   order.depositStatus === "LOCKED" && sellerAuthorized
                     ? `<div class="inline-actions" style="justify-content:flex-start;margin-top:2px;">
-                         <button id="btn-dispatch" type="button" style="color:var(--ink);font-weight:600;">Mark dispatched &amp; claim fee (${order.depositCkb} CKB) →</button>
+                         <button id="btn-dispatch" type="button" style="color:var(--ink);font-weight:600;">Mark dispatched &amp; claim fee (₦${depositNgn.toLocaleString()}) →</button>
                        </div>
                        <div id="dispatch-feedback"></div>`
                     : ""
@@ -1969,6 +2104,7 @@ async function renderBenchmarksView() {
         <a class="btn" href="#/">Back to Dispatch Slip</a>
       </div>
     </div>
+    ${renderOutsideTestersCard(b.outsideTesters)}
   </div>`;
 }
 
@@ -2130,8 +2266,9 @@ async function renderHowItWorksView(initialTab = null) {
               </tbody>
             </table>
           </div>
-          <div class="kv"><span>Security Attack Passes (M1 / M2 / Auth / M4 / M7)</span><span><code>9/9</code> · <code>7/7</code> · <code>8/8</code> · <code>10/10</code> · <code>4/4</code> PASS</span></div>
+          <div class="kv"><span>Security Attack Passes (M1 / M2 / Auth / M4 / M6 / M7)</span><span><code>9/9</code> · <code>7/7</code> · <code>8/8</code> · <code>10/10</code> · <code>5/5</code> · <code>4/4</code> PASS</span></div>
         </div>
+        ${renderOutsideTestersCard(stats?.outsideTesters || bench?.outsideTesters)}
         ${renderCountersCard()}
       `;
     } else {

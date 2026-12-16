@@ -10,6 +10,15 @@ export const DEFAULT_FINAL_EXPIRY_DELTA_MS = 12 * 60 * 60 * 1000; // 12 hours (s
 export const DEFAULT_CHECKOUT_EXPIRY_SECS = 15 * 60; // 15 min checkout link window (unpaid only)
 
 export const SHANNONS_PER_CKB = 100_000_000n;
+export const TEST_TUSD_DECIMALS = 6;
+export const TEST_TUSD_BASE_UNITS = 1_000_000n;
+
+// Live CKB Testnet xUDT ("test TUSD") minted in fixtures/pillar1/1c_udt_mint.json
+export const TEST_TUSD_UDT_SCRIPT = Object.freeze({
+  code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+  hash_type: "type",
+  args: "0xb1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000",
+});
 
 // [MOCKED] Indicative display rates ONLY — real NGN settlement requires a licensed Nigerian off-ramp partner.
 export const MOCK_FX = Object.freeze({
