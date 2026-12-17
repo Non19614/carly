@@ -163,7 +163,7 @@ What still doesn't work, in plain words:
 - It's testnet only. I haven't run real money through it.
 - A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
 - Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float. L1 withdrawal supports native `test CKB` orders only — a seller paid in `test TUSD` cannot yet withdraw it to an external wallet; settled `test TUSD` stays on the hub in this demo.
-- No real Lagos vendor has used Carly yet. Outside testing so far is limited to two unverified Discord testers ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
+- No real Lagos vendor has used Carly yet. Outside testing so far is limited to five unverified Discord testers and one unguided friend walkthrough ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
 
 Live CKB Testnet results (each linked once below):
 
