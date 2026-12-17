@@ -51,7 +51,7 @@ Everything below works logged out on the live CKB Testnet deployment.
 | What to try | Link or command | Time |
 | :--- | :--- | :---: |
 | Buyer path: lock a test slip and get a QR + delivery code | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
-| Stablecoin path (`test TUSD` xUDT): create, lock & settle or cancel | [Create a link ↗](https://carly-five.vercel.app/#/create) → select **test TUSD (xUDT)** | 20 s |
+| Stablecoin path (`test TUSD` xUDT): create, lock & settle or cancel | [Create a link ↗](https://carly-five.vercel.app/#/create) → select **test TUSD (xUDT)** → **Open buyer slip →** → Lock | 20 s |
 | Seller local check + wrong-code proof on Fiber (`Hash mismatch`) | Open **Seller view →** → enter fake code or **Judge proof** | 15 s |
 | Public `/verify` tamper test: break the SHA-256 chain & L1 anchor | [Open /verify ↗](https://carly-five.vercel.app/#/verify) → **Tamper Test** | 15 s |
 | Run with a real local `fnn v0.10.1` node from a fresh checkout | `bash scripts/run-local-fnn.sh --check` | 20 s |
