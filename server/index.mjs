@@ -271,10 +271,11 @@ function resolveHubWsMultiaddr(nodeInfo) {
   if (HUB_WS_DOMAIN && peerId) {
     return `/dns4/${HUB_WS_DOMAIN}/tcp/443/wss/p2p/${peerId}`;
   }
+  const wsPort = process.env.CARLY_LOCAL_WS_PORT || "8238";
   if (peerId) {
-    return `/ip4/127.0.0.1/tcp/8238/ws/p2p/${peerId}`;
+    return `/ip4/127.0.0.1/tcp/${wsPort}/ws/p2p/${peerId}`;
   }
-  return "/ip4/127.0.0.1/tcp/8238/ws/p2p/QmW8rimpbyX5JytEv9FwYCeyU8fvUkgZDCULf69E7XiQCG";
+  return `/ip4/127.0.0.1/tcp/${wsPort}/ws/p2p/QmW8rimpbyX5JytEv9FwYCeyU8fvUkgZDCULf69E7XiQCG`;
 }
 
 const MIME_TYPES = {

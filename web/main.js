@@ -1252,7 +1252,12 @@ async function renderBuyerView(orderId) {
   const qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
   const qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
   // Step-by-step buyer flow: "setup" | "pay" | "recover" (show-again code recovery screen)
-  let buyerStep = "pay";
+  // On a single-node local run (demoHostedBuyerAvailable === false), default straight to Own browser wallet.
+  const demoAvailable = healthCache?.demoHostedBuyerAvailable !== false;
+  if (!demoAvailable && walletMode === "hosted-demo") {
+    walletMode = "browser";
+  }
+  let buyerStep = !demoAvailable && !wasmReadyChannel ? "setup" : "pay";
 
   const render = () => {
     const isDispatched = order.status === "LOCKED" && order.depositStatus === "SETTLED";
