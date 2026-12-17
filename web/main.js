@@ -1414,15 +1414,18 @@ async function renderBuyerView(orderId) {
             wasmReadyChannel
               ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ${amtLabel}</button>`
               : isSettingUp
-                ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Keep setting up in background &amp; lock now</button>
-                   <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip instantly with the demo wallet while your own wallet finishes confirming.</p>`
+                ? demoAvailable
+                  ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Keep setting up in background &amp; lock now</button>
+                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip instantly with the demo wallet while your own wallet finishes confirming.</p>`
+                  : `<button class="btn btn-primary btn-full" type="button" disabled>Setting up your own browser wallet...</button>
+                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Single-node local mode: waiting for your own browser channel to confirm (~90s first time; ~2s after).</p>`
                 : `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button">${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>`
           }
           <div id="pay-status"></div>
         </div>
       `);
       const backBtn = document.getElementById("btn-back-to-slip");
-      if (backBtn) backBtn.onclick = () => { walletMode = "hosted-demo"; buyerStep = "pay"; render(); };
+      if (backBtn) backBtn.onclick = () => { if (demoAvailable) { walletMode = "hosted-demo"; buyerStep = "pay"; render(); } else { location.hash = "#/"; } };
       const bgDemoBtn = document.getElementById("btn-bg-demo-lock");
       if (bgDemoBtn) {
         bgDemoBtn.onclick = async () => {
