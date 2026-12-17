@@ -149,7 +149,7 @@ npm ci && npm run lint && npm test && npm run build && npm start
 
 ## Team, Roadmap & AI Disclosure
 
-- **Team:** **Emmanuel Olagbemisoye (Odun)** — solo builder, Lagos, Nigeria.
+- **Team:** **Emmanuel Olagbemisoye (Odun)** — Software Developer (Lagos, Nigeria) · **Ajose Joshua** — Project Manager · **Echo** — Product Manager (Guangzhou, China).
 - **Next (not built):** Closed 10–20 Lagos vendor pilot → licensed third-party crypto-to-NGN off-ramp API → Fiber `v0.11` trampoline routing/LSP → embeddable bio widget ([`docs/ROADMAP.md`](docs/ROADMAP.md)).
 - **Provenance & AI allowance:** I studied `capybara` and `draw` for layout rhythm only (`0` reused files across all Carly source files). Per the *Show Me the Use Case* hackathon rules (up to \$20 AI tooling allowance), I used Antigravity / Gemini for scaffolding, test harnesses, hardening, and doc audits, and verified every protocol behavior, L1 transaction, and attack pass live on `fnn v0.10.1` and CKB Testnet.
 - **Full evidence & deeper docs:** [`docs/EVIDENCE.md`](docs/EVIDENCE.md) · [`docs/INVARIANTS.md`](docs/INVARIANTS.md) · [`docs/LIMITS.md`](docs/LIMITS.md) · [`docs/THREATS.md`](docs/THREATS.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`docs/JUDGES.md`](docs/JUDGES.md)

@@ -80,7 +80,10 @@
 ---
 
 ## 8. Team & AI Tooling Allowance
-- **Team:** **Emmanuel Olagbemisoye (Odun)** — solo builder, Lagos, Nigeria.
+- **Team:**
+  - **Emmanuel Olagbemisoye (Odun)** — Software Developer, Lagos, Nigeria
+  - **Ajose Joshua** — Project Manager
+  - **Echo** — Product Manager, Guangzhou, China
 - **AI Tooling Allowance:** Per the *Show Me the Use Case: Fiber Network Product Hackathon* page: *"Successful submissions can claim up to \$20 as an AI tooling allowance."* AI coding assistants (Antigravity / Gemini) were used during development; all protocol checks, CKB Testnet transactions, Fiber hold-invoice runs, and attack passes were executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
 
 ---
