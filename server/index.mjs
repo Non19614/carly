@@ -37,7 +37,7 @@ const PAYOUT_SALT = process.env.CARLY_PAYOUT_SALT || (fs.existsSync("nodes/payou
 // Fixed upstream CKB testnet RPC + strict allowlist & caps
 const FIXED_CKB_RPC_URL = "https://testnet.ckbapp.dev/";
 const MAX_CKB_RPC_BYTES = 64 * 1024; // 64 KB
-const CKB_RPC_RPM_PER_IP = Number(process.env.CARLY_CKB_RPC_RPM || 600);
+const CKB_RPC_RPM_PER_IP = Number(process.env.CARLY_CKB_RPC_RPM || 3000);
 const ALLOWED_CKB_RPC_METHODS = new Set([
   "get_tip",
   "get_indexer_tip",
@@ -563,7 +563,8 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "POST" && p === "/api/ckb-rpc") {
       const ds = getDailyState();
-      const rpcLimit = checkRateLimit(ip, "ckb-rpc", CKB_RPC_RPM_PER_IP, 60_000);
+      const isLoopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+      const rpcLimit = isLoopback ? { allowed: true } : checkRateLimit(ip, "ckb-rpc", CKB_RPC_RPM_PER_IP, 60_000);
       if (!rpcLimit.allowed) {
         ds.ckbRpcBlocked += 1;
         return sendJson(
