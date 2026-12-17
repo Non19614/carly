@@ -26,7 +26,7 @@
 ## 3. Fee Model (Fiber Micro-Fee Economics)
 
 - **Zero fee on cancelled / expired holds:** Cancelled Fiber hold invoices unwind off-chain in `<100 ms` with **0 L1 gas** and **0 settlement fee**.
-- **Settled escrow fee (target production model):** **0.5%–1.0%** of settled goods value (capped per order), collected as a tiny Fiber routing/settlement fee only when `GOODS_HOLD_SETTLED` completes — substantially below traditional escrow/marketplace fees (2.5%–5%+) because Fiber off-chain settlement has near-zero marginal cost.
+- **Settled escrow fee (target production model, planned — not yet in code):** **0.5%–1.0%** of settled goods value (capped per order), collected as a tiny Fiber routing/settlement fee only when `GOODS_HOLD_SETTLED` completes (before off-ramp costs, which are not yet known).
 - **No chargeback overhead:** Because Fiber settlement is cryptographically final upon buyer reveal of `S₂`, Carly does not carry card-network chargeback reserves.
 
 ### Worked Unit-Economics Example (One Vendor, Monthly — Illustration)
@@ -40,8 +40,8 @@
 | Failed COD / ghost-order rate without deposit | **20%** (`8` failed orders/mo) | **India COD return benchmark (20%–30%) used as a proxy** ([`docs/DEMAND.md`](DEMAND.md)) |
 | Monthly wasted dispatch cost under plain COD | **₦32,000 / month** (`8 × ₦4,000`) | Calculated (`1.6%` of GMV lost to rider fees alone) |
 | Carly planned fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | **Planned — not yet in code** (`0%` on testnet); **before off-ramp costs (converting stablecoin to naira), which are not yet known** |
-| Card/bank payment gateway alternative (typical ~1.5%–3.5%) | **₦24,000–₦56,000 / month** | `[ASSUMPTION]` Category range for card/bank gateways (no delivery-gated escrow) |
-| Traditional custodial escrow service (typical ~2.5%–5.0%) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range for custodial escrow platforms |
+| Nigerian card/bank gateway reference — [Paystack Nigeria local pricing](https://support.paystack.com/en/articles/2130306) (`1.5% + ₦100`, capped at `₦2,000`) | **₦27,200 / month** (`32 × ₦850`) | **Published pricing** ([Paystack Help Center](https://support.paystack.com/en/articles/2130306), verified HTTP 200; payment gateway only, no delivery-gated escrow) |
+| Custodial escrow service (`2.5%–5.0%` category range) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range only — no single published Nigerian social-commerce escrow schedule cited |
 
 *Key takeaway (illustration only, not live mainnet data):* Assuming the dispatch deposit covers rider costs on failed orders, even if it only prevents half of failed COD no-shows (`4` saved dispatches = `₦16,000` saved), the vendor comes out ahead after paying `₦8,000` in planned settled fees (before off-ramp costs, which are not yet known) — and pays `₦0` to Carly on cancelled or expired orders.
 
