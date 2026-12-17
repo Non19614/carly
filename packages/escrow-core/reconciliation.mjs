@@ -115,7 +115,7 @@ export function buildFinancialReconciliation({
       const isLegacyZeroFee =
         order.platformFeeBps === 0 ||
         (order.platformFeeBps === undefined &&
-          order.platformFeeShannons === undefined &&
+          (order.platformFeeShannons === undefined || String(order.platformFeeShannons) === "0") &&
           linkedPayout &&
           String(linkedPayout.platformFeeShannons || "0") === "0");
 
