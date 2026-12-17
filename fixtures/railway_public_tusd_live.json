@@ -1,0 +1,46 @@
+{
+  "testedAt": "2026-12-17T07:46:34.538Z",
+  "target": "https://carly-five.vercel.app",
+  "checks": {
+    "tusdLock": {
+      "pass": true,
+      "orderId": "ord_f3c3f4cdcda4f8c4b871850c925c0b3a",
+      "status": "LOCKED",
+      "depositStatus": "LOCKED",
+      "lockMs": 581
+    },
+    "tusdWrongCodeRejected": {
+      "pass": true,
+      "status": 422,
+      "error": "Hash mismatch"
+    },
+    "tusdDispatchDeposit": {
+      "pass": true,
+      "depositStatus": "SETTLED",
+      "depositSettleMs": 608
+    },
+    "tusdSettle": {
+      "pass": true,
+      "status": "SETTLED",
+      "settleMs": 118
+    },
+    "tusdCancelRefund": {
+      "pass": true,
+      "orderId": "ord_cd86c0901fa8c8834dea8a76b5988d30",
+      "status": "CANCELLED",
+      "cancelMs": 42
+    },
+    "wrongAssetRejected": {
+      "pass": true,
+      "status": 400,
+      "error": "WRONG_ASSET: Supplied udtTypeScript does not match whitelisted test TUSD xUDT script."
+    }
+  },
+  "postTestTusdLiquidity": {
+    "readyChannels": 1,
+    "localTusd": 4950,
+    "remoteTusd": 50,
+    "pendingTlcs": 1
+  },
+  "allPassed": true
+}

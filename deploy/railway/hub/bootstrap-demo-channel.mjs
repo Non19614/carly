@@ -53,16 +53,21 @@ async function main() {
     return;
   }
 
-  // Connect demo-buyer -> hub over loopback TCP
-  const hubAddr = (hubInfo.addresses || []).find((a) => a.includes("/p2p/"));
-  if (!hubAddr) {
-    console.log("[bootstrap] Hub has no p2p address yet; skipping demo channel.");
-    return;
+  // Connect demo-buyer -> hub over loopback TCP (wait up to 20s for hub p2p address)
+  let hubAddr = (hubInfo.addresses || []).find((a) => a.includes("/p2p/"));
+  for (let i = 0; i < 10 && !hubAddr; i++) {
+    await sleep(2000);
+    const refreshed = await rpc(HUB_RPC, "node_info").catch(() => null);
+    hubAddr = (refreshed?.addresses || []).find((a) => a.includes("/p2p/"));
   }
-  const peerId = hubAddr.split("/p2p/")[1];
-  const localHubMultiaddr = `/ip4/127.0.0.1/tcp/8238/p2p/${peerId}`;
-  await rpc(BUYER_RPC, "connect_peer", [{ address: localHubMultiaddr, save: true }]).catch(() => {});
-  console.log("[bootstrap] Connected demo-buyer -> hub:", localHubMultiaddr);
+  if (hubAddr) {
+    const peerId = hubAddr.split("/p2p/")[1];
+    const localHubMultiaddr = `/ip4/127.0.0.1/tcp/8238/p2p/${peerId}`;
+    await rpc(BUYER_RPC, "connect_peer", [{ address: localHubMultiaddr, save: true }]).catch(() => {});
+    console.log("[bootstrap] Connected demo-buyer -> hub:", localHubMultiaddr);
+  } else {
+    console.log("[bootstrap] Hub addresses not yet reported; continuing with saved peer connection...");
+  }
 
   if (!hasCkbChannel) {
     for (let attempt = 1; attempt <= 20; attempt++) {

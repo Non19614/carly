@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; L1 ANCHOR</sub>
+  <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; XUDT STABLECOIN &nbsp; / &nbsp; L1 ANCHOR</sub>
 </p>
 
 <p align="center">
@@ -140,7 +140,7 @@ flowchart LR
 | **Capped `tlc_expiry_limit`** | Passes `deliveryWindowMs + 14,400,000 ms` on every `send_payment` so holds don't pad to 11+ days. | [`packages/escrow-core/escrow-service.mjs`](packages/escrow-core/escrow-service.mjs) |
 | **Browser WASM light node** | Runs `@nervosnetwork/fiber-js@0.10.1` in a COOP/COEP tab with IndexedDB persistence and Passkeys. | [`web/main.js`](web/main.js) |
 | **Two-stage settle & cancel** | Settles `H₁` on dispatch (`S₁`), `H₂` at handover (`S₂`), or cancels off-chain (`cancel_invoice`). | [`packages/escrow-core/escrow-service.mjs`](packages/escrow-core/escrow-service.mjs) |
-| **xUDT stablecoin (`test TUSD`, local only)** | Routes official CKB Testnet xUDT hold invoices on local `fnn`; rejects wrong asset or CKB-only channels. | [`packages/escrow-core/constants.mjs`](packages/escrow-core/constants.mjs) |
+| **xUDT stablecoin (`test TUSD`, live)** | Routes official CKB Testnet xUDT hold invoices on the public Railway Hub (`5,000 test TUSD` channel); rejects wrong asset. | [`packages/escrow-core/constants.mjs`](packages/escrow-core/constants.mjs) |
 | **CKB L1 anchor & L1 payout** | Commits log head to CKB Testnet `outputData` and sends idempotent seller L1 CKB withdrawals. | [`packages/escrow-core/payout-service.mjs`](packages/escrow-core/payout-service.mjs) |
 
 **Depends on:** Railway hub (`fnn v0.10.1` + API volume), Vercel (COOP/COEP frontend), CKB Testnet faucet (`faucet-api.nervos.org`), and CKB Testnet RPC (`testnet.ckbapp.dev`).
@@ -168,7 +168,7 @@ Live CKB Testnet results (each linked once below):
 
 - **Public hub holds:** **300/300** settled or cancelled ([`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
 - **Capped auto-expiry:** **30/30** unrevealed 1-hop holds auto-refunded under the 400-minute cap ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
-- **Stablecoin xUDT (`test TUSD`, local only):** **60/60** holds settled or cancelled and **5/5** attacks blocked on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)); public Railway Hub currently runs native CKB channels only.
+- **Stablecoin xUDT (`test TUSD`, live on public hub):** **60/60** local holds settled or cancelled ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)), plus **6/6** live public-hub checks passed on `https://carly-five.vercel.app` (`50 test TUSD` lock `581 ms`, wrong-code `422 Hash mismatch`, dispatch `608 ms`, settle `118 ms`, cancel `42 ms`, wrong-asset `400`; [`railway_public_tusd_live.json`](fixtures/railway_public_tusd_live.json)).
 - **Seller withdrawal:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID testnet wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)).
 - **Mobile & throttled checks:** Passed at `360 px` with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data.
 
