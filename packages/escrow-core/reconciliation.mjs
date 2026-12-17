@@ -111,8 +111,16 @@ export function buildFinancialReconciliation({
       L.counts.settledOrders += 1;
       L.settledGoodsGross += goods;
 
-      const expectedFee = computePlatformFeeBaseUnits(goods);
-      const recordedFee = computePlatformFeeForOrder(order);
+      const linkedPayout = payoutMap[order.id];
+      const isLegacyZeroFee =
+        order.platformFeeBps === 0 ||
+        (order.platformFeeBps === undefined &&
+          order.platformFeeShannons === undefined &&
+          linkedPayout &&
+          String(linkedPayout.platformFeeShannons || "0") === "0");
+
+      const expectedFee = isLegacyZeroFee ? 0n : computePlatformFeeBaseUnits(goods);
+      const recordedFee = isLegacyZeroFee ? 0n : computePlatformFeeForOrder(order);
       if (recordedFee !== expectedFee) {
         anomalies.push({
           code: "UNEXPLAINED_FEE_MISMATCH",
@@ -176,7 +184,13 @@ export function buildFinancialReconciliation({
           payoutStatus: rec.status,
         });
       } else {
-        const maxEntitled = computeSettledTotalShannons(order) - computePlatformFeeForOrder(order);
+        const isLegacyZeroFee =
+          order.platformFeeBps === 0 ||
+          (order.platformFeeBps === undefined &&
+            order.platformFeeShannons === undefined &&
+            String(rec.platformFeeShannons || "0") === "0");
+        const orderFee = isLegacyZeroFee ? 0n : computePlatformFeeForOrder(order);
+        const maxEntitled = computeSettledTotalShannons(order) - orderFee;
         if (entitlementConsumed > maxEntitled) {
           anomalies.push({
             code: "OVER_WITHDRAWN_ORDER",
