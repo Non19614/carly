@@ -39,6 +39,13 @@ if [ ! -f "$DATA_DIR/ckb/key" ]; then
   chmod 600 "$DATA_DIR/ckb/key"
 fi
 
+PAYOUT_KEY_FILE="$WORK_DIR/payout-float.key"
+if [ ! -f "$PAYOUT_KEY_FILE" ]; then
+  # Separate throwaway testnet payout float key (never Fiber keys, never printed or committed)
+  node -e 'import("node:crypto").then(c=>process.stdout.write(c.randomBytes(32).toString("hex")))' > "$PAYOUT_KEY_FILE"
+  chmod 600 "$PAYOUT_KEY_FILE"
+fi
+
 FNN_PID=""
 API_PID=""
 cleanup() {
@@ -60,9 +67,23 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-# Auto-claim testnet CKB from public faucet for the local hub so it can auto-accept browser channels
+# Auto-claim testnet CKB from public faucet for local hub + separate payout float
 node - <<'EOF' || true
+import fs from "node:fs";
 import { ccc } from "@ckb-ccc/core";
+async function claimIfLow(client, lock, label) {
+  const bal = await client.getBalanceSingle(lock);
+  if (bal < 200_0000_0000n) {
+    const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
+    console.log(`[carly-local] Funding ${label} from CKB Testnet faucet:`, addr);
+    await fetch("https://faucet-api.nervos.org/claim_events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ claim_event: { address_hash: addr, amount: "10000" } }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => {});
+  }
+}
 try {
   const r = await fetch("http://127.0.0.1:8337", {
     method: "POST",
@@ -72,22 +93,16 @@ try {
   });
   const info = (await r.json()).result;
   const client = new ccc.ClientPublicTestnet();
-  const lock = ccc.Script.from({
+  const hubLock = ccc.Script.from({
     codeHash: info.default_funding_lock_script.code_hash,
     hashType: info.default_funding_lock_script.hash_type,
     args: info.default_funding_lock_script.args,
   });
-  const bal = await client.getBalanceSingle(lock);
-  if (bal < 150_0000_0000n) {
-    const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
-    console.log("[carly-local] Funding local hub from CKB Testnet faucet:", addr);
-    await fetch("https://faucet-api.nervos.org/claim_events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ claim_event: { address_hash: addr, amount: "10000" } }),
-      signal: AbortSignal.timeout(8000),
-    }).catch(() => {});
-  }
+  await claimIfLow(client, hubLock, "local hub");
+  const payoutKey = "0x" + fs.readFileSync(".local-fnn/payout-float.key", "utf8").trim();
+  const payoutSigner = new ccc.SignerCkbPrivateKey(client, payoutKey);
+  const payoutAddrObj = await payoutSigner.getRecommendedAddressObj();
+  await claimIfLow(client, payoutAddrObj.script, "local payout float");
 } catch {}
 process.exit(0);
 EOF
@@ -97,7 +112,7 @@ if [ ! -f "web/dist/index.html" ]; then
 fi
 
 if [ "$CHECK_ONLY" = "--check" ]; then
-  PORT="$APP_PORT" CARLY_LOCAL_WS_PORT=8338 CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" node server/index.mjs > "$WORK_DIR/api.log" 2>&1 &
+  PORT="$APP_PORT" CARLY_LOCAL_WS_PORT=8338 CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" CARLY_PAYOUT_KEY_PATH="$PAYOUT_KEY_FILE" node server/index.mjs > "$WORK_DIR/api.log" 2>&1 &
   API_PID=$!
   for i in $(seq 1 15); do
     HEALTH=$(curl -sf "http://127.0.0.1:${APP_PORT}/api/health" || true)
@@ -114,4 +129,4 @@ if [ "$CHECK_ONLY" = "--check" ]; then
 fi
 
 echo "[carly-local] Starting Carly on http://localhost:${APP_PORT} (Ctrl+C to stop)..."
-PORT="$APP_PORT" CARLY_LOCAL_WS_PORT=8338 CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" node server/index.mjs
+PORT="$APP_PORT" CARLY_LOCAL_WS_PORT=8338 CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" CARLY_PAYOUT_KEY_PATH="$PAYOUT_KEY_FILE" node server/index.mjs
