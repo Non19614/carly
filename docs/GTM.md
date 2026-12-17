@@ -37,9 +37,9 @@
 | Average order value | **₦50,000** | `[ASSUMPTION]` Within ₦20,000–₦250,000 target range |
 | Monthly gross merchandise volume (GMV) | **₦2,000,000** | Calculated (`40 × ₦50,000`) |
 | Typical same-day Lagos dispatch fee | **₦4,000 / order** | `[ASSUMPTION]` Within ₦3,000–₦6,000 Lagos rider range |
-| Failed COD / ghost-order rate without deposit | **20%** (`8` failed orders/mo) | Sourced proxy floor: 20%–30% COD RTO ([`docs/DEMAND.md`](DEMAND.md)) |
+| Failed COD / ghost-order rate without deposit | **20%** (`8` failed orders/mo) | **India COD return benchmark (20%–30%) used as a proxy** ([`docs/DEMAND.md`](DEMAND.md)) |
 | Monthly wasted dispatch cost under plain COD | **₦32,000 / month** (`8 × ₦4,000`) | Calculated (`1.6%` of GMV lost to rider fees alone) |
-| Carly fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | Target production fee (`0%` on cancelled/expired; `0` on testnet) |
+| Carly planned fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | **Planned — not yet in code** (`0%` on testnet); **before off-ramp costs (converting stablecoin to naira), which are not yet known** |
 | Card/bank payment gateway alternative (typical ~1.5%–3.5%) | **₦24,000–₦56,000 / month** | `[ASSUMPTION]` Category range for card/bank gateways (no delivery-gated escrow) |
 | Traditional custodial escrow service (typical ~2.5%–5.0%) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range for custodial escrow platforms |
 

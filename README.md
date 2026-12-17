@@ -70,9 +70,13 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 ## The problem
 
-My neighbour paid upfront for a pair of sneakers from an Instagram page, and I paid upfront for a T-shirt from an ad. We were scammed — the rider never delivered the goods, and the vendor stopped picking calls. Even when a parcel does arrive, buyers who paid upfront often end up with the wrong item or wrong size and get told nothing can be done.
+My neighbour bought a pair of sneakers from an Instagram page. When they were delivered, they looked very different from what he saw online. He reached out to the vendor and the seller just said nothing could be done and he should manage it.
 
-Once you pay first in a DM, you have no power. The same lack of buyer power shows up as both outright non-delivery scams and plain disputes over wrong items. Public data shows the same pattern across markets:
+It happened to me too. I saw an ad for a T-shirt and paid upfront. The seller told me it was my size, but it wasn't. In the end I just gave the T-shirt away because it was useless to me.
+
+Neither of us was scammed in the "seller ran away" way. We paid first, and after that we had no power. The seller already had the money, so there was no reason to help us.
+
+The same lack of buyer power shows up as both plain disputes over wrong items and outright non-delivery scams. Public data shows the same pattern across markets:
 
 - **US:** Online shopping scams were the #1 social-media scam category in 2025. Over **40%** of victims ordered after a social ad, with **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
 - **UK:** Lloyds Bank claims data shows **68%** of purchase scams started on Facebook and Instagram in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)).
@@ -83,7 +87,9 @@ Once you pay first in a DM, you have no power. The same lack of buyer power show
 
 ## Who it is for
 
-Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. Nigeria's social commerce market was estimated at about US\$2.05B in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data), and I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
+Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
+
+**Market size:** Nigeria's social commerce market was estimated at about US\$2.05B in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data). That number is a ceiling for all social sellers across Nigeria, not my addressable market. I do not have a sourced count of Lagos vendors or stablecoin buyers yet — the closed pilot is how I will measure it.
 
 Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
 
@@ -101,9 +107,8 @@ Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on
 ## How Carly makes money
 
 - **0% fee** on cancelled or expired orders.
-- **Target 0.5% to 1.0% fee** on settled orders only, paid by the seller (deducted at settlement).
-- **No fee is charged on testnet.**
-- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). At the **20%** failed-COD proxy floor ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). At Carly's **0.5%** target fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders) — compared to typical **card/bank payment gateways** (~1.5%–3.5%, `₦24,000–₦56,000/month`, no delivery escrow) or **traditional custodial escrow services** (~2.5%–5.0%, `₦40,000–₦80,000/month`, `[ASSUMPTION]`).
+- **Target 0.5% to 1.0% fee** on settled orders only, paid by the seller (**planned — not yet in code**; no fee is charged on testnet).
+- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). Using the **20% India COD return benchmark as a proxy** ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). At Carly's planned **0.5%** fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders), **before off-ramp costs (converting stablecoin to naira), which are not yet known**. For category context only (`[ASSUMPTION]`): card/bank payment gateways typically charge ~1.5%–3.5% (`₦24,000–₦56,000/month`, without delivery escrow) and custodial escrow services ~2.5%–5.0% (`₦40,000–₦80,000/month`).
 
 ---
 
