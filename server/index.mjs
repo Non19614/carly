@@ -698,13 +698,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p === "/api/selftest/status") {
       return sendJson(res, 200, {
         ...getSelfTestCapState(ip),
-        demoHostedBuyerAvailable: Boolean(demoBuyerRpc),
+        demoHostedBuyerAvailable: Boolean(demoBuyerFiber),
       });
     }
 
     if (req.method === "POST" && p === "/api/selftest/run") {
       const caps = getSelfTestCapState(ip);
-      if (!demoBuyerRpc) {
+      if (!demoBuyerFiber) {
         return sendJson(res, 503, {
           error: "Hosted demo buyer node is unavailable on this server.",
           caps,
@@ -1272,7 +1272,10 @@ const server = http.createServer(async (req, res) => {
       });
     }
     const status = err.statusCode || 400;
-    return sendJson(res, status, { error: err.message || String(err) });
+    return sendJson(res, status, {
+      error: err.message || String(err),
+      ...(err.code ? { code: err.code } : {}),
+    });
   }
 });
 

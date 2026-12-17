@@ -10,6 +10,7 @@ COPY packages ./packages
 COPY server ./server
 COPY web ./web
 COPY fixtures ./fixtures
+COPY docs/LIMITS.md ./docs/LIMITS.md
 
 RUN npx vite build --config web/vite.config.mjs
 
