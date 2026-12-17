@@ -16,9 +16,11 @@ import path from "node:path";
 import {
   DEFAULT_CHECKOUT_EXPIRY_SECS,
   DEFAULT_FINAL_EXPIRY_DELTA_MS,
+  PLATFORM_FEE_BPS,
   SHANNONS_PER_CKB,
   TEST_TUSD_BASE_UNITS,
   TEST_TUSD_UDT_SCRIPT,
+  computePlatformFeeBaseUnits,
   validateDeliveryWindowMs,
 } from "./constants.mjs";
 import { decodeDeliveryCode, hashChainEntry } from "./crypto.mjs";
@@ -575,11 +577,20 @@ export class EscrowService {
         order.metrics.settleMs = Date.now() - t0;
         order.status = "SETTLED";
         order.settledPreimage = preimageHex;
+        const baseScale = order.asset === "TUSD" ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
+        const goodsBase = BigInt(order.amountShannons || "0") - BigInt(order.depositShannons || "0");
+        const feeBase = computePlatformFeeBaseUnits(goodsBase);
+        order.platformFeeBps = PLATFORM_FEE_BPS;
+        order.platformFeeShannons = feeBase.toString();
+        order.platformFeeDisplay = +(Number(feeBase) / baseScale).toFixed(6);
         order.updatedAt = new Date().toISOString();
         this._appendEvent("GOODS_HOLD_SETTLED", order.id, {
           paymentHash: order.paymentHash,
           preimage: preimageHex,
           settleMs: order.metrics.settleMs,
+          asset: order.asset || "CKB",
+          platformFeeBps: PLATFORM_FEE_BPS,
+          platformFeeShannons: order.platformFeeShannons,
         });
         return this.sanitizeOrder(order);
       }
@@ -621,6 +632,9 @@ export class EscrowService {
       if (inv.status === "Cancelled") {
         order.metrics.cancelMs = Date.now() - t0;
         order.status = "CANCELLED";
+        order.platformFeeBps = 0;
+        order.platformFeeShannons = "0";
+        order.platformFeeDisplay = 0;
         order.updatedAt = new Date().toISOString();
         this._appendEvent("GOODS_HOLD_CANCELLED", order.id, {
           paymentHash: order.paymentHash,

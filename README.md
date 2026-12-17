@@ -92,7 +92,7 @@ Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20
 
 **Market size:** Nigeria's social commerce market was estimated at about US\$2.05B in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data). That number is a ceiling for all social sellers across Nigeria, not my addressable market. I do not have a sourced count of Lagos vendors or stablecoin buyers yet — the closed pilot is how I will measure it.
 
-Today Carly is **CKB Testnet only**. Mainnet is not live, and the first pilot depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
+Today Carly is **CKB Testnet only**. Mainnet is not live, and the first pilot depends on Fiber mainnet, a liquid mainnet stable asset, and a third-party crypto-to-Naira off-ramp API (Carly does not hold Naira or apply for a payment license), **none of which are live yet**.
 
 ---
 
@@ -107,9 +107,11 @@ Today Carly is **CKB Testnet only**. Mainnet is not live, and the first pilot de
 
 ## How Carly makes money
 
-- **0% fee** on cancelled or expired orders.
-- **Target 0.5% to 1.0% fee** on settled orders only, paid by the seller (**planned — not yet in code**; no fee is charged on testnet).
-- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). Using the **20% India COD return benchmark as a proxy** ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). Assuming the dispatch deposit covers rider costs on failed orders, at Carly's planned **0.5%** fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders), **before off-ramp costs (converting stablecoin to naira), which are not yet known**. For reference: [Paystack's published Nigeria local pricing](https://support.paystack.com/en/articles/2130306) is **1.5% + ₦100** per transaction (capped at ₦2,000; ₦100 waived under ₦2,500) — **₦27,200/month** across 32 × ₦50,000 orders (`32 × ₦850`), without delivery-gated escrow. Custodial escrow platforms are omitted from a direct comparison here (`2.5%–5.0%` category range is an `[ASSUMPTION]`, not a single published Nigerian schedule).
+Lagos social-commerce vendors lose thousands of naira every month to ghost cash-on-delivery orders, while buyers hesitate to transfer money upfront to strangers. Carly turns that trust gap into a simple pay-on-success model: buyers lock payment for free, sellers protect their rider costs with a refundable dispatch deposit, and Carly takes **0.5%** only when a parcel is actually delivered. Because Fiber settles off-chain at near-zero cost, Carly charges nothing on cancelled or expired orders — keeping fees far below local card gateways while giving both sides delivery-gated protection.
+
+- **0% fee** on cancelled or expired orders, and **0% fee** on dispatch deposits.
+- **0.5% fee** on settled goods only, paid by the seller (**live on testnet now** — enforced in `escrow-service.mjs` and `payout-service.mjs`, logged in `/verify`, and verified live on `test TUSD` at `0.225 test TUSD` on `45 test TUSD` goods in [`railway_public_tusd_payout_live.json`](fixtures/railway_public_tusd_payout_live.json)).
+- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). Using the **20% India COD return benchmark as a proxy** ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). Assuming the dispatch deposit covers rider costs on failed orders, at Carly's **0.5%** fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders), **before off-ramp costs (converting stablecoin to naira), which are not yet known**. For reference: [Paystack's published Nigeria local pricing](https://support.paystack.com/en/articles/2130306) is **1.5% + ₦100** per transaction (capped at ₦2,000; ₦100 waived under ₦2,500) — **₦27,200/month** across 32 × ₦50,000 orders (`32 × ₦850`), without delivery-gated escrow. Custodial escrow platforms are omitted from a direct comparison here (`2.5%–5.0%` category range is an `[ASSUMPTION]`, not a single published Nigerian schedule).
 
 ---
 
@@ -151,18 +153,23 @@ flowchart LR
 - **Exists today:** This app's append-only SHA-256 event log (`data/verify-log.json`), anchored to CKB Testnet L1 (`CARLY-ANCHOR-V1|<seq>|<headHash>`) and verified in-browser at [`#/verify`](https://carly-five.vercel.app/#/verify).
 - **Does not exist:** Portable per-seller reputation across other apps is **NOT BUILT**. There is no arbitration by design (expiry, neutral record, and statements only).
 
+### How dishonest buyers & rejected deliveries are handled
+
+- **Buyer inspects the parcel and refuses to share the delivery code:** Open-box inspection happens *in the rider's presence before physical handover*. The rider does not leave the parcel until the seller/rider screen verifies `sha256(code) == H₂` and displays **`Valid. Hand over the parcel.`**
+- **Buyer rejects a wrong, fake, or damaged item:** The buyer keeps the delivery code private, and the rider returns the parcel to the seller. The seller keeps the **dispatch deposit** (covering rider costs), and the goods hold cancels or auto-refunds back to the buyer.
+- **Post-handover dispute:** Carly has no third-party arbitration by design. Both parties can attach timestamped neutral statements anchored in the SHA-256 event log on CKB L1 as tamper-evident proof.
+
 ---
 
 ## What I built & measured
 
-I built Carly, a Pay-Safely link that a seller sends in a DM. The demo default is **100 test CKB** with a **10 test CKB** dispatch deposit. The buyer locks payment, gets a QR code and delivery code, and hands it to the rider only after inspecting the parcel. It runs live on CKB Testnet with a real Fiber node inside the buyer's browser. After settlement, the seller can withdraw the settled CKB total (minus network fee, minimum **61 CKB** for standard `secp256k1` addresses) to their own `ckt1...` wallet or a demo address.
+I built Carly, a Pay-Safely link that a seller sends in a DM. The demo default is **100 test CKB** with a **10 test CKB** dispatch deposit, and sellers can also price orders in **`test TUSD`** (xUDT stablecoin). The buyer locks payment, gets a QR code and delivery code, and hands it to the rider only after inspecting the parcel. It runs live on CKB Testnet with a real Fiber node inside the buyer's browser. On settlement, Carly deducts its **0.5% fee on goods** (`0%` on dispatch deposits and cancelled orders), and the seller can withdraw the net **test CKB** (min **61 CKB**) or **test TUSD (xUDT)** directly to their own external `ckt1...` wallet or a demo address.
 
 What still doesn't work, in plain words:
 
-- There is no Naira conversion or bank cash-out. Testnet CKB has no fiat value, and no real money reaches a bank account.
+- There is no Naira conversion or bank cash-out. Testnet CKB and `test TUSD` have no fiat value, and no real money reaches a bank account.
 - It's testnet only. I haven't run real money through it.
-- A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
-- Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float. L1 withdrawal supports native `test CKB` orders only — a seller paid in `test TUSD` cannot yet withdraw it to an external wallet; settled `test TUSD` stays on the hub in this demo.
+- Buyer locked funds are non-custodial. After a sale, the seller's settled balance sits on my hub until withdrawn on L1 from a testnet float (supported for both `test CKB` and `test TUSD`).
 - No real Lagos vendor has used Carly yet. Outside testing so far is limited to five unverified Discord testers and one unguided friend walkthrough ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
 
 Live CKB Testnet results (each linked once below):
@@ -170,7 +177,7 @@ Live CKB Testnet results (each linked once below):
 - **Public hub holds:** **300/300** settled or cancelled ([`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
 - **Capped auto-expiry:** **30/30** unrevealed 1-hop holds auto-refunded under the 400-minute cap ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
 - **Stablecoin xUDT (`test TUSD`):** On local `fnn`, **60/60** holds settled or cancelled ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)). On the live public Railway Hub (`https://carly-five.vercel.app`), **6/6** end-to-end checks passed: `50 test TUSD` lock (`581 ms`), wrong-code `422 Hash mismatch`, dispatch (`608 ms`), settle (`118 ms`), cancel (`42 ms`), and wrong-asset `400` ([`railway_public_tusd_live.json`](fixtures/railway_public_tusd_live.json)).
-- **Seller withdrawal:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID testnet wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)).
+- **Seller withdrawal (`test CKB` & `test TUSD`) + 0.5% fee:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet for native CKB to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)), and for **`test TUSD` (xUDT)** with the live **0.5% fee** (`0.225 test TUSD` fee on `45 test TUSD` goods → **`49.775 test TUSD`** committed on-chain: [`0xfdc74705…33500b72`](https://pudge.explorer.nervos.org/transaction/0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72); [`railway_public_tusd_payout_live.json`](fixtures/railway_public_tusd_payout_live.json)).
 - **Mobile & throttled checks:** Passed at `360 px` with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data.
 
 <details>
@@ -196,7 +203,7 @@ Live CKB Testnet results (each linked once below):
 | :--- | :--- | :--- |
 | **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
 | **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready. |
-| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN** | Buyer locked funds are non-custodial. Once settled, the seller's balance sits on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native `test CKB` only, min 61 CKB). A seller paid in `test TUSD` cannot yet withdraw it to an external L1 wallet — settled `test TUSD` stays on the hub in this demo. |
+| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN** | Buyer locked funds are non-custodial. Once settled (minus Carly's **0.5% fee on goods**, 0% on deposits), the seller's balance sits on Carly Hub until withdrawn on L1 from a throwaway testnet float — live for both **native `test CKB`** (min 61 CKB) and **`test TUSD` (xUDT)**. |
 | **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB and `test TUSD` have no fiat value; the public app runs both `test CKB` and `test TUSD` (xUDT) live on the Railway Hub. |
 
 ---
@@ -223,7 +230,7 @@ Next I'd run a closed pilot with 10 to 20 Lagos Instagram and WhatsApp vendors w
 
 After that, in order:
 
-- A licensed Nigerian off-ramp partner, so sellers can cash out to a bank account for real (**NOT BUILT**).
+- A third-party crypto-to-Naira off-ramp API, so sellers can cash out settled stablecoins straight to a bank account without Carly holding fiat (**NOT BUILT**).
 - Trampoline routing, so sellers run their own node and stop depending on my hub (**NOT BUILT**).
 - The "Pay Safely with Carly" widget, so any vendor can add it to a bio link (**NOT BUILT**).
 - The Fiber LSP introduced in `v0.11.0-rc2` is not integrated; adding it later would let a seller or buyer hold their own channel instead of relying on my hub (**NOT BUILT**).

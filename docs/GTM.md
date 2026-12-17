@@ -26,7 +26,7 @@
 ## 3. Fee Model (Fiber Micro-Fee Economics)
 
 - **Zero fee on cancelled / expired holds:** Cancelled Fiber hold invoices unwind off-chain in `<100 ms` with **0 L1 gas** and **0 settlement fee**.
-- **Settled escrow fee (target production model, planned — not yet in code):** **0.5%–1.0%** of settled goods value (capped per order), collected as a tiny Fiber routing/settlement fee only when `GOODS_HOLD_SETTLED` completes (before off-ramp costs, which are not yet known).
+- **Settled escrow fee (live on testnet):** **0.5%** of settled goods value only (0% on dispatch deposits, 0% on cancelled/expired orders), enforced in `escrow-service.mjs` and `payout-service.mjs` and verified live on `test TUSD` (`0.225 test TUSD` fee on `45 test TUSD` goods, [`fixtures/railway_public_tusd_payout_live.json`](../fixtures/railway_public_tusd_payout_live.json)).
 - **No chargeback overhead:** Because Fiber settlement is cryptographically final upon buyer reveal of `S₂`, Carly does not carry card-network chargeback reserves.
 
 ### Worked Unit-Economics Example (One Vendor, Monthly — Illustration)
@@ -39,7 +39,7 @@
 | Typical same-day Lagos dispatch fee | **₦4,000 / order** | `[ASSUMPTION]` Within ₦3,000–₦6,000 Lagos rider range |
 | Failed COD / ghost-order rate without deposit | **20%** (`8` failed orders/mo) | **India COD return benchmark (20%–30%) used as a proxy** ([`docs/DEMAND.md`](DEMAND.md)) |
 | Monthly wasted dispatch cost under plain COD | **₦32,000 / month** (`8 × ₦4,000`) | Calculated (`1.6%` of GMV lost to rider fees alone) |
-| Carly planned fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | **Planned — not yet in code** (`0%` on testnet); **before off-ramp costs (converting stablecoin to naira), which are not yet known** |
+| Carly fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | **Live in code on testnet** (`0.5%` on settled goods, `0%` on cancels/deposits); **before off-ramp costs (converting stablecoin to naira), which are not yet known** |
 | Nigerian card/bank gateway reference — [Paystack Nigeria local pricing](https://support.paystack.com/en/articles/2130306) (`1.5% + ₦100`, capped at `₦2,000`) | **₦27,200 / month** (`32 × ₦850`) | **Published pricing** ([Paystack Help Center](https://support.paystack.com/en/articles/2130306), verified HTTP 200; payment gateway only, no delivery-gated escrow) |
 | Custodial escrow service (`2.5%–5.0%` category range) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range only — no single published Nigerian social-commerce escrow schedule cited |
 
@@ -53,7 +53,7 @@
 | --- | --- | --- |
 | **Phase 0 (Current — Hackathon Testnet)** | Public Railway deployment on CKB Testnet (`fnn v0.10.1` + `@nervosnetwork/fiber-js@0.10.1`) with M4 seller-held dispatch deposit (≤20%) + M7 public `/verify` log. | 10/10 public cold-start pass (verified), M4 + M7 attack passes, phone-on-mobile-data judge run. |
 | **Phase 1 (Closed Lagos Vendor Pilot — 10–20 Vendors)** | Invite 10–20 Lagos IG/WhatsApp vendors (gadgets, sneakers, fashion) who already hold/accept USDT/USDC; run live xUDT stablecoin (`RUSD`/`USDI`) escrows on CKB Mainnet with real dispatch riders. | Measure real doorstep QR/80-bit handover completion rate, dispatch-deposit RTO reduction, and seller/buyer feedback ([`docs/DISCOVERY.md`](DISCOVERY.md)). |
-| **Phase 2 (Licensed Off-Ramp Integration)** | Integrate a licensed Nigerian VASP/off-ramp partner so sellers can convert settled USD-pegged xUDT to NGN bank payouts without Carly holding fiat custody. | End-to-end regulated xUDT → NGN payout with zero unlabelled mocks and full compliance sign-off. |
+| **Phase 2 (Off-Ramp API Integration)** | Integrate an existing third-party crypto-to-Naira off-ramp API so sellers can convert settled USD-pegged xUDT to NGN bank payouts without Carly holding fiat custody or applying for a payment license. | End-to-end xUDT → NGN bank payout with zero mocks. |
 
 ---
 
@@ -63,7 +63,7 @@
 - **Production Path:**
   1. **Keep Carly strictly non-custodial on locked buyer funds** (`H₂ = sha256(S₂)` Fiber hold invoices).
   2. **Move sellers to self-custodial or swept xUDT stablecoin wallets** (removing the `[DISCLOSED]` post-settlement Hub hosted balance).
-  3. **Partner with a Nigerian SEC-registered / CBN-compliant VASP & licensed off-ramp** (under Nigeria's SEC Accelerated Regulatory Incubation Program / VASP framework) to handle KYC/AML (NIN/BVN) and regulated `xUDT → USDT/USDC → NGN` bank settlement.
+  3. **Integrate an existing third-party crypto-to-Naira off-ramp API** to handle `xUDT → USDT/USDC → NGN` bank payouts without Carly holding fiat or needing a payment license.
   4. Obtain local Nigerian fintech legal counsel review prior to any public NGN launch.
 
 ---

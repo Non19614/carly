@@ -1,7 +1,8 @@
 /**
- * Carly Escrow Core — Testnet Seller CKB Withdrawal Service
+ * Carly Escrow Core — Testnet Seller Withdrawal Service (Native CKB & test TUSD xUDT)
  *
- * Scope: one withdrawal per settled order, native CKB only, CKB Testnet only.
+ * Scope: one withdrawal per settled order, CKB Testnet only (native CKB and test TUSD xUDT).
+ * Deducts Carly's 0.5% platform fee on settled goods (0% on dispatch deposits, 0% on cancels).
  * Custody disclosure: buyer locked funds are non-custodial; the seller's settled
  * balance is a hosted balance on Carly Hub until withdrawn, and payouts are sent
  * from a separate throwaway testnet float [DISCLOSED].
@@ -11,12 +12,21 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ccc } from "@ckb-ccc/core";
+import {
+  PLATFORM_FEE_BPS,
+  SHANNONS_PER_CKB,
+  TEST_TUSD_BASE_UNITS,
+  TEST_TUSD_UDT_SCRIPT,
+  computePlatformFeeBaseUnits,
+} from "./constants.mjs";
 
 export const PAYOUT_FEE_RATE = 2000n; // shannons/KB
 export const ESTIMATED_NETWORK_FEE_SHANNONS = 200_000n; // 0.002 CKB conservative fee buffer
 export const MAX_PAYOUT_CKB = 400; // per-payout hard cap (testnet float protection)
+export const MAX_PAYOUT_TUSD = 500; // per-payout hard cap for test TUSD
 export const MAX_DAILY_PAYOUTS = 25;
 export const MAX_DAILY_PAYOUT_CKB = 2500;
+export const MAX_DAILY_PAYOUT_TUSD = 2500;
 const EXPLORER_TX_PREFIX = "https://pudge.explorer.nervos.org/transaction/";
 
 function sha256Hex(str) {
@@ -40,6 +50,15 @@ export function computeSettledTotalShannons(order) {
     return total - dep;
   }
   return total;
+}
+
+export function computePlatformFeeForOrder(order) {
+  if (order.status !== "SETTLED") return 0n;
+  if (order.platformFeeShannons !== undefined && order.platformFeeShannons !== null) {
+    return BigInt(order.platformFeeShannons);
+  }
+  const goodsBase = BigInt(order.amountShannons || "0") - BigInt(order.depositShannons || "0");
+  return computePlatformFeeBaseUnits(goodsBase);
 }
 
 export async function validateTestnetAddressAndMinCapacity(address, client) {
@@ -112,13 +131,22 @@ export class PayoutService {
 
   sanitizeRecord(rec) {
     if (!rec) return null;
+    const asset = rec.asset || "CKB";
+    const scale = asset === "TUSD" ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
+    const netDisplay = rec.netAmountShannons ? +(Number(BigInt(rec.netAmountShannons)) / scale).toFixed(6) : null;
+    const platformFeeDisplay = rec.platformFeeShannons ? +(Number(BigInt(rec.platformFeeShannons)) / scale).toFixed(6) : 0;
     return {
       orderId: rec.orderId,
       status: rec.status, // REQUESTED | SENT | CONFIRMED | FAILED
-      asset: "CKB",
+      asset,
+      assetUnit: asset === "TUSD" ? "test TUSD" : "test CKB",
       settledTotalShannons: rec.settledTotalShannons,
+      platformFeeBps: rec.platformFeeBps ?? PLATFORM_FEE_BPS,
+      platformFeeShannons: rec.platformFeeShannons || "0",
+      platformFeeDisplay,
       netAmountShannons: rec.netAmountShannons,
-      netAmountCkb: rec.netAmountShannons ? Number(BigInt(rec.netAmountShannons)) / 1e8 : null,
+      netAmountCkb: asset === "CKB" ? netDisplay : null,
+      netAmountDisplay: netDisplay,
       feeShannons: rec.feeShannons || null,
       minCapacityCkb: rec.minCapacityCkb || 61,
       saltedAddressHash: rec.saltedAddressHash,
@@ -134,15 +162,23 @@ export class PayoutService {
   _todayStats() {
     const today = new Date().toISOString().slice(0, 10);
     let count = 0;
-    let totalShannons = 0n;
+    let totalCkbShannons = 0n;
+    let totalTusdBase = 0n;
     for (const rec of Object.values(this.payouts)) {
       if (rec.status === "FAILED") continue;
       if (String(rec.createdAt || "").slice(0, 10) === today) {
         count++;
-        totalShannons += BigInt(rec.netAmountShannons || rec.settledTotalShannons || "0");
+        const amt = BigInt(rec.netAmountShannons || rec.settledTotalShannons || "0");
+        if ((rec.asset || "CKB") === "TUSD") totalTusdBase += amt;
+        else totalCkbShannons += amt;
       }
     }
-    return { today, count, totalCkb: Number(totalShannons) / 1e8 };
+    return {
+      today,
+      count,
+      totalCkb: Number(totalCkbShannons) / 1e8,
+      totalTusd: Number(totalTusdBase) / 1e6,
+    };
   }
 
   async reconcilePendingPayouts() {
@@ -156,8 +192,10 @@ export class PayoutService {
             this._save();
             this.onEvent("PAYOUT_CONFIRMED", {
               orderId: rec.orderId,
+              asset: rec.asset || "CKB",
               txHash: rec.txHash,
               amountShannons: rec.netAmountShannons,
+              platformFeeShannons: rec.platformFeeShannons || "0",
               saltedAddressHash: rec.saltedAddressHash,
             });
           }
@@ -196,8 +234,10 @@ export class PayoutService {
           this._save();
           this.onEvent("PAYOUT_CONFIRMED", {
             orderId,
+            asset: rec.asset || "CKB",
             txHash,
             amountShannons: rec.netAmountShannons,
+            platformFeeShannons: rec.platformFeeShannons || "0",
             saltedAddressHash: rec.saltedAddressHash,
           });
           return;
@@ -231,9 +271,10 @@ export class PayoutService {
       );
     }
 
-    if ((order.asset || "CKB") !== "CKB") {
+    const asset = String(order.asset || "CKB").toUpperCase();
+    if (asset !== "CKB" && asset !== "TUSD") {
       throw makeErr(
-        `Seller withdrawal supports native testnet CKB only (this order is ${order.asset}).`,
+        `Seller withdrawal supports native testnet CKB and test TUSD only (this order is ${order.asset}).`,
         400,
         "UNSUPPORTED_ASSET"
       );
@@ -262,41 +303,53 @@ export class PayoutService {
   }
 
   async _executeWithdrawal(order, body) {
+    const asset = String(order.asset || "CKB").toUpperCase();
+    const isTusd = asset === "TUSD";
     const destInput = body.useDemoAddress ? this.demoAddress : body.address;
     const addrInfo = await validateTestnetAddressAndMinCapacity(destInput, this.client);
 
     const settledTotalShannons = computeSettledTotalShannons(order);
-    const settledCkb = Number(settledTotalShannons) / 1e8;
+    const platformFeeShannons = computePlatformFeeForOrder(order);
+    const afterPlatformFee = settledTotalShannons - platformFeeShannons;
+    const scale = isTusd ? 1e6 : 1e8;
+    const settledDisplay = Number(settledTotalShannons) / scale;
+    const unitLabel = isTusd ? "test TUSD" : "CKB";
 
     // Enforce per-payout cap
-    if (settledCkb > MAX_PAYOUT_CKB) {
+    const maxCap = isTusd ? MAX_PAYOUT_TUSD : MAX_PAYOUT_CKB;
+    if (settledDisplay > maxCap) {
       throw makeErr(
-        `Settled total (${settledCkb} CKB) exceeds per-payout testnet cap of ${MAX_PAYOUT_CKB} CKB.`,
+        `Settled total (${settledDisplay} ${unitLabel}) exceeds per-payout testnet cap of ${maxCap} ${unitLabel}.`,
         400,
         "PAYOUT_CAP_EXCEEDED"
       );
     }
 
-    // Enforce measured minimum output capacity for this address's lock script
-    const netTargetShannons = settledTotalShannons - ESTIMATED_NETWORK_FEE_SHANNONS;
-    if (netTargetShannons < addrInfo.minCapacityShannons) {
+    // For CKB: deduct L1 network fee and check measured min output capacity (61 CKB).
+    // For TUSD: recipient gets full settled net TUSD; float supplies the xUDT cell capacity & L1 fee.
+    const netTargetShannons = isTusd ? afterPlatformFee : afterPlatformFee - ESTIMATED_NETWORK_FEE_SHANNONS;
+    if (!isTusd && netTargetShannons < addrInfo.minCapacityShannons) {
       throw makeErr(
-        `Settled total (${settledCkb} CKB minus ~0.002 CKB fee) is below CKB's measured minimum output capacity of ${addrInfo.minCapacityCkb} CKB for this address (${addrInfo.occupiedBytes} bytes). Create an order of at least ${addrInfo.minCapacityCkb + 1} CKB to withdraw.`,
+        `Settled net total (${(Number(afterPlatformFee) / 1e8).toFixed(3)} CKB minus ~0.002 CKB fee) is below CKB's measured minimum output capacity of ${addrInfo.minCapacityCkb} CKB for this address (${addrInfo.occupiedBytes} bytes). Create an order of at least ${addrInfo.minCapacityCkb + 2} CKB to withdraw.`,
         400,
         "BELOW_MIN_CAPACITY"
       );
     }
 
-    // Accounting invariant: total withdrawn per order never exceeds settled total
-    if (netTargetShannons > settledTotalShannons || netTargetShannons <= 0n) {
-      throw makeErr("Accounting invariant violation: payout exceeds settled total.", 500, "ACCOUNTING_INVARIANT");
+    // Accounting invariant: total withdrawn per order never exceeds settledTotal - platformFee
+    if (netTargetShannons > afterPlatformFee || netTargetShannons <= 0n) {
+      throw makeErr("Accounting invariant violation: payout exceeds settled net total.", 500, "ACCOUNTING_INVARIANT");
     }
 
     // Daily caps
     const daily = this._todayStats();
-    if (daily.count >= MAX_DAILY_PAYOUTS || daily.totalCkb + settledCkb > MAX_DAILY_PAYOUT_CKB) {
+    if (
+      daily.count >= MAX_DAILY_PAYOUTS ||
+      (!isTusd && daily.totalCkb + settledDisplay > MAX_DAILY_PAYOUT_CKB) ||
+      (isTusd && daily.totalTusd + settledDisplay > MAX_DAILY_PAYOUT_TUSD)
+    ) {
       throw makeErr(
-        `Daily testnet payout cap reached (${daily.count}/${MAX_DAILY_PAYOUTS} payouts, ${daily.totalCkb.toFixed(1)}/${MAX_DAILY_PAYOUT_CKB} CKB).`,
+        `Daily testnet payout cap reached (${daily.count}/${MAX_DAILY_PAYOUTS} payouts).`,
         429,
         "DAILY_PAYOUT_CAP"
       );
@@ -312,8 +365,11 @@ export class PayoutService {
     // Persist REQUESTED record BEFORE broadcasting (unique per orderId)
     const rec = {
       orderId: order.id,
+      asset,
       status: "REQUESTED",
       settledTotalShannons: settledTotalShannons.toString(),
+      platformFeeBps: PLATFORM_FEE_BPS,
+      platformFeeShannons: platformFeeShannons.toString(),
       netAmountShannons: netTargetShannons.toString(),
       feeShannons: ESTIMATED_NETWORK_FEE_SHANNONS.toString(),
       minCapacityCkb: addrInfo.minCapacityCkb,
@@ -329,15 +385,46 @@ export class PayoutService {
 
     this.onEvent("PAYOUT_REQUESTED", {
       orderId: order.id,
+      asset,
       amountShannons: rec.netAmountShannons,
+      platformFeeShannons: rec.platformFeeShannons,
       saltedAddressHash,
     });
 
     try {
       const signer = new ccc.SignerCkbPrivateKey(this.client, this.payoutKeyHex);
-      const floatBalance = await signer.getBalance();
-      if (floatBalance < settledTotalShannons + 62_0000_0000n) {
-        // Need enough for output + change cell (>=61 CKB) + fee
+      let tx;
+      if (isTusd) {
+        const udtTypeScript = ccc.Script.from({
+          codeHash: TEST_TUSD_UDT_SCRIPT.code_hash,
+          hashType: TEST_TUSD_UDT_SCRIPT.hash_type,
+          args: TEST_TUSD_UDT_SCRIPT.args,
+        });
+        tx = ccc.Transaction.from({
+          outputs: [{ lock: addrInfo.parsed.script, type: udtTypeScript }],
+          outputsData: [ccc.numLeToBytes(netTargetShannons, 16)],
+        });
+        await tx.addCellDepsOfKnownScripts(this.client, ccc.KnownScript.XUdt);
+        try {
+          await tx.completeInputsByUdt(signer, udtTypeScript);
+        } catch {
+          throw makeErr(
+            "Testnet TUSD payout float is temporarily empty. Retry once refilled.",
+            503,
+            "PAYOUT_FLOAT_EMPTY"
+          );
+        }
+        const inUdt = await tx.getInputsUdtBalance(this.client, udtTypeScript);
+        const outUdt = tx.getOutputsUdtBalance(udtTypeScript);
+        const udtChange = inUdt - outUdt;
+        if (udtChange > 0n) {
+          const changeLock = (await signer.getRecommendedAddressObj()).script;
+          tx.addOutput({ lock: changeLock, type: udtTypeScript }, ccc.numLeToBytes(udtChange, 16));
+        }
+        await tx.completeInputsByCapacity(signer);
+        await tx.completeFeeBy(signer, PAYOUT_FEE_RATE);
+      } else {
+        const floatBalance = await signer.getBalance();
         if (floatBalance < settledTotalShannons) {
           throw makeErr(
             "Testnet payout float is temporarily empty. Retry once refilled.",
@@ -345,13 +432,12 @@ export class PayoutService {
             "PAYOUT_FLOAT_EMPTY"
           );
         }
+        tx = ccc.Transaction.from({
+          outputs: [{ lock: addrInfo.parsed.script, capacity: netTargetShannons }],
+        });
+        await tx.completeInputsByCapacity(signer);
+        await tx.completeFeeBy(signer, PAYOUT_FEE_RATE);
       }
-
-      const tx = ccc.Transaction.from({
-        outputs: [{ lock: addrInfo.parsed.script, capacity: netTargetShannons }],
-      });
-      await tx.completeInputsByCapacity(signer);
-      await tx.completeFeeBy(signer, PAYOUT_FEE_RATE);
 
       const txHash = await signer.sendTransaction(tx);
       rec.status = "SENT";
@@ -361,8 +447,10 @@ export class PayoutService {
 
       this.onEvent("PAYOUT_SENT", {
         orderId: order.id,
+        asset,
         txHash,
         amountShannons: rec.netAmountShannons,
+        platformFeeShannons: rec.platformFeeShannons,
         saltedAddressHash,
       });
 

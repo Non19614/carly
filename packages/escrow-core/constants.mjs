@@ -13,6 +13,15 @@ export const SHANNONS_PER_CKB = 100_000_000n;
 export const TEST_TUSD_DECIMALS = 6;
 export const TEST_TUSD_BASE_UNITS = 1_000_000n;
 
+// Live Carly platform fee: 0.5% (50 bps) on settled goods hold only.
+// 0% on cancelled/expired orders and 0% on dispatch deposits.
+export const PLATFORM_FEE_BPS = 50;
+export function computePlatformFeeBaseUnits(goodsBaseUnits) {
+  const goods = BigInt(goodsBaseUnits || 0n);
+  if (goods <= 0n) return 0n;
+  return (goods * BigInt(PLATFORM_FEE_BPS)) / 10_000n;
+}
+
 // Live CKB Testnet xUDT ("test TUSD") minted in fixtures/pillar1/1c_udt_mint.json
 export const TEST_TUSD_UDT_SCRIPT = Object.freeze({
   code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",

@@ -15,6 +15,7 @@ import {
 } from "../packages/escrow-core/crypto.mjs";
 import {
   computeSettledTotalShannons,
+  computePlatformFeeForOrder,
   validateTestnetAddressAndMinCapacity,
   ESTIMATED_NETWORK_FEE_SHANNONS,
 } from "../packages/escrow-core/payout-service.mjs";
@@ -118,12 +119,18 @@ test("Accounting & Payout Invariant: settled total bounds withdrawal, mainnet/ma
     client
   );
   assert.equal(ok.minCapacityCkb, 61);
-  // Settled total accounting invariant
+  // Settled total accounting invariant + 0.5% platform fee on goods only (0% on deposit & cancel)
   const settledOrder = { status: "SETTLED", amountShannons: "10000000000", depositShannons: "1000000000", depositStatus: "SETTLED" };
   const settledTotal = computeSettledTotalShannons(settledOrder);
   assert.equal(settledTotal, 100_0000_0000n);
-  assert.ok(settledTotal - ESTIMATED_NETWORK_FEE_SHANNONS <= settledTotal);
-  assert.ok(settledTotal - ESTIMATED_NETWORK_FEE_SHANNONS >= ok.minCapacityShannons);
-  // Unsettled order -> 0 withdrawable
+  const feeCkb = computePlatformFeeForOrder(settledOrder);
+  assert.equal(feeCkb, 45_000_000n); // 0.5% of 90 CKB goods = 0.45 CKB
+  assert.ok(settledTotal - feeCkb - ESTIMATED_NETWORK_FEE_SHANNONS <= settledTotal - feeCkb);
+  assert.ok(settledTotal - feeCkb - ESTIMATED_NETWORK_FEE_SHANNONS >= ok.minCapacityShannons);
+  // TUSD 50 (5 deposit + 45 goods) -> 0.5% of 45 TUSD = 0.225 TUSD (225,000 base units)
+  const tusdOrder = { status: "SETTLED", asset: "TUSD", amountShannons: "50000000", depositShannons: "5000000", depositStatus: "SETTLED" };
+  assert.equal(computePlatformFeeForOrder(tusdOrder), 225_000n);
+  // Cancelled / unsettled order -> 0 withdrawable and 0% fee
   assert.equal(computeSettledTotalShannons({ status: "LOCKED", amountShannons: "10000000000" }), 0n);
+  assert.equal(computePlatformFeeForOrder({ status: "CANCELLED", amountShannons: "10000000000", depositShannons: "0" }), 0n);
 });

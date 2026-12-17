@@ -1,0 +1,19 @@
+{
+  "testedAt": "2026-12-17T08:34:01.165Z",
+  "target": "https://carly-five.vercel.app",
+  "orderId": "ord_0871935ce5b4c9667fc24d6e9256ace2",
+  "asset": "TUSD",
+  "orderAmountTusd": 50,
+  "depositTusd": 5,
+  "goodsTusd": 45,
+  "platformFeeBps": 50,
+  "platformFeeTusd": 0.225,
+  "netPayoutTusd": 49.775,
+  "payoutTxHash": "0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72",
+  "explorerUrl": "https://pudge.explorer.nervos.org/transaction/0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72",
+  "txStatus": "committed",
+  "onChainTusdMatched": true,
+  "idempotentOk": true,
+  "cancelledOrderFeeTusd": 0,
+  "allPassed": true
+}

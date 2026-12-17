@@ -433,9 +433,7 @@ function renderOrderStepTracker(order, role, payout = null) {
     } else if (isReleased) {
       turnTag = "Your turn";
       turnClass = "is-your-turn";
-      turnText = (order.asset || "CKB") === "CKB"
-        ? "Payment released — withdraw to your wallet below."
-        : "Payment released to your hosted balance.";
+      turnText = "Payment released — withdraw to your wallet below.";
     } else if (isVoid) {
       turnTag = order.status === "EXPIRED" ? "Expired" : "Refunded";
       turnClass = "is-waiting";
@@ -1157,6 +1155,32 @@ function renderLandingView() {
             <a href="#/verify" class="quiet-link">Inspect public verification log →</a>
             <a href="#/benchmarks" class="quiet-link">View reliability benchmarks →</a>
             <a href="#/how-it-works" class="quiet-link">Judges: protocol &amp; wallet guide →</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="hp-band hp-band-bordered">
+        <div class="hp-inner">
+          <div class="hp-section-head">
+            <div>
+              <p class="hp-eyebrow">Simple pricing</p>
+              <h2>We only earn <span class="head-italic">when your parcel is delivered.</span></h2>
+            </div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="metric-box">
+              <div class="metric-val">0%</div>
+              <div class="metric-label">fee on cancelled or expired orders — full refund with zero platform charge</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val">0.5%</div>
+              <div class="metric-label">fee on settled goods only, paid by the seller (0% on dispatch deposits; live on testnet)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val">Direct L1</div>
+              <div class="metric-label">sellers withdraw settled test CKB or test TUSD straight to their own wallet</div>
+            </div>
           </div>
         </div>
       </section>
@@ -2293,35 +2317,36 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
               <span>Verified · Paid in ${order.metrics.settleMs ?? "—"} ms</span>
             </div>
             <div class="banner banner-ok">
-              <strong>Payment released to your balance.</strong> Open <em>What just happened</em> below for the Fiber &amp; CKB proof.
+              <strong>Payment released to your balance.</strong>
+              ${
+                order.platformFeeDisplay > 0
+                  ? `<br/><span>Carly fee (0.5% on goods): <strong>${order.platformFeeDisplay} ${order.asset === "TUSD" ? "test TUSD" : "test CKB"}</strong> · 0% on dispatch deposit.</span>`
+                  : ""
+              }
             </div>
             ${
-              (order.asset || "CKB") === "CKB"
-                ? payout && (payout.status === "SENT" || payout.status === "CONFIRMED")
-                  ? `<div class="banner banner-ok" id="payout-result-box">
-                       <strong>Withdrawal ${payout.status}:</strong> ${payout.netAmountCkb} test CKB sent to your wallet${payout.isDemoAddress ? " <code>[DEMO ADDRESS]</code>" : ""}.<br/>
-                       Tx: <a href="${payout.explorerUrl}" target="_blank" rel="noopener" class="mono">${payout.txHash}</a>
-                     </div>`
-                  : `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px;margin:10px 0;" id="withdraw-box">
-                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                         <strong style="font-size:13.5px;">Withdraw to my wallet (CKB Testnet)</strong>
-                         <span class="pill pill-neutral">MIN 61 CKB</span>
-                       </div>
-                       <p class="muted" style="margin:0 0 8px;font-size:12px;">
-                         Buyer locked funds are non-custodial; your settled balance is a hosted balance until withdrawn, and payouts come from a testnet float <code>[DISCLOSED]</code>.
-                       </p>
-                       ${payout?.status === "FAILED" && payout?.error ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
-                       <div class="field" style="margin-bottom:8px;">
-                         <input id="withdraw-addr-input" class="mono" placeholder="ckt1... (testnet address only)" aria-label="CKB testnet payout address" />
-                       </div>
-                       <div class="btn-row" style="margin-top:0;">
-                         <button class="btn btn-primary" id="btn-withdraw-ckb" type="button">Withdraw to my wallet</button>
-                         <button class="btn" id="btn-use-demo-addr" type="button">Use demo address [DEMO ADDRESS]</button>
-                       </div>
-                       <div id="withdraw-feedback"></div>
-                     </div>`
-                : `<div class="banner banner-warn">
-                     <strong>Testnet Demo Disclosure:</strong> Seller L1 withdrawal supports native testnet CKB orders only.
+              payout && (payout.status === "SENT" || payout.status === "CONFIRMED")
+                ? `<div class="banner banner-ok" id="payout-result-box">
+                     <strong>Withdrawal ${payout.status}:</strong> ${payout.netAmountDisplay ?? payout.netAmountCkb} ${payout.assetUnit || (order.asset === "TUSD" ? "test TUSD" : "test CKB")} sent to your wallet${payout.isDemoAddress ? " <code>[DEMO ADDRESS]</code>" : ""}.<br/>
+                     Tx: <a href="${payout.explorerUrl}" target="_blank" rel="noopener" class="mono">${payout.txHash}</a>
+                   </div>`
+                : `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px;margin:10px 0;" id="withdraw-box">
+                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                       <strong style="font-size:13.5px;">Withdraw ${order.asset === "TUSD" ? "test TUSD" : "test CKB"} to my wallet</strong>
+                       <span class="pill pill-neutral">${order.asset === "TUSD" ? "xUDT L1" : "MIN 61 CKB"}</span>
+                     </div>
+                     <p class="muted" style="margin:0 0 8px;font-size:12px;">
+                       Buyer locked funds are non-custodial; your settled balance (minus 0.5% fee on goods) is hosted until withdrawn from a testnet float <code>[DISCLOSED]</code>.
+                     </p>
+                     ${payout?.status === "FAILED" && payout?.error ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
+                     <div class="field" style="margin-bottom:8px;">
+                       <input id="withdraw-addr-input" class="mono" placeholder="ckt1... (CKB testnet address)" aria-label="CKB testnet payout address" />
+                     </div>
+                     <div class="btn-row" style="margin-top:0;">
+                       <button class="btn btn-primary" id="btn-withdraw-ckb" type="button">Withdraw to my wallet</button>
+                       <button class="btn" id="btn-use-demo-addr" type="button">Use demo address [DEMO ADDRESS]</button>
+                     </div>
+                     <div id="withdraw-feedback"></div>
                    </div>`
             }
             <div class="btn-row">
@@ -2717,11 +2742,26 @@ async function verifyPayoutsOnCkb(events) {
         continue;
       }
       const expected = BigInt(ev.amountShannons || "0");
-      const matched = (txObj.outputs || []).some((o) => BigInt(o.capacity || "0") === expected);
-      const ckbStr = (Number(expected) / 1e8).toFixed(4).replace(/\.?0+$/, "");
+      const isTusd = String(ev.asset || "CKB").toUpperCase() === "TUSD";
+      let matched = false;
+      if (isTusd) {
+        const datas = txObj.outputs_data || [];
+        matched = datas.some((d) => {
+          if (!d || !d.startsWith("0x") || d.length < 34) return false;
+          const bytes = hexToBytes(d.slice(0, 34));
+          let val = 0n;
+          for (let i = 15; i >= 0; i--) val = (val << 8n) | BigInt(bytes[i]);
+          return val === expected;
+        });
+      } else {
+        matched = (txObj.outputs || []).some((o) => BigInt(o.capacity || "0") === expected);
+      }
+      const amtStr = isTusd
+        ? (Number(expected) / 1e6).toFixed(6).replace(/\.?0+$/, "") + " test TUSD"
+        : (Number(expected) / 1e8).toFixed(4).replace(/\.?0+$/, "") + " CKB";
       results.set(txHash, {
         ok: matched,
-        badge: matched ? `PAYOUT ON-CHAIN (${ckbStr} CKB)` : "PAYOUT MISMATCH",
+        badge: matched ? `PAYOUT ON-CHAIN (${amtStr})` : "PAYOUT MISMATCH",
         explorerUrl: `https://pudge.explorer.nervos.org/transaction/${txHash}`,
       });
     } catch {
