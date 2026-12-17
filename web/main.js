@@ -1389,9 +1389,12 @@ async function renderCreateView() {
       const cost = Math.max(0, Number(costInput?.value || 0));
       const cap = Math.floor(amt * 20) / 100; // hard 20% cap
       const dep = Math.min(cost, cap);
+      const goods = Math.max(0, +(amt - dep).toFixed(6));
+      const fee = +((goods * 0.005)).toFixed(6);
+      const net = +(amt - fee).toFixed(6);
       const unit = assetInput?.value === "TUSD" ? "test TUSD" : "test CKB";
       if (calcNote) {
-        calcNote.innerHTML = `Dispatch deposit: <strong>${dep} ${unit}</strong> — defaults to min(dispatch cost, 20% of order), refundable until dispatch.`;
+        calcNote.innerHTML = `Dispatch deposit: <strong>${dep} ${unit}</strong> (min of cost &amp; 20% cap, refundable until dispatch).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
       }
       return dep;
     };
@@ -1735,17 +1738,21 @@ async function renderBuyerView(orderId) {
           </div>
 
           <div style="background:var(--surface);border-radius:var(--radius-card);padding:6px 16px;margin-bottom:12px;">
+            <div class="kv">
+              <span>Goods payment (locked until handover)</span>
+              <strong class="tabular">${formatAssetAmount(order, "goods")}</strong>
+            </div>
             ${
               depLabel
                 ? `<div class="kv">
-                     <span>Seller's dispatch deposit, refundable until dispatch</span>
+                     <span>Dispatch deposit (refundable until dispatch)</span>
                      <strong class="tabular">${depLabel}</strong>
                    </div>`
                 : ""
             }
             <div class="kv">
               <span>Paying with</span>
-              <strong id="active-wallet-badge">${ownWalletReady ? "Own browser wallet" : "Demo wallet"}</strong>
+              <strong id="active-wallet-badge">${ownWalletReady ? "Own browser wallet (non-custodial)" : "Demo wallet (hosted testnet fallback)"}</strong>
             </div>
             <div class="kv">
               <span>Auto-refund cap</span>
@@ -1865,7 +1872,34 @@ async function renderBuyerView(orderId) {
             <a href="#/seller/${order.id}">Seller view →</a>
           </div>
 
+          <div class="prelock-warn" role="note" style="margin:10px 0 6px;">
+            <span>↩</span>
+            <span><strong>Wrong or damaged item?</strong> Keep your delivery code private and let the rider return the parcel — your goods payment refunds automatically.</span>
+          </div>
+
           ${renderFiberProofDrawer(order, latestAnchorCache)}
+
+          <details class="settings-drawer">
+            <summary>Neutral party statements (${(order.statements || []).length})</summary>
+            <div class="settings-body">
+              <p class="muted" style="margin:0 0 8px;font-size:12px;">Both buyer and seller can attach timestamped statements anchored to the public verification log. Carly does not arbitrate disputes.</p>
+              ${
+                (order.statements || []).length
+                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${s.text}</span></div>`).join("")
+                  : `<p class="muted" style="margin:0 0 10px;font-size:0.86rem;">No statements attached yet.</p>`
+              }
+              ${
+                getBuyerToken(order.id)
+                  ? `<div class="field" style="margin-top:10px;">
+                       <label>Attach Buyer Statement (max 280 chars)</label>
+                       <input id="buyer-stmt-input" maxlength="280" placeholder="e.g., Received wrong size at doorstep; parcel returned to rider" />
+                     </div>
+                     <div class="btn-row"><button class="btn" id="btn-buyer-stmt" type="button">Attach Neutral Statement</button></div>
+                     <div id="buyer-stmt-fb"></div>`
+                  : ""
+              }
+            </div>
+          </details>
 
           <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center;">
             ${walletFootLine}
@@ -1922,6 +1956,28 @@ async function renderBuyerView(orderId) {
           </div>
 
           ${renderFiberProofDrawer(order, latestAnchorCache)}
+
+          <details class="settings-drawer">
+            <summary>Neutral party statements (${(order.statements || []).length})</summary>
+            <div class="settings-body">
+              <p class="muted" style="margin:0 0 8px;font-size:12px;">Both buyer and seller can attach timestamped statements anchored to the public verification log. Carly does not arbitrate disputes.</p>
+              ${
+                (order.statements || []).length
+                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${s.text}</span></div>`).join("")
+                  : `<p class="muted" style="margin:0 0 10px;font-size:0.86rem;">No statements attached yet.</p>`
+              }
+              ${
+                getBuyerToken(order.id)
+                  ? `<div class="field" style="margin-top:10px;">
+                       <label>Attach Buyer Statement (max 280 chars)</label>
+                       <input id="buyer-stmt-input" maxlength="280" placeholder="e.g., Parcel inspected and confirmed / item returned" />
+                     </div>
+                     <div class="btn-row"><button class="btn" id="btn-buyer-stmt" type="button">Attach Neutral Statement</button></div>
+                     <div id="buyer-stmt-fb"></div>`
+                  : ""
+              }
+            </div>
+          </details>
         </div>
       `);
     }
@@ -2101,6 +2157,27 @@ async function renderBuyerView(orderId) {
         } catch (err) {
           fb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
           preCancelBtn.disabled = false;
+        }
+      };
+    }
+
+    const btnBuyerStmt = document.getElementById("btn-buyer-stmt");
+    if (btnBuyerStmt) {
+      btnBuyerStmt.onclick = async () => {
+        const text = document.getElementById("buyer-stmt-input")?.value?.trim();
+        const sfb = document.getElementById("buyer-stmt-fb");
+        if (!text) return;
+        try {
+          const { order: updated } = await api(
+            "POST",
+            `/api/orders/${order.id}/statement`,
+            { text },
+            { "X-Carly-Buyer-Token": getBuyerToken(order.id) }
+          );
+          Object.assign(order, updated);
+          render();
+        } catch (err) {
+          if (sfb) sfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
         }
       };
     }
@@ -2303,7 +2380,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
               <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's delivery code" />
             </div>
             <div id="local-code-check"></div>
-            <button class="btn btn-primary btn-full" id="btn-settle" type="button">Claim payment</button>
+            <button class="btn btn-primary btn-full" id="btn-settle" type="button">Confirm payment &amp; authorize handover</button>
             <div class="inline-actions">
               <button id="btn-wrong" type="button">Judge proof: send wrong code to Fiber</button>
               <button id="btn-cancel" class="danger-link" type="button">Void slip &amp; refund</button>
@@ -2313,11 +2390,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
               : isReleased
                 ? `
             <div class="stub-header">
-              <span>Delivery code</span>
-              <span>Verified · Paid in ${order.metrics.settleMs ?? "—"} ms</span>
+              <span>Handover authorized</span>
+              <span>Payment confirmed in ${order.metrics.settleMs ?? "—"} ms</span>
             </div>
-            <div class="banner banner-ok">
-              <strong>Payment released to your balance.</strong>
+            <div class="banner banner-ok" id="handover-authorized-banner">
+              <strong>Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL.</strong>
+              <br/><span>Funds released to your balance.</span>
               ${
                 order.platformFeeDisplay > 0
                   ? `<br/><span>Carly fee (0.5% on goods): <strong>${order.platformFeeDisplay} ${order.asset === "TUSD" ? "test TUSD" : "test CKB"}</strong> · 0% on dispatch deposit.</span>`
@@ -2357,16 +2435,14 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           `
                 : `
             <div class="stub-header">
-              <span>Delivery code</span>
+              <span>${isVoid ? "RETURN PARCEL — Do NOT hand over" : "Delivery code"}</span>
               <span>${isVoid ? statusBadge : "Not yet locked"}</span>
             </div>
-            <p class="muted" style="margin:0 0 12px;font-size:0.88rem;">
-              ${
-                isVoid
-                  ? `Slip ${statusBadge.toLowerCase()}. Locked funds (${amtLabel}) were returned to the buyer.`
-                  : "Share the buyer slip link so the buyer can lock funds before you dispatch."
-              }
-            </p>
+            ${
+              isVoid
+                ? `<div class="banner banner-danger" style="margin:0 0 12px;"><strong>Return parcel to seller.</strong> Slip ${statusBadge.toLowerCase()} — locked goods funds (${formatAssetAmount(order, "goods")}) were returned to the buyer.</div>`
+                : `<p class="muted" style="margin:0 0 12px;font-size:0.88rem;">Share the buyer slip link so the buyer can lock funds before you dispatch.</p>`
+            }
             <div class="btn-row">
               <a class="btn btn-primary" href="#/pay/${order.id}">Open buyer slip</a>
               <a class="btn" href="#/seller">My seller slips</a>
@@ -2472,47 +2548,115 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
     };
     const codeInput = document.getElementById("code-input");
     const localCheckEl = document.getElementById("local-code-check");
-    const verifyCodeLocally = async (rawVal) => {
+    const btnSettle = document.getElementById("btn-settle");
+    let verifySeq = 0;
+    let lastLiveVerification = null;
+
+    const verifyCodeAndLivePayment = async (rawVal) => {
+      const seq = ++verifySeq;
       const val = String(rawVal || "").trim();
+      lastLiveVerification = null;
       if (!val || !order.paymentHash) {
         if (localCheckEl) localCheckEl.innerHTML = "";
-        return { matched: false, empty: !val };
+        if (btnSettle) btnSettle.disabled = false;
+        return { matched: false, empty: !val, payable: false };
       }
       const res = await computeCodeHashBrowser(val);
       const matched = res.validFormat && res.hashHex === String(order.paymentHash).toLowerCase();
-      if (localCheckEl) {
-        localCheckEl.innerHTML = matched
-          ? `<div class="banner banner-ok" id="local-valid-banner" style="margin:0 0 10px;"><strong>Valid. Hand over the parcel.</strong> Code matches <code>H₂</code> locally — tap Claim payment to settle on Fiber.</div>`
-          : `<div class="banner banner-danger" id="local-invalid-banner" style="margin:0 0 10px;"><strong>Invalid code.</strong> Does not match this slip's hash — do not hand over the parcel (rejected locally without calling Fiber).</div>`;
+      if (!matched) {
+        if (localCheckEl) {
+          localCheckEl.innerHTML = `<div class="banner banner-danger" id="local-invalid-banner" style="margin:0 0 10px;"><strong>Invalid code.</strong> Does not match this slip's hash — <strong>do NOT hand over the parcel</strong> (rejected locally without calling Fiber).</div>`;
+        }
+        if (btnSettle) btnSettle.disabled = false;
+        return { matched: false, empty: false, payable: false };
       }
-      return { matched, empty: false };
+
+      // Code matches H2 locally, but NEVER authorize handover until live Fiber state & settlement are confirmed.
+      if (localCheckEl) {
+        localCheckEl.innerHTML = `<div class="banner banner-info" id="payment-verify-pending-banner" style="margin:0 0 10px;"><strong>Code valid — Payment verification pending.</strong> Checking live Fiber payment status... <strong>Do NOT hand over the parcel yet.</strong></div>`;
+      }
+      try {
+        const live = await api("POST", `/api/orders/${order.id}/verify-handover`, { deliveryCode: val });
+        if (seq !== verifySeq) return { matched, empty: false, payable: false };
+        lastLiveVerification = live;
+        if (live.order) Object.assign(order, live.order);
+
+        if (live.handoverAuthorized) {
+          render();
+          return { matched: true, empty: false, payable: false, handoverAuthorized: true };
+        }
+        if (live.payable) {
+          if (localCheckEl) {
+            localCheckEl.innerHTML = `<div class="banner banner-warn" id="code-valid-awaiting-settle-banner" style="margin:0 0 10px;"><strong>Code valid &amp; payment locked on Fiber.</strong> Tap <em>Confirm payment &amp; authorize handover</em> below — <strong>do NOT hand over the parcel until settlement is confirmed.</strong></div>`;
+          }
+          if (btnSettle) btnSettle.disabled = false;
+          return { matched: true, empty: false, payable: true };
+        }
+        // Payment expired, cancelled, or not locked -> block handover!
+        if (localCheckEl) {
+          localCheckEl.innerHTML = `<div class="banner banner-danger" id="payment-unavailable-banner" style="margin:0 0 10px;"><strong>Payment unavailable (${live.fiberStatus || live.orderStatus}) — DO NOT HAND OVER PARCEL.</strong> ${live.reason}</div>`;
+        }
+        if (btnSettle) btnSettle.disabled = true;
+        return { matched: true, empty: false, payable: false };
+      } catch (err) {
+        if (seq !== verifySeq) return { matched, empty: false, payable: false };
+        if (localCheckEl) {
+          localCheckEl.innerHTML = `<div class="banner banner-danger" id="payment-unavailable-banner" style="margin:0 0 10px;"><strong>Payment verification unavailable — DO NOT HAND OVER PARCEL.</strong> ${err.message}</div>`;
+        }
+        if (btnSettle) btnSettle.disabled = true;
+        return { matched: true, empty: false, payable: false };
+      }
     };
     if (codeInput) {
-      codeInput.oninput = () => { verifyCodeLocally(codeInput.value); };
-      if (codeInput.value.trim()) verifyCodeLocally(codeInput.value);
+      codeInput.oninput = () => { verifyCodeAndLivePayment(codeInput.value); };
+      if (codeInput.value.trim()) verifyCodeAndLivePayment(codeInput.value);
     }
 
-    const btnSettle = document.getElementById("btn-settle");
     if (btnSettle) {
       btnSettle.onclick = async () => {
         const val = codeInput ? codeInput.value.trim() : "";
-        const check = await verifyCodeLocally(val);
+        const check = lastLiveVerification?.codeValid
+          ? { matched: true, empty: false, payable: lastLiveVerification.payable }
+          : await verifyCodeAndLivePayment(val);
         if (!check.matched) {
           showSellerToast(
             "banner-danger",
             check.empty
               ? "Enter or scan the buyer's release code first."
-              : "<strong>Rejected locally (Fiber not called):</strong> Code does not match <code>H₂</code>. Do not hand over the parcel."
+              : "<strong>Rejected locally (Fiber not called):</strong> Code does not match <code>H₂</code>. Do NOT hand over the parcel."
           );
           return;
         }
-        showSellerToast("banner-info", "Code verified locally — settling on CKB Fiber...");
+        if (!check.payable) {
+          showSellerToast(
+            "banner-danger",
+            "<strong>Payment unavailable or expired — DO NOT hand over the parcel.</strong> Refresh live status to confirm."
+          );
+          return;
+        }
+        btnSettle.disabled = true;
+        showSellerToast("banner-info", "<strong>Settlement pending...</strong> Settling payment on CKB Fiber — do NOT hand over parcel until confirmed.");
         try {
           const { order: settled } = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val });
           Object.assign(order, settled);
+          if (order.status !== "SETTLED") {
+            btnSettle.disabled = false;
+            showSellerToast("banner-danger", `<strong>Payment not confirmed (${order.status}) — DO NOT hand over parcel.</strong>`);
+            return;
+          }
           render();
         } catch (err) {
-          showSellerToast("banner-danger", `<strong>Rejected:</strong> ${err.message}`);
+          // Sync latest live status on failure so expired/cancelled state renders accurately
+          try {
+            const { order: refreshed } = await api("GET", `/api/orders/${order.id}`);
+            Object.assign(order, refreshed);
+            if (order.status === "SETTLED" || order.status === "CANCELLED" || order.status === "EXPIRED") {
+              render();
+              return;
+            }
+          } catch {}
+          btnSettle.disabled = false;
+          showSellerToast("banner-danger", `<strong>Settlement rejected — DO NOT hand over parcel:</strong> ${err.message}`);
         }
       };
     }
@@ -2566,7 +2710,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           return;
         }
         btnWithdraw.disabled = true;
-        btnWithdraw.textContent = "Broadcasting L1 CKB payout...";
+        btnWithdraw.textContent = `Broadcasting L1 ${order.asset === "TUSD" ? "test TUSD" : "CKB"} payout...`;
         if (wfb) wfb.innerHTML = "";
         try {
           const isDemo = Boolean(inp?.dataset?.isDemo === "1" && addr === healthCache?.demoPayoutAddress);
@@ -3015,6 +3159,7 @@ async function renderHowItWorksView(initialTab = null) {
     const chBal = wasmReadyChannel ? (Number(BigInt(wasmReadyChannel.local_balance)) / 1e8).toFixed(2) : null;
     const check = await verifyEventsInBrowser(events, log?.genesisHash || "0x0");
     const anchorCheck = await verifyAnchorOnCkb(anchor, events);
+    const payoutChecks = await verifyPayoutsOnCkb(events);
     const overallOk = check.ok && (!anchorCheck.present || anchorCheck.ok);
 
     const r300 = bench?.run300Harness;
@@ -3058,7 +3203,7 @@ async function renderHowItWorksView(initialTab = null) {
             <div class="kv"><span>Hash chain + CKB L1 anchor</span><span class="pill pill-ok">LIVE VERIFIED</span></div>
             <div class="kv"><span>Default first-order buyer</span><span class="pill pill-warn">DEMO WALLET (SWITCHABLE)</span></div>
             <div class="kv"><span>Seller settled balance</span><span class="pill pill-warn">HOSTED UNTIL WITHDRAWN (TESTNET FLOAT)</span></div>
-            <div class="kv"><span>Fiat / Naira conversion</span><span class="pill pill-neutral">NONE (TESTNET CKB ONLY)</span></div>
+            <div class="kv"><span>Fiat / Naira conversion</span><span class="pill pill-neutral">NONE (TESTNET CKB &amp; TEST TUSD ONLY)</span></div>
           </div>
         </div>
       `;
@@ -3090,6 +3235,7 @@ async function renderHowItWorksView(initialTab = null) {
           <div class="btn-row">
             <button class="btn btn-warn" id="btn-tamper-test" type="button">${tampered ? "Restore Real Log" : "Tamper Test (Mutate Record & Break Anchor)"}</button>
             <a class="btn" href="#/verify">Open standalone /verify</a>
+            <a class="btn" href="/api/reconciliation" target="_blank" rel="noopener">Inspect live /api/reconciliation ↗</a>
           </div>
         </div>
 

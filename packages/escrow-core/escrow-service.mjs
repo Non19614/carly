@@ -14,16 +14,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  CKB_DECIMALS,
   DEFAULT_CHECKOUT_EXPIRY_SECS,
   DEFAULT_FINAL_EXPIRY_DELTA_MS,
   PLATFORM_FEE_BPS,
   SHANNONS_PER_CKB,
   TEST_TUSD_BASE_UNITS,
+  TEST_TUSD_DECIMALS,
   TEST_TUSD_UDT_SCRIPT,
   computePlatformFeeBaseUnits,
+  parseDecimalToBaseUnits,
   validateDeliveryWindowMs,
 } from "./constants.mjs";
-import { decodeDeliveryCode, hashChainEntry } from "./crypto.mjs";
+import { decodeDeliveryCode, hashChainEntry, verifyPreimage } from "./crypto.mjs";
 
 const GENESIS_HASH = "0x" + "00".repeat(32);
 export const MAX_DEPOSIT_RATIO = 0.2; // Hard cap: dispatch deposit <= 20% of total order amount
@@ -63,6 +66,7 @@ export class EscrowService {
     this.events = this._loadJson(this.eventsFile, []);
     this.latestAnchor = this._loadJson(this.anchorFile, null);
     this.testerSessions = this._loadJson(this.testersFile, {});
+    this.settleInFlight = new Map(); // orderId -> { preimageHex, promise }
     this.usedDepositHashes = new Set(
       Object.values(this.orders)
         .map((o) => o.depositPaymentHash?.toLowerCase())
@@ -79,9 +83,15 @@ export class EscrowService {
     }
   }
 
+  _writeJsonAtomic(filePath, data) {
+    const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.renameSync(tmp, filePath);
+  }
+
   _persist() {
-    fs.writeFileSync(this.ordersFile, JSON.stringify(this.orders, null, 2));
-    fs.writeFileSync(this.eventsFile, JSON.stringify(this.events, null, 2));
+    this._writeJsonAtomic(this.ordersFile, this.orders);
+    this._writeJsonAtomic(this.eventsFile, this.events);
   }
 
   _appendEvent(type, orderId, details) {
@@ -185,10 +195,15 @@ export class EscrowService {
       throw new Error("Goods hold amount after deposit must be positive");
     }
 
-    const baseScale = isTusd ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
-    const totalShannons = BigInt(Math.round(ckbNum * baseScale));
-    const depositShannons = BigInt(Math.round(depNum * baseScale));
+    const decimals = isTusd ? TEST_TUSD_DECIMALS : CKB_DECIMALS;
+    const rawTotalStr = isTusd ? String(amountTusd ?? amountCkb) : String(amountCkb);
+    const rawDepStr = isTusd ? String(depositTusd ?? depositCkb ?? 0) : String(depositCkb || 0);
+    const totalShannons = parseDecimalToBaseUnits(rawTotalStr, decimals);
+    const depositShannons = parseDecimalToBaseUnits(rawDepStr, decimals);
     const goodsShannons = totalShannons - depositShannons;
+    if (goodsShannons <= 0n) {
+      throw new Error("Goods hold amount after deposit must be positive");
+    }
 
     const id = "ord_" + crypto.randomBytes(16).toString("hex"); // 128-bit CSPRNG order ID
     const sellerToken = "sel_" + crypto.randomBytes(16).toString("hex"); // 128-bit CSPRNG seller capability token
@@ -366,18 +381,35 @@ export class EscrowService {
     let changed = false;
 
     if (nextStatus !== order.status) {
-      order.status = nextStatus;
-      order.updatedAt = new Date().toISOString();
-      changed = true;
-      if (nextStatus === "LOCKED") {
-        this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
-          paymentHash: order.paymentHash,
-          fiberStatus,
+      if (nextStatus === "SETTLED") {
+        // Crash recovery: settlement completed on Fiber before local state persisted.
+        this._recordGoodsSettled(order, {
+          preimageHex: inv.payment_preimage || order.settledPreimage || null,
+          settleMs: order.metrics?.settleMs ?? null,
+          recoveredViaSync: true,
         });
-      } else if (nextStatus === "EXPIRED") {
-        this._appendEvent("GOODS_HOLD_EXPIRED_UNREVEALED", order.id, {
-          paymentHash: order.paymentHash,
-        });
+        changed = false; // _recordGoodsSettled already persisted
+      } else {
+        order.status = nextStatus;
+        order.updatedAt = new Date().toISOString();
+        changed = true;
+        if (nextStatus === "LOCKED") {
+          this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
+            paymentHash: order.paymentHash,
+            fiberStatus,
+          });
+        } else if (nextStatus === "EXPIRED") {
+          order.platformFeeBps = 0;
+          order.platformFeeShannons = "0";
+          order.platformFeeDisplay = 0;
+          this._appendEvent("GOODS_HOLD_EXPIRED_UNREVEALED", order.id, {
+            paymentHash: order.paymentHash,
+          });
+        } else if (nextStatus === "CANCELLED") {
+          order.platformFeeBps = 0;
+          order.platformFeeShannons = "0";
+          order.platformFeeDisplay = 0;
+        }
       }
     }
 
@@ -555,7 +587,152 @@ export class EscrowService {
   }
 
   /**
-   * Seller submits buyer's delivery code S2 at handover. Enforced directly by fnn settle_invoice(H2, S2).
+   * Idempotently records goods settlement, computes the 0.5% platform fee on goods only
+   * (never on dispatch deposits, never collected twice), and appends GOODS_HOLD_SETTLED once.
+   */
+  _recordGoodsSettled(order, { preimageHex = null, settleMs = null, recoveredViaSync = false } = {}) {
+    if (settleMs !== null && order.metrics) {
+      order.metrics.settleMs = settleMs;
+    }
+    order.status = "SETTLED";
+    if (preimageHex) {
+      order.settledPreimage = preimageHex;
+    }
+    if (order.platformFeeShannons === undefined || order.platformFeeShannons === null) {
+      const baseScale = order.asset === "TUSD" ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
+      const goodsBase = BigInt(order.amountShannons || "0") - BigInt(order.depositShannons || "0");
+      const feeBase = computePlatformFeeBaseUnits(goodsBase);
+      order.platformFeeBps = PLATFORM_FEE_BPS;
+      order.platformFeeShannons = feeBase.toString();
+      order.platformFeeDisplay = +(Number(feeBase) / baseScale).toFixed(6);
+    }
+    order.updatedAt = new Date().toISOString();
+
+    const alreadyLogged = this.events.some(
+      (e) => e.orderId === order.id && e.type === "GOODS_HOLD_SETTLED"
+    );
+    if (!alreadyLogged) {
+      this._appendEvent("GOODS_HOLD_SETTLED", order.id, {
+        paymentHash: order.paymentHash,
+        preimage: order.settledPreimage || preimageHex || null,
+        settleMs: order.metrics?.settleMs ?? null,
+        asset: order.asset || "CKB",
+        platformFeeBps: order.platformFeeBps,
+        platformFeeShannons: order.platformFeeShannons,
+        ...(recoveredViaSync ? { recoveredViaSync: true } : {}),
+      });
+    } else {
+      this._persist();
+    }
+    return order;
+  }
+
+  /**
+   * Live handover eligibility check: verifies BOTH cryptographic code match AND
+   * live Fiber invoice state. Never authorizes handover unless payment is confirmed Paid.
+   */
+  async verifyHandoverEligibility(orderId, codeOrPreimageHex) {
+    const order = this.getOrder(orderId);
+    if (!order.paymentHash) {
+      return {
+        codeValid: false,
+        orderStatus: order.status,
+        fiberStatus: null,
+        payable: false,
+        handoverAuthorized: false,
+        reason: "Order has no hold invoice yet.",
+      };
+    }
+
+    let preimageHex = null;
+    let codeValid = false;
+    try {
+      preimageHex = decodeDeliveryCode(codeOrPreimageHex);
+      codeValid = verifyPreimage(preimageHex, order.paymentHash);
+    } catch {
+      codeValid = false;
+    }
+
+    let synced;
+    try {
+      synced = await this.syncOrder(orderId);
+    } catch (err) {
+      const hubErr = new Error(`Unable to verify live Fiber payment state: ${err.message}`);
+      hubErr.statusCode = 503;
+      hubErr.code = "HUB_UNAVAILABLE";
+      throw hubErr;
+    }
+
+    const fiberStatus = synced.fiberStatus || null;
+    if (fiberStatus === "Paid") {
+      return {
+        codeValid,
+        orderStatus: synced.status,
+        fiberStatus,
+        payable: false,
+        handoverAuthorized: true,
+        reason: "Payment confirmed on Fiber. Safe to hand over parcel.",
+        order: this.sanitizeOrder(synced),
+      };
+    }
+    if (fiberStatus === "Expired") {
+      return {
+        codeValid,
+        orderStatus: synced.status,
+        fiberStatus,
+        payable: false,
+        handoverAuthorized: false,
+        reason: "Payment expired on Fiber. Do NOT hand over parcel.",
+        order: this.sanitizeOrder(synced),
+      };
+    }
+    if (fiberStatus === "Cancelled") {
+      return {
+        codeValid,
+        orderStatus: synced.status,
+        fiberStatus,
+        payable: false,
+        handoverAuthorized: false,
+        reason: "Payment was cancelled. Do NOT hand over parcel.",
+        order: this.sanitizeOrder(synced),
+      };
+    }
+    if (fiberStatus !== "Received") {
+      return {
+        codeValid,
+        orderStatus: synced.status,
+        fiberStatus,
+        payable: false,
+        handoverAuthorized: false,
+        reason: `Payment is not locked on Fiber (state: ${fiberStatus || synced.status}). Do NOT hand over parcel.`,
+        order: this.sanitizeOrder(synced),
+      };
+    }
+    if (!codeValid) {
+      return {
+        codeValid: false,
+        orderStatus: synced.status,
+        fiberStatus,
+        payable: false,
+        handoverAuthorized: false,
+        reason: "Code does not match this order's payment hash. Do NOT hand over parcel.",
+        order: this.sanitizeOrder(synced),
+      };
+    }
+    return {
+      codeValid: true,
+      orderStatus: synced.status,
+      fiberStatus,
+      payable: true,
+      handoverAuthorized: false,
+      reason: "Code valid and payment is locked on Fiber. Complete settlement before handing over parcel.",
+      order: this.sanitizeOrder(synced),
+    };
+  }
+
+  /**
+   * Seller/rider submits buyer's delivery code S2 at handover.
+   * Enforced directly by fnn settle_invoice(H2, S2) with per-order single-flight concurrency protection.
    */
   async settleWithDeliveryCode(orderId, codeOrPreimageHex) {
     const order = this.getOrder(orderId);
@@ -568,35 +745,45 @@ export class EscrowService {
       throw err;
     }
     const preimageHex = decodeDeliveryCode(codeOrPreimageHex);
-    const t0 = Date.now();
-    await this.sellerFiber.settleInvoice(order.paymentHash, preimageHex);
 
-    for (let i = 0; i < 60; i++) {
-      const inv = await this.sellerFiber.getInvoice(order.paymentHash);
-      if (inv.status === "Paid") {
-        order.metrics.settleMs = Date.now() - t0;
-        order.status = "SETTLED";
-        order.settledPreimage = preimageHex;
-        const baseScale = order.asset === "TUSD" ? Number(TEST_TUSD_BASE_UNITS) : Number(SHANNONS_PER_CKB);
-        const goodsBase = BigInt(order.amountShannons || "0") - BigInt(order.depositShannons || "0");
-        const feeBase = computePlatformFeeBaseUnits(goodsBase);
-        order.platformFeeBps = PLATFORM_FEE_BPS;
-        order.platformFeeShannons = feeBase.toString();
-        order.platformFeeDisplay = +(Number(feeBase) / baseScale).toFixed(6);
-        order.updatedAt = new Date().toISOString();
-        this._appendEvent("GOODS_HOLD_SETTLED", order.id, {
-          paymentHash: order.paymentHash,
-          preimage: preimageHex,
-          settleMs: order.metrics.settleMs,
-          asset: order.asset || "CKB",
-          platformFeeBps: PLATFORM_FEE_BPS,
-          platformFeeShannons: order.platformFeeShannons,
-        });
-        return this.sanitizeOrder(order);
-      }
-      await new Promise((r) => setTimeout(r, 50));
+    // Single-flight deduplication for concurrent submissions with the same preimage
+    const active = this.settleInFlight.get(orderId);
+    if (active && active.preimageHex === preimageHex) {
+      return active.promise;
     }
-    return this.sanitizeOrder(await this.syncOrder(orderId));
+
+    const work = (async () => {
+      const t0 = Date.now();
+      try {
+        await this.sellerFiber.settleInvoice(order.paymentHash, preimageHex);
+      } catch (err) {
+        // Sync live status on failure (e.g. if invoice expired or was cancelled during verification)
+        await this.syncOrder(orderId).catch(() => {});
+        throw err;
+      }
+
+      for (let i = 0; i < 60; i++) {
+        const inv = await this.sellerFiber.getInvoice(order.paymentHash);
+        if (inv.status === "Paid") {
+          this._recordGoodsSettled(order, {
+            preimageHex,
+            settleMs: Date.now() - t0,
+          });
+          return this.sanitizeOrder(order);
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return this.sanitizeOrder(await this.syncOrder(orderId));
+    })();
+
+    this.settleInFlight.set(orderId, { preimageHex, promise: work });
+    try {
+      return await work;
+    } finally {
+      if (this.settleInFlight.get(orderId)?.promise === work) {
+        this.settleInFlight.delete(orderId);
+      }
+    }
   }
 
   /**
@@ -686,7 +873,7 @@ export class EscrowService {
 
   recordAnchor(anchorMeta) {
     this.latestAnchor = anchorMeta;
-    fs.writeFileSync(this.anchorFile, JSON.stringify(anchorMeta, null, 2));
+    this._writeJsonAtomic(this.anchorFile, anchorMeta);
     return anchorMeta;
   }
 
@@ -747,7 +934,7 @@ export class EscrowService {
     }
 
     this.testerSessions[sid] = existing;
-    fs.writeFileSync(this.testersFile, JSON.stringify(this.testerSessions, null, 2));
+    this._writeJsonAtomic(this.testersFile, this.testerSessions);
     return { ok: true, status: existing.status };
   }
 

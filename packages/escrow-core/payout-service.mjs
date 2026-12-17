@@ -119,9 +119,34 @@ export class PayoutService {
   }
 
   _save() {
-    const tmp = `${this.payoutsFile}.tmp`;
+    const tmp = `${this.payoutsFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.payouts, null, 2));
     fs.renameSync(tmp, this.payoutsFile);
+  }
+
+  async getFloatBalances() {
+    if (!this.payoutKeyHex || !/^0x[0-9a-fA-F]{64}$/.test(this.payoutKeyHex)) {
+      return { configured: false, ckbShannons: "0", tusdBaseUnits: "0" };
+    }
+    const signer = new ccc.SignerCkbPrivateKey(this.client, this.payoutKeyHex);
+    const ckbBal = await signer.getBalance();
+    const udtTypeScript = ccc.Script.from({
+      codeHash: TEST_TUSD_UDT_SCRIPT.code_hash,
+      hashType: TEST_TUSD_UDT_SCRIPT.hash_type,
+      args: TEST_TUSD_UDT_SCRIPT.args,
+    });
+    const addrObj = await signer.getRecommendedAddressObj();
+    let tusdBal = 0n;
+    for await (const cell of this.client.findCellsByLock(addrObj.script, udtTypeScript, true)) {
+      if (cell.outputData && cell.outputData.length >= 34) {
+        tusdBal += ccc.numFromBytes(ccc.bytesFrom(cell.outputData).slice(0, 16));
+      }
+    }
+    return {
+      configured: true,
+      ckbShannons: ckbBal.toString(),
+      tusdBaseUnits: tusdBal.toString(),
+    };
   }
 
   getPayoutForOrder(orderId) {
@@ -249,7 +274,7 @@ export class PayoutService {
   async withdrawOrder(order, body = {}) {
     if (!order) throw makeErr("Order not found", 404, "NOT_FOUND");
 
-    // Reject tampered amount fields explicitly
+    // Reject tampered amount, asset, or fee fields explicitly
     if (
       body.amount !== undefined ||
       body.amountCkb !== undefined ||
@@ -260,6 +285,25 @@ export class PayoutService {
         "Tampered request: do not send amount; payout amount is computed server-side from the order's settled total.",
         400,
         "TAMPERED_AMOUNT"
+      );
+    }
+    if (body.asset !== undefined || body.udtTypeScript !== undefined) {
+      throw makeErr(
+        "Tampered request: do not send asset or udtTypeScript; payout asset is locked to the order's asset.",
+        400,
+        "TAMPERED_ASSET"
+      );
+    }
+    if (
+      body.platformFeeBps !== undefined ||
+      body.platformFeeShannons !== undefined ||
+      body.platformFee !== undefined ||
+      body.feeShannons !== undefined
+    ) {
+      throw makeErr(
+        "Tampered request: do not send platform fee fields; fee is computed server-side.",
+        400,
+        "TAMPERED_FEE"
       );
     }
 
@@ -286,9 +330,20 @@ export class PayoutService {
       return { idempotent: true, payout: this.sanitizeRecord(existing) };
     }
 
-    // Existing non-failed payout -> idempotent return (never double-pay)
+    // Existing non-failed payout -> idempotent return (never double-pay, never redirect address)
     const prev = this.payouts[order.id];
     if (prev && (prev.status === "SENT" || prev.status === "CONFIRMED" || prev.status === "REQUESTED")) {
+      const candidateDest = body.useDemoAddress ? this.demoAddress : String(body.address || "").trim();
+      if (candidateDest) {
+        const candidateHash = sha256Hex(`${this.payoutSalt}|${candidateDest}`);
+        if (prev.saltedAddressHash && candidateHash !== prev.saltedAddressHash) {
+          throw makeErr(
+            "Withdrawal already exists for a different destination address; cannot redirect an existing payout.",
+            409,
+            "PAYOUT_ADDRESS_MISMATCH"
+          );
+        }
+      }
       return { idempotent: true, payout: this.sanitizeRecord(prev) };
     }
 
@@ -425,7 +480,7 @@ export class PayoutService {
         await tx.completeFeeBy(signer, PAYOUT_FEE_RATE);
       } else {
         const floatBalance = await signer.getBalance();
-        if (floatBalance < settledTotalShannons) {
+        if (floatBalance < netTargetShannons + ESTIMATED_NETWORK_FEE_SHANNONS) {
           throw makeErr(
             "Testnet payout float is temporarily empty. Retry once refilled.",
             503,

@@ -17,6 +17,7 @@ import { ccc } from "@ckb-ccc/core";
 import { FiberClient, FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
 import { PayoutService } from "../packages/escrow-core/payout-service.mjs";
+import { buildFinancialReconciliation } from "../packages/escrow-core/reconciliation.mjs";
 
 const PORT = Number(process.env.PORT || process.env.CARLY_API_PORT || 4000);
 const BIND_HOST = process.env.CARLY_BIND_HOST || "::";
@@ -546,8 +547,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { error: "Not found" });
   }
 
-  // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks)
-  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks") {
+  // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks, /api/reconciliation)
+  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks" && p !== "/api/reconciliation") {
     const genLimit = checkRateLimit(ip, "general", 60, 60_000);
     if (!genLimit.allowed) {
       return sendJson(res, 429, { error: "Rate limit exceeded (60 req/min per IP)" }, { "Retry-After": String(genLimit.retryAfterSec) });
@@ -670,6 +671,20 @@ const server = http.createServer(async (req, res) => {
         hubVolumeUsage,
         hubVolumeAlert,
       });
+    }
+
+    if (req.method === "GET" && p === "/api/reconciliation") {
+      const [hubChannels, floatBalances] = await Promise.all([
+        sellerFiber.listChannels().catch(() => null),
+        payoutService.getFloatBalances().catch(() => null),
+      ]);
+      const report = buildFinancialReconciliation({
+        orders: escrowService.orders,
+        payouts: payoutService.payouts,
+        hubChannels,
+        floatBalances,
+      });
+      return sendJson(res, 200, report);
     }
 
     if (req.method === "GET" && p === "/api/verify-log") {
@@ -901,6 +916,14 @@ const server = http.createServer(async (req, res) => {
         order: escrowService.sanitizeOrder(order),
         fallbackNotice: "[FALLBACK — DEMO HOSTED BUYER NODE] Paid via Carly demo testnet buyer node; delivery secret S remained exclusively client-side.",
       });
+    }
+
+    const verifyHandoverMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/verify-handover$/);
+    if (req.method === "POST" && verifyHandoverMatch) {
+      const body = await readJsonBody(req);
+      const code = body.deliveryCode ?? body.preimageHex;
+      const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], code);
+      return sendJson(res, 200, result);
     }
 
     const settleMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/settle$/);

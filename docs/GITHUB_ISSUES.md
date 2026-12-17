@@ -21,7 +21,7 @@ Status: **Reported on `nervosnetwork/fiber` (2026-12-17)** — each issue below 
   1. On payee (`hub`), call `new_invoice` with `payment_hash` (hold invoice, `hash_algorithm: "sha256"`) and `final_expiry_delta: "0x927c00"` (`9,600,000 ms` = 160 min).
   2. On payer (`buyer`), call `send_payment` with `{ invoice }` and **omit** `tlc_expiry_limit`.
   3. Inspect `list_channels` → `pending_tlcs[0].expiry` vs `Date.now()`.
-  4. Reproducible via [`scripts/test-tlc-expiry-cap.mjs`](../scripts/test-tlc-expiry-cap.mjs) (evidence: [`fixtures/tlc_expiry_cap_test.json`](../fixtures/tlc_expiry_cap_test.json), [`fixtures/pillar3/tlc_expire_160m.json`](../fixtures/pillar3/tlc_expire_160m.json)).
+  4. Reproducible via [`scripts/test-tlc-expiry-cap.mjs`](../scripts/test-tlc-expiry-cap.mjs) (evidence: [`fixtures/pillar3/tlc_expiry_cap_test.json`](../fixtures/pillar3/tlc_expiry_cap_test.json), [`fixtures/pillar3/path3B_tlc_expire_30.json`](../fixtures/pillar3/path3B_tlc_expire_30.json)).
 - **Observed behaviour:** `send_payment` defaults `tlc_expiry_limit` to 14 days and applies random privacy padding across the full 14-day budget. Observed TLC expiries on a 160-minute invoice were **400 min, 2,080 min (34.7 h), and 16,480 min (11.4 days)** on 1-hop, and **38.0 h–138.7 h** on 2-hop (0/30 refunded by +210 min). Passing `tlc_expiry_limit: 9660000` fails with `tlc_expiry_limit 9660000 is too small for random expiry reserve 14400000`.
 - **Expected behaviour:** Either bound default random expiry padding relative to `final_expiry_delta` (e.g., `final_expiry_delta + 4h` reserve) or document prominently in `send_payment` RPC docs that hold-invoice callers MUST pass `tlc_expiry_limit >= final_expiry_delta + 14_400_000` to avoid multi-day locks.
 
@@ -82,7 +82,7 @@ Status: **Reported on `nervosnetwork/fiber` (2026-12-17)** — each issue below 
 - **Version:** `@nervosnetwork/fiber-js@0.10.1` connected to `fnn v0.10.1` hub over WSS
 - **Reproduction:**
   1. Boot `@nervosnetwork/fiber-js@0.10.1` in Chrome (Desktop or Android) with a private channel (`public: false`) to `hub`, while `hub` has a public/ready channel to `seller`.
-  2. Send 1-hop payments `browser -> hub`: succeeds **50/50** on Desktop Chrome and **50/50** on Android Chrome ([`fixtures/pillar4/4_desktop_chrome.json`](../fixtures/pillar4/4_desktop_chrome.json), [`fixtures/pillar4/4_android_chrome.json`](../fixtures/pillar4/4_android_chrome.json)).
+  2. Send 1-hop payments `browser -> hub`: succeeds **50/50** on Desktop Chrome and **50/50** on Android Chrome ([`fixtures/pillar4/desktop_chrome.json`](../fixtures/pillar4/desktop_chrome.json), [`fixtures/pillar4/android_chrome.json`](../fixtures/pillar4/android_chrome.json)).
   3. Send a 2-hop hold payment `browser -> hub -> seller` using a `seller` invoice.
 - **Observed behaviour:** Fails immediately with `PathFind error: no path found` because the browser light node does not hold the downstream gossip graph for `hub -> seller`.
 - **Expected behaviour:** Document clearly in `fiber-js` quickstart/routing docs that browser light nodes require `trampoline_hops` (or explicit `hop_hints`) for multi-hop payments, and provide a minimal working 2-hop `trampoline_hops` example in `fiber-js`.

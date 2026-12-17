@@ -36,9 +36,9 @@
 ## 4. Acquisition Strategy, Roadmap & Go-To-Market
 - **Primary Evidence:** [`docs/GTM.md`](GTM.md)
   - **Acquisition:** Zero-install `"Pay Safely with Carly"` links in IG/WhatsApp DMs, one-tap `wa.me` share buttons for locked/dispatched/released updates, and a 10–20 vendor Lagos pilot paired with dispatch riders.
-  - **Fee Model:** `0` fee on cancelled/expired holds; target `0.5%–1.0%` micro-fee on settled escrows only.
-  - **Real Cash-Out Regulatory Path:** Partnering with a Nigerian SEC/CBN-compliant VASP/off-ramp (`xUDT → USDT/USDC → NGN`); Carly never holds NGN fiat custody without licensed partners and legal review.
-  - **Roadmap (not built):** Public Railway Hub `test TUSD` channel, seller withdrawal from the Carly Hub, 2-hop `trampoline_hops` routing, and a regulated fiat off-ramp via a licensed partner.
+  - **Fee Model:** `0%` fee on cancelled/expired holds and dispatch deposits; **0.5%** fee on settled goods only (**live on testnet**, enforced in `escrow-service.mjs` & `payout-service.mjs`).
+  - **Real Cash-Out Regulatory Path:** Partnering with a licensed third-party crypto-to-Naira off-ramp (`xUDT → USDT/USDC → NGN`) after formal Nigerian CBN/SEC legal review; Carly never holds NGN fiat custody without proper legal clearance.
+  - **Roadmap (not built):** Direct seller-controlled settlement via stable Fiber `v0.11+` LSP & `trampoline_hops` (evaluated in [`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md)), regulated Naira off-ramp integration, reusable merchant links, and standalone watchtower ([`docs/ROADMAP.md`](ROADMAP.md)).
 
 ---
 
@@ -57,7 +57,7 @@
 ## 6. Explicit Disclosure of Everything Mocked or Scoped
 - **No Fiat / Naira Conversion:** Testnet CKB has no fiat value; all UI amounts are displayed in `test CKB` or `test TUSD`.
 - **`[DEMO HOSTED BUYER NODE]` Default First Escrow:** First escrow defaults to a Carly-operated testnet buyer Fiber node (measured **`239 ms`** lock on Railway) so judges can test immediately without waiting for L1 confirmation; **Own Browser Wallet (WASM + Passkey)** is claimed only after switching tabs and opening a browser channel (measured **`1,824 ms`** browser lock; cold-start channel open **10 of 10 in this run, median 116 s, max 213 s**).
-- **`[DISCLOSED]` Custody Scope & Seller Withdrawal:** Buyer **locked** funds are non-custodial. Once settled with `S₂`, the seller's settled balance is a **hosted balance until withdrawn**; `POST /api/orders/:id/withdraw` sends an L1 CKB testnet transfer from a separate throwaway testnet float `[DISCLOSED]` (native CKB only, min 61 CKB for `secp256k1`, persisted on Railway `app-volume`). No arbitration by design — expiry, neutral record, and statements only.
+- **`[DISCLOSED]` Custody Scope & Seller Withdrawal:** Buyer **locked** funds are non-custodial. Once settled with `S₂` (minus Carly's live **0.5% fee on goods**, 0% on deposits), the seller's settled balance is a **hosted balance until withdrawn**; `POST /api/orders/:id/withdraw` sends an idempotent L1 transfer from a separate prefunded testnet float `[DISCLOSED]` for **both native `test CKB` (min 61 CKB) and `test TUSD` (xUDT)**, monitored via `GET /api/reconciliation`. No arbitration by design — expiry, neutral record, and two-sided L1-anchored statements only.
 - **`[REPLAY MODE]` Fallback:** If the live Hub is unreachable, `#/replay` serves clearly labelled real recorded CKB Testnet runs.
 - **Testnet Only:** Uses free CKB Testnet (`Pudge`) coins and a strictly capped testnet-only reserve fallback (`600 CKB/send`, `25/day` max).
 
@@ -72,7 +72,7 @@
 - **1:45–2:30 — Seller Dispatch, Wrong-Code Attack & Settle (`#/seller/:id`):**
   - Click **Mark Dispatched** (reveals `S₁`, settles the **`1 CKB` (10%)** deposit — measured **`129 ms`**; the `9 CKB` (90%) goods hold stays locked).
   - Click **Judge Proof: Try Wrong Code** → `fnn` rejects with **`-32000: Hash mismatch`**, funds remain `LOCKED`.
-  - Paste buyer's real `S₂` → settles goods hold (measured **`143 ms`** hosted / **`824 ms`** browser WASM); point out `[MOCKED]` NGN preview and `[DISCLOSED]` hosted seller balance.
+  - Paste buyer's real `S₂` → confirms live Fiber status, settles goods hold, authorizes handover (**`Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL`**), deducts 0.5% fee on goods, and withdraws net `test CKB` / `test TUSD` on L1 (`[DISCLOSED]` hosted seller balance until withdrawn).
 - **2:30–2:55 — Public Verification & Anchor Tamper Test (`#/verify` + `#/benchmarks`):**
   - Open `#/verify`: show **`VERIFIED`** SHA-256 chain + **`ANCHOR MATCH`** against the live CKB Testnet tx (Pudge Explorer link).
   - Click **Tamper Test** → immediate **`TAMPER DETECTED` (`CHAIN_BROKEN` + `ANCHOR_MISMATCH`)**. Flash `#/benchmarks` (300/300 local harness holds + public Railway hub benchmark + 10 of 10 cold starts).

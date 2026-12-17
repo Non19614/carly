@@ -39,7 +39,7 @@ Lagos riders already carry paper waybills, so Carly uses a dispatch slip with a 
 
 1. **Seller sends a link** in WhatsApp or Instagram DM and enters their dispatch cost. The deposit defaults to `min(dispatch cost, 20% of order)` and is refundable until dispatch.
 2. **Buyer locks payment** in one tap. Their browser creates a private QR code and 80-bit release stub, with encrypted backup, a show-again screen, and send-to-myself on WhatsApp. Status moves through **Locked → Dispatched → Released / Refunded / Expired**.
-3. **Rider delivers the parcel.** The buyer inspects it and lets the rider scan the QR. The seller's browser checks `sha256(code) == H₂` locally first, shows **`Valid. Hand over the parcel.`**, and rejects bad codes without calling Fiber. One tap stamps **`RELEASED`**.
+3. **Rider delivers the parcel.** The buyer inspects it and lets the rider scan the QR. The seller/rider screen checks `sha256(code) == H₂` locally and verifies live Fiber payment state (`/api/orders/:id/verify-handover`) — rejecting invalid, cancelled, or expired holds without authorizing handover. One tap settles on Fiber and displays **`Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL.`** (`RELEASED`).
 4. **If the parcel never arrives**, the seller can cancel for an instant refund (`REFUNDED`), or the slip auto-refunds at expiry (`EXPIRED`). One-tap `wa.me` buttons share locked, dispatched, and released updates without push notifications.
 
 ---
@@ -144,7 +144,7 @@ flowchart LR
 | **Browser WASM light node** | Runs `@nervosnetwork/fiber-js@0.10.1` in a COOP/COEP tab with IndexedDB persistence and Passkeys. | [`web/main.js`](web/main.js) |
 | **Two-stage settle & cancel** | Settles `H₁` on dispatch (`S₁`), `H₂` at handover (`S₂`), or cancels off-chain (`cancel_invoice`). | [`packages/escrow-core/escrow-service.mjs`](packages/escrow-core/escrow-service.mjs) |
 | **xUDT stablecoin (`test TUSD`, live)** | Routes official CKB Testnet xUDT hold invoices on the public Railway Hub (`5,000 test TUSD` channel); rejects wrong asset. | [`packages/escrow-core/constants.mjs`](packages/escrow-core/constants.mjs) |
-| **CKB L1 anchor & L1 payout** | Commits log head to CKB Testnet `outputData` and sends idempotent seller L1 CKB withdrawals. | [`packages/escrow-core/payout-service.mjs`](packages/escrow-core/payout-service.mjs) |
+| **CKB L1 anchor, payout & reconciliation** | Commits log head to CKB Testnet `outputData`, sends idempotent CKB & `test TUSD` L1 withdrawals, and reconciles liabilities vs. float reserves (`/api/reconciliation`). | [`packages/escrow-core/payout-service.mjs`](packages/escrow-core/payout-service.mjs), [`packages/escrow-core/reconciliation.mjs`](packages/escrow-core/reconciliation.mjs) |
 
 **Depends on:** Railway hub (`fnn v0.10.1` + API volume), Vercel (COOP/COEP frontend), CKB Testnet faucet (`faucet-api.nervos.org`), and CKB Testnet RPC (`testnet.ckbapp.dev`).
 
@@ -155,9 +155,9 @@ flowchart LR
 
 ### How dishonest buyers & rejected deliveries are handled
 
-- **Buyer inspects the parcel and refuses to share the delivery code:** Open-box inspection happens *in the rider's presence before physical handover*. The rider does not leave the parcel until the seller/rider screen verifies `sha256(code) == H₂` and displays **`Valid. Hand over the parcel.`**
-- **Buyer rejects a wrong, fake, or damaged item:** The buyer keeps the delivery code private, and the rider returns the parcel to the seller. The seller keeps the **dispatch deposit** (covering rider costs), and the goods hold cancels or auto-refunds back to the buyer.
-- **Post-handover dispute:** Carly has no third-party arbitration by design. Both parties can attach timestamped neutral statements anchored in the SHA-256 event log on CKB L1 as tamper-evident proof.
+- **Buyer inspects the parcel and refuses to share the delivery code:** Open-box inspection happens *in the rider's presence before physical handover*. The rider does not leave the parcel until live Fiber settlement confirms `Paid` and displays **`Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL.`**
+- **Buyer rejects a wrong, fake, or damaged item:** The buyer keeps the delivery code private, and the rider returns the parcel to the seller. The seller keeps the **dispatch deposit** (covering rider costs; full 6-scenario fairness analysis in [`docs/DISCOVERY.md`](docs/DISCOVERY.md)), and the goods hold cancels or auto-refunds back to the buyer (`0%` fee).
+- **Post-handover dispute:** Carly has no third-party arbitration by design. Both buyer and seller can attach timestamped neutral statements in the UI, anchored in the SHA-256 event log on CKB L1 as tamper-evident proof.
 
 ---
 
@@ -178,7 +178,9 @@ Live CKB Testnet results (each linked once below):
 - **Capped auto-expiry:** **30/30** unrevealed 1-hop holds auto-refunded under the 400-minute cap ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
 - **Stablecoin xUDT (`test TUSD`):** On local `fnn`, **60/60** holds settled or cancelled ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)). On the live public Railway Hub (`https://carly-five.vercel.app`), **6/6** end-to-end checks passed: `50 test TUSD` lock (`581 ms`), wrong-code `422 Hash mismatch`, dispatch (`608 ms`), settle (`118 ms`), cancel (`42 ms`), and wrong-asset `400` ([`railway_public_tusd_live.json`](fixtures/railway_public_tusd_live.json)).
 - **Seller withdrawal (`test CKB` & `test TUSD`) + 0.5% fee:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet for native CKB to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)), and for **`test TUSD` (xUDT)** with the live **0.5% fee** (`0.225 test TUSD` fee on `45 test TUSD` goods → **`49.775 test TUSD`** committed on-chain: [`0xfdc74705…33500b72`](https://pudge.explorer.nervos.org/transaction/0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72); [`railway_public_tusd_payout_live.json`](fixtures/railway_public_tusd_payout_live.json)).
-- **Mobile & throttled checks:** Passed at `360 px` with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data.
+- **Independent 3-role E2E delivery (Scenarios A–F):** **6/6** scenarios passed across 3 isolated browser contexts (Seller, genuine independent Browser-WASM Buyer with hosted demo disabled, and Dispatch Rider without seller token) covering successful delivery, rejected delivery, undispatched pre-cancel, wrong/cancelled/expired/duplicate rejection, Hub outage recovery, `test TUSD` full lifecycle, and zero-anomaly `/api/reconciliation` ([`fixtures/phase2_independent_e2e.json`](fixtures/phase2_independent_e2e.json); committed L1 withdrawals: CKB [`0x11c7521d…f166e93d`](https://pudge.explorer.nervos.org/transaction/0x11c7521d887acf4c6c866c46be13216f12a017c388a45b846af7c606f166e93d) & `test TUSD` [`0x676748a5…4d0d8d44`](https://pudge.explorer.nervos.org/transaction/0x676748a5af6fce6d6f4391f3b2e3fd751b5430e857f162538b18bde04d0d8d44)).
+- **Automated financial-safety & invariant suite:** **14/14** tests passing (`npm test`), covering delivery-code crypto, protocol bounds, handover refusal on expired/cancelled/offline holds, concurrent `/settle` single-flight locking, withdrawal asset/fee/address-redirection tampering, CKB/TUSD reconciliation, and crash recovery.
+- **Mobile & throttled checks:** Passed at `360 px` and `375 px` (0 overflows, 0 console/page errors) with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data.
 
 <details>
 <summary><strong>Detailed benchmarks, Wilson 95% confidence intervals & attack passes</strong></summary>
@@ -233,7 +235,7 @@ After that, in order:
 - A third-party crypto-to-Naira off-ramp API, so sellers can cash out settled stablecoins straight to a bank account without Carly holding fiat (**NOT BUILT**).
 - Trampoline routing, so sellers run their own node and stop depending on my hub (**NOT BUILT**).
 - The "Pay Safely with Carly" widget, so any vendor can add it to a bio link (**NOT BUILT**).
-- The Fiber LSP introduced in `v0.11.0-rc2` is not integrated; adding it later would let a seller or buyer hold their own channel instead of relying on my hub (**NOT BUILT**).
+- The Fiber LSP introduced in `v0.11.0-rc2` is evaluated in [`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md) and intentionally deferred until `v0.11.0` stabilizes out of RC (irreversible DB epoch, Rust-only `fiber-lsp-sdk` external signer); full milestone-gated 12-month plan in [`docs/ROADMAP.md`](docs/ROADMAP.md) (**NOT BUILT**).
 - Standalone watchtower and portable per-seller reputation (**NOT BUILT**).
 
 I am looking for 10 to 20 Lagos vendors who already accept crypto payments to run the pilot alongside dispatch riders, and I plan to work with the Fiber developer team on trampoline routing.
@@ -267,14 +269,17 @@ npm start                               # serves http://localhost:4000; auto-swi
 
 Built solo in Lagos, Nigeria for the *Show Me the Use Case: Fiber Network Product Hackathon* (December 2026). I studied two prior UI/README reference projects (`capybara` and `draw`) for layout rhythm only; a SHA-256 file diff across all 10 Carly source files (`web/`, `packages/`, `server/`) confirmed **0 reused files** — all JS, CSS, HTML, copy, and hand-drawn SVG/PNG art were written from scratch for this repository.
 
-The hackathon rules allow claiming up to \$20 for AI tooling. I used AI coding assistants (Antigravity / Gemini) for scaffolding, test harness generation, security hardening, and documentation auditing. Every on-chain transaction, Fiber hold-invoice run, and attack pass was executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
+The hackathon rules allow claiming up to \$20 for AI tooling. I used AI coding assistants (Antigravity / Gemini) for scaffolding, test harness generation, security hardening, financial-safety & reconciliation implementation, and documentation auditing. Code written or edited with AI assistance is explicitly disclosed as AI-assisted (not claimed as manually handwritten), and I reviewed, tested, and verified every behavior, on-chain transaction, Fiber hold-invoice run, and attack pass directly against live `fnn v0.10.1` nodes and CKB Testnet.
 
 ---
 
 ## Deeper docs
 
-- [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — 10 key code paths, failure modes, and 15 judge Q&As
-- [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) & [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md) — 5 reported Fiber issues (`#1872`–`#1876`) and real Discord tester feedback
+- [`docs/FOUNDER_QA.md`](docs/FOUNDER_QA.md) & [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — 20 plain-English judge Q&As mapped to source files, key code paths, and failure modes
+- [`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md) — Verified Fiber `v0.11.0-rc2` LSP, trampoline routing, and atomic 0.5% forwarding-fee analysis
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) & [`docs/GTM.md`](docs/GTM.md) — 12-month Go/No-Go roadmap, TAM/SAM/SOM, 20–1,000 merchant revenue scenarios, unit economics, and \$30k funding plan
+- [`docs/DISCOVERY.md`](docs/DISCOVERY.md) & [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md) — Lagos interview kit, honest `n = 0` pre-deadline field disclosure, dispatch deposit fairness policy, and real Discord/friend tester log
+- [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) — 5 reported Fiber issues (`#1872`–`#1876`)
 - [`docs/JUDGES.md`](docs/JUDGES.md) & [`docs/SUBMISSION.md`](docs/SUBMISSION.md) — Time-boxed judge paths, disclosures, and submission checklist
-- [`docs/DEMAND.md`](docs/DEMAND.md) & [`docs/GTM.md`](docs/GTM.md) — Primary market sources and worked vendor unit economics
+- [`docs/DEMAND.md`](docs/DEMAND.md) — Primary market sources (FTC, Lloyds, UK Finance, NIBSS, IMF, BPS, trade.gov, MSC)
 - [`docs/INVARIANTS.md`](docs/INVARIANTS.md), [`docs/THREATS.md`](docs/THREATS.md), [`docs/LIMITS.md`](docs/LIMITS.md), [`docs/FINDINGS.md`](docs/FINDINGS.md) — Formal rules, threat model, benchmarks, and 15 platform findings

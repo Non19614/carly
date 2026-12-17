@@ -10,8 +10,25 @@ export const DEFAULT_FINAL_EXPIRY_DELTA_MS = 12 * 60 * 60 * 1000; // 12 hours (s
 export const DEFAULT_CHECKOUT_EXPIRY_SECS = 15 * 60; // 15 min checkout link window (unpaid only)
 
 export const SHANNONS_PER_CKB = 100_000_000n;
+export const CKB_DECIMALS = 8;
 export const TEST_TUSD_DECIMALS = 6;
 export const TEST_TUSD_BASE_UNITS = 1_000_000n;
+
+/**
+ * Exact decimal-to-BigInt base-unit conversion (avoids IEEE-754 float rounding bugs).
+ */
+export function parseDecimalToBaseUnits(value, decimals) {
+  const str = String(value ?? "").trim();
+  if (!/^\d+(\.\d+)?$/.test(str)) {
+    throw new Error(`Invalid non-negative decimal amount: "${value}"`);
+  }
+  const [whole, frac = ""] = str.split(".");
+  if (frac.length > decimals) {
+    throw new Error(`Amount "${value}" exceeds max precision of ${decimals} decimal places`);
+  }
+  const paddedFrac = frac.padEnd(decimals, "0");
+  return BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(paddedFrac || "0");
+}
 
 // Live Carly platform fee: 0.5% (50 bps) on settled goods hold only.
 // 0% on cancelled/expired orders and 0% on dispatch deposits.
