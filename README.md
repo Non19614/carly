@@ -87,11 +87,11 @@ The same lack of buyer power shows up as both plain disputes over wrong items an
 
 ## Who it is for
 
-Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
+Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, the first pilot starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
 
 **Market size:** Nigeria's social commerce market was estimated at about US\$2.05B in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data). That number is a ceiling for all social sellers across Nigeria, not my addressable market. I do not have a sourced count of Lagos vendors or stablecoin buyers yet — the closed pilot is how I will measure it.
 
-Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
+Today Carly is **CKB Testnet only**. Mainnet is not live, and the first pilot depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
 
 ---
 
@@ -100,7 +100,7 @@ Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on
 - **DM link loop:** Every seller sends a "Pay Safely with Carly" link inside existing Instagram and WhatsApp DMs, so buyers see the slip without installing an app.
 - **Public `/verify` link in vendor bios:** Sellers can link their public Carly `/verify` completion log in their Instagram bio or WhatsApp Business catalog.
 - **Dispatch-rider partnerships:** Working with Lagos same-day riders who already carry paper waybills and handle doorstep handovers.
-- **Closed Lagos vendor pilot:** Starting with 10 to 20 Lagos Instagram and WhatsApp vendors who already accept crypto and use dispatch riders.
+- **Closed Lagos vendor pilot:** I am looking for 10 to 20 Lagos Instagram and WhatsApp vendors who already accept crypto and use dispatch riders.
 
 ---
 
@@ -108,7 +108,7 @@ Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on
 
 - **0% fee** on cancelled or expired orders.
 - **Target 0.5% to 1.0% fee** on settled orders only, paid by the seller (**planned — not yet in code**; no fee is charged on testnet).
-- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). Using the **20% India COD return benchmark as a proxy** ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). At Carly's planned **0.5%** fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders), **before off-ramp costs (converting stablecoin to naira), which are not yet known**. For category context only (`[ASSUMPTION]`): card/bank payment gateways typically charge ~1.5%–3.5% (`₦24,000–₦56,000/month`, without delivery escrow) and custodial escrow services ~2.5%–5.0% (`₦40,000–₦80,000/month`).
+- *Worked vendor illustration (not live mainnet data; full breakdown in [`docs/GTM.md`](docs/GTM.md)):* Assume one vendor ships **40 orders/month** at **₦50,000** average (`₦2,000,000` GMV, `[ASSUMPTION]`) with a **₦4,000** Lagos dispatch fee (`[ASSUMPTION]`). Using the **20% India COD return benchmark as a proxy** ([`docs/DEMAND.md`](docs/DEMAND.md)), plain cash-on-delivery loses **₦32,000/month** in wasted rider fees (`8 × ₦4,000`). Assuming the dispatch deposit covers rider costs on failed orders, at Carly's planned **0.5%** fee on 32 settled orders (`₦1,600,000`), the vendor pays **₦8,000/month** (`₦0` on cancelled orders), **before off-ramp costs (converting stablecoin to naira), which are not yet known**. For category context only (`[ASSUMPTION]`): card/bank payment gateways typically charge ~1.5%–3.5% (`₦24,000–₦56,000/month`, without delivery escrow) and custodial escrow services ~2.5%–5.0% (`₦40,000–₦80,000/month`).
 
 ---
 
@@ -162,6 +162,7 @@ What still doesn't work, in plain words:
 - It's testnet only. I haven't run real money through it.
 - A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
 - Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float.
+- No real Lagos vendor has used Carly yet. Outside testing so far is limited to two unverified Discord testers ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
 
 Live CKB Testnet results (each linked once below):
 
@@ -227,7 +228,7 @@ After that, in order:
 - The Fiber LSP introduced in `v0.11.0-rc2` is not integrated; adding it later would let a seller or buyer hold their own channel instead of relying on my hub (**NOT BUILT**).
 - Standalone watchtower and portable per-seller reputation (**NOT BUILT**).
 
-I plan to run the pilot with Lagos vendors who already accept crypto payments, alongside dispatch riders, and work with the Fiber developer team on trampoline routing.
+I am looking for 10 to 20 Lagos vendors who already accept crypto payments to run the pilot alongside dispatch riders, and I plan to work with the Fiber developer team on trampoline routing.
 
 ---
 
@@ -256,7 +257,7 @@ npm start                               # serves http://localhost:4000; auto-swi
 
 ## Provenance and AI tool use
 
-Built solo in Lagos, Nigeria for the *Show Me the Use Case: Fiber Network Product Hackathon* (December 2026). A file-hash diff against my design reference projects confirms **0 reused files** — all JS, CSS, HTML, copy, and hand-drawn SVG/PNG art were written from scratch for this repository.
+Built solo in Lagos, Nigeria for the *Show Me the Use Case: Fiber Network Product Hackathon* (December 2026). I studied two prior UI/README reference projects (`capybara` and `draw`) for layout rhythm only; a SHA-256 file diff across all 10 Carly source files (`web/`, `packages/`, `server/`) confirmed **0 reused files** — all JS, CSS, HTML, copy, and hand-drawn SVG/PNG art were written from scratch for this repository.
 
 The hackathon rules allow claiming up to \$20 for AI tooling. I used AI coding assistants (Antigravity / Gemini) for scaffolding, test harness generation, security hardening, and documentation auditing. Every on-chain transaction, Fiber hold-invoice run, and attack pass was executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
 

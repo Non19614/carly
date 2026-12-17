@@ -43,7 +43,7 @@
 | Card/bank payment gateway alternative (typical ~1.5%–3.5%) | **₦24,000–₦56,000 / month** | `[ASSUMPTION]` Category range for card/bank gateways (no delivery-gated escrow) |
 | Traditional custodial escrow service (typical ~2.5%–5.0%) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range for custodial escrow platforms |
 
-*Key takeaway (illustration only, not live mainnet data):* Even if Carly's refundable dispatch deposit only prevents half of failed COD no-shows (`4` saved dispatches = `₦16,000` saved), the vendor comes out ahead after paying `₦8,000` in settled fees — and pays `₦0` to Carly on cancelled or expired orders.
+*Key takeaway (illustration only, not live mainnet data):* Assuming the dispatch deposit covers rider costs on failed orders, even if it only prevents half of failed COD no-shows (`4` saved dispatches = `₦16,000` saved), the vendor comes out ahead after paying `₦8,000` in planned settled fees (before off-ramp costs, which are not yet known) — and pays `₦0` to Carly on cancelled or expired orders.
 
 ---
 
