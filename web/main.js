@@ -2872,46 +2872,49 @@ async function verifyPayoutsOnCkb(events) {
   const byTx = new Map();
   for (const e of payoutEvents) byTx.set(e.txHash, e);
   const results = new Map();
-  for (const [txHash, ev] of byTx.entries()) {
-    try {
-      const rpcRes = await fetch("/api/ckb-rpc", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "get_transaction", params: [txHash] }),
-      });
-      const rpcJson = await rpcRes.json();
-      const txObj = rpcJson?.result?.transaction;
-      if (!txObj) {
-        results.set(txHash, { ok: false, badge: "PAYOUT MISMATCH (tx not found)" });
-        continue;
-      }
-      const expected = BigInt(ev.amountShannons || "0");
-      const isTusd = String(ev.asset || "CKB").toUpperCase() === "TUSD";
-      let matched = false;
-      if (isTusd) {
-        const datas = txObj.outputs_data || [];
-        matched = datas.some((d) => {
-          if (!d || !d.startsWith("0x") || d.length < 34) return false;
-          const bytes = hexToBytes(d.slice(0, 34));
-          let val = 0n;
-          for (let i = 15; i >= 0; i--) val = (val << 8n) | BigInt(bytes[i]);
-          return val === expected;
+  await Promise.all(
+    [...byTx.entries()].map(async ([txHash, ev]) => {
+      try {
+        const rpcRes = await fetch("/api/ckb-rpc", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "get_transaction", params: [txHash] }),
+          signal: AbortSignal.timeout(6000),
         });
-      } else {
-        matched = (txObj.outputs || []).some((o) => BigInt(o.capacity || "0") === expected);
+        const rpcJson = await rpcRes.json();
+        const txObj = rpcJson?.result?.transaction;
+        if (!txObj) {
+          results.set(txHash, { ok: false, badge: "PAYOUT MISMATCH (tx not found)" });
+          return;
+        }
+        const expected = BigInt(ev.amountShannons || "0");
+        const isTusd = String(ev.asset || "CKB").toUpperCase() === "TUSD";
+        let matched = false;
+        if (isTusd) {
+          const datas = txObj.outputs_data || [];
+          matched = datas.some((d) => {
+            if (!d || !d.startsWith("0x") || d.length < 34) return false;
+            const bytes = hexToBytes(d.slice(0, 34));
+            let val = 0n;
+            for (let i = 15; i >= 0; i--) val = (val << 8n) | BigInt(bytes[i]);
+            return val === expected;
+          });
+        } else {
+          matched = (txObj.outputs || []).some((o) => BigInt(o.capacity || "0") === expected);
+        }
+        const amtStr = isTusd
+          ? (Number(expected) / 1e6).toFixed(6).replace(/\.?0+$/, "") + " test TUSD"
+          : (Number(expected) / 1e8).toFixed(4).replace(/\.?0+$/, "") + " CKB";
+        results.set(txHash, {
+          ok: matched,
+          badge: matched ? `PAYOUT ON-CHAIN (${amtStr})` : "PAYOUT MISMATCH",
+          explorerUrl: `https://pudge.explorer.nervos.org/transaction/${txHash}`,
+        });
+      } catch {
+        results.set(txHash, { ok: false, badge: "PAYOUT CHECK ERROR" });
       }
-      const amtStr = isTusd
-        ? (Number(expected) / 1e6).toFixed(6).replace(/\.?0+$/, "") + " test TUSD"
-        : (Number(expected) / 1e8).toFixed(4).replace(/\.?0+$/, "") + " CKB";
-      results.set(txHash, {
-        ok: matched,
-        badge: matched ? `PAYOUT ON-CHAIN (${amtStr})` : "PAYOUT MISMATCH",
-        explorerUrl: `https://pudge.explorer.nervos.org/transaction/${txHash}`,
-      });
-    } catch {
-      results.set(txHash, { ok: false, badge: "PAYOUT CHECK ERROR" });
-    }
-  }
+    })
+  );
   return results;
 }
 
@@ -3145,6 +3148,9 @@ async function renderHowItWorksView(initialTab = null) {
   if (initialTab) judgeTab = initialTab;
   if (location.hash.includes("#wallet-settings")) judgeTab = "wallet";
 
+  // Show immediate shell so #/how-it-works is never blank while loading API data
+  appEl.innerHTML = `<div class="shell-wide"><div class="card"><p class="muted" style="margin:0;">Loading Judges &amp; Protocol Dashboard...</p></div></div>`;
+
   const [stats, log, bench] = await Promise.all([
     api("GET", "/api/stats").catch(() => null),
     api("GET", "/api/verify-log").catch(() => ({ events: [], genesisHash: "0x0" })),
@@ -3154,13 +3160,28 @@ async function renderHowItWorksView(initialTab = null) {
   let events = log?.events || [];
   let tampered = false;
   const anchor = log?.latestAnchor || null;
+  let cachedAnchorCheck = null;
+  let cachedAnchorTampered = null;
+  let payoutChecks = new Map();
+  let payoutVerifyStarted = false;
 
   const draw = async () => {
     const chBal = wasmReadyChannel ? (Number(BigInt(wasmReadyChannel.local_balance)) / 1e8).toFixed(2) : null;
     const check = await verifyEventsInBrowser(events, log?.genesisHash || "0x0");
-    const anchorCheck = await verifyAnchorOnCkb(anchor, events);
-    const payoutChecks = await verifyPayoutsOnCkb(events);
+    if (!cachedAnchorCheck || cachedAnchorTampered !== tampered) {
+      cachedAnchorCheck = await verifyAnchorOnCkb(anchor, events);
+      cachedAnchorTampered = tampered;
+    }
+    const anchorCheck = cachedAnchorCheck;
     const overallOk = check.ok && (!anchorCheck.present || anchorCheck.ok);
+
+    if (!payoutVerifyStarted && events.length > 0) {
+      payoutVerifyStarted = true;
+      verifyPayoutsOnCkb(events).then((res) => {
+        payoutChecks = res;
+        if (judgeTab === "verify") draw();
+      }).catch(() => {});
+    }
 
     const r300 = bench?.run300Harness;
     const cold10 = bench?.railwayColdStarts10;
