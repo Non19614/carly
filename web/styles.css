@@ -1574,6 +1574,19 @@ body.app-focused .footer {
   50% { opacity: 0.35; transform: scale(0.82); }
 }
 
+.wa-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.btn .wa-icon {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

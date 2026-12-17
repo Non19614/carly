@@ -184,6 +184,8 @@ function waShareUrl(text) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+const WA_ICON_SVG = `<svg class="wa-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.65 15.02L2 22l5.12-1.34A10 10 0 1 0 12 2Z" fill="#25D366"/><path d="M16.95 14.37c-.27-.14-1.6-.79-1.85-.88-.25-.09-.43-.14-.61.14-.18.27-.7.88-.86 1.06-.16.18-.32.2-.59.07-.27-.14-1.15-.42-2.19-1.35-.81-.72-1.36-1.61-1.52-1.88-.16-.27-.02-.42.12-.55.12-.12.27-.32.41-.48.14-.16.18-.27.27-.45.09-.18.05-.34-.02-.48-.07-.14-.61-1.47-.84-2.01-.22-.53-.45-.46-.61-.47h-.52c-.18 0-.48.07-.73.34-.25.27-.95.93-.95 2.27s.97 2.63 1.11 2.81c.14.18 1.91 2.92 4.63 4.09.65.28 1.15.45 1.54.57.65.21 1.24.18 1.71.11.52-.08 1.6-.65 1.83-1.29.23-.63.23-1.17.16-1.29-.07-.11-.25-.18-.52-.32Z" fill="#ffffff"/></svg>`;
+
 function formatAssetAmount(order, field = "amount") {
   const isTusd = order?.asset === "TUSD";
   const unit = isTusd ? "test TUSD" : "test CKB";
@@ -1075,7 +1077,7 @@ async function renderCreateView() {
           </div>
 
           <div class="btn-row" style="margin-top:0;">
-            <a class="btn btn-primary btn-full" href="${waShareUrl(waMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
+            <a class="btn btn-primary btn-full" href="${waShareUrl(waMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share on WhatsApp</a>
           </div>
           <button class="btn btn-full" id="copy-wa" type="button" style="margin-top:8px;">Copy DM message</button>
 
@@ -1319,7 +1321,7 @@ async function renderBuyerView(orderId) {
           </div>
           <div class="code-box" style="margin-bottom:14px;">${secret.deliveryCode}</div>
           <button class="btn btn-primary btn-full" id="btn-backup-secret" type="button">Download encrypted backup (.enc.json)</button>
-          <a class="btn btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener" style="margin-top:8px;">Send code to myself on WhatsApp</a>
+          <a class="btn btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener" style="margin-top:8px;">${WA_ICON_SVG}Send code to myself on WhatsApp</a>
           <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center;">
             Warning: send only to your own WhatsApp chat — never to the seller until you inspect the parcel.
           </p>
@@ -1575,7 +1577,7 @@ async function renderBuyerView(orderId) {
           <div id="buyer-action-fb"></div>
 
           <div class="inline-actions" style="margin-top:8px;">
-            <a href="${waShareUrl(waLockedMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
+            <a href="${waShareUrl(waLockedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share on WhatsApp</a>
             <button id="btn-open-recover" type="button">Back up / recover code</button>
             ${
               !isDispatched && getBuyerToken(order.id)
@@ -1619,7 +1621,7 @@ async function renderBuyerView(orderId) {
 
           ${
             isReleased
-              ? `<a class="btn btn-primary btn-full" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">Share release receipt on WhatsApp</a>
+              ? `<a class="btn btn-primary btn-full" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share release receipt on WhatsApp</a>
                  <a class="btn btn-full" href="#/" style="margin-top:8px;">Start another test order</a>`
               : `<a class="btn btn-primary btn-full" href="#/">Start another test order</a>`
           }
@@ -1992,7 +1994,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
                        <div id="dispatch-feedback"></div>`
                     : isDispatched
                       ? `<div class="inline-actions" style="justify-content:flex-start;margin-top:2px;">
-                           <a href="${waShareUrl(waDispatchedMsg)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:600;">Share on WhatsApp (Dispatched) →</a>
+                           <a href="${waShareUrl(waDispatchedMsg)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:600;">${WA_ICON_SVG}Share on WhatsApp (Dispatched) →</a>
                          </div>`
                       : ""
                 }`
@@ -2004,7 +2006,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           <span class="perforation-tag">${perfTag}</span>
         </div>
 
-        <div class="waybill-stub ${isReleased || isVoid ? "stub-detached" : ""}">
+        <div class="waybill-stub ${isVoid ? "stub-detached" : ""}">
           ${
             isLocked
               ? `
@@ -2062,7 +2064,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
                    </div>`
             }
             <div class="btn-row">
-              <a class="btn" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
+              <a class="btn" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share on WhatsApp</a>
               <a class="btn" href="#/seller">My seller slips</a>
               <a class="btn" href="#/verify">Public /verify</a>
             </div>
