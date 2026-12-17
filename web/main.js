@@ -459,7 +459,7 @@ function mapChannelStateForUi(stateName) {
     case "AwaitingTxSignatures":
       return { pct: 64, buyer: "Signing wallet setup on your device...", tech: `fnn state: ${stateName}` };
     case "AwaitingChannelReady":
-      return { pct: 70, buyer: "Confirming on network (4 blocks, ~60–90s)...", tech: "fnn state: AwaitingChannelReady (waiting 4 L1 blocks)" };
+      return { pct: 70, buyer: "Confirming on network (4 blocks, ~1–2 min)...", tech: "fnn state: AwaitingChannelReady (waiting 4 L1 blocks)" };
     case "ChannelReady":
       return { pct: 100, buyer: "Own wallet ready!", tech: "fnn state: ChannelReady" };
     default:
@@ -1418,7 +1418,7 @@ async function renderBuyerView(orderId) {
                   ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Keep setting up in background &amp; lock now</button>
                      <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip instantly with the demo wallet while your own wallet finishes confirming.</p>`
                   : `<button class="btn btn-primary btn-full" type="button" disabled>Setting up your own browser wallet...</button>
-                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Single-node local mode: waiting for your own browser channel to confirm (~90s first time; ~2s after).</p>`
+                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Single-node local mode: waiting for your own browser channel to confirm (~1–2 min first time; ~2s after).</p>`
                 : `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button">${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>`
           }
           <div id="pay-status"></div>
@@ -1517,16 +1517,20 @@ async function renderBuyerView(orderId) {
               : ""
           }
 
-          <div class="tabs" role="tablist" aria-label="Choose wallet" style="margin-bottom:14px;">
-            <button class="tab ${walletMode === "hosted-demo" ? "active" : ""}" id="tab-demo" type="button">Demo wallet</button>
-            <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" type="button">${
-              wasmReadyChannel
-                ? "Own wallet · Ready"
-                : bgRunning
-                  ? `Own wallet (${coldStartState.progressPct}%)`
-                  : "Own browser wallet"
-            }</button>
-          </div>
+          ${
+            demoAvailable
+              ? `<div class="tabs" role="tablist" aria-label="Choose wallet" style="margin-bottom:14px;">
+                   <button class="tab ${walletMode === "hosted-demo" ? "active" : ""}" id="tab-demo" type="button">Demo wallet</button>
+                   <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" type="button">${
+                     wasmReadyChannel
+                       ? "Own wallet · Ready"
+                       : bgRunning
+                         ? `Own wallet (${coldStartState.progressPct}%)`
+                         : "Own browser wallet"
+                   }</button>
+                 </div>`
+              : ""
+          }
 
           ${
             ownWalletReady
@@ -2874,7 +2878,7 @@ async function renderHowItWorksView(initialTab = null) {
           <h2>Own Browser Fiber Node (WASM + Passkey)</h2>
           <p class="muted">
             Run a real <code>@nervosnetwork/fiber-js@0.10.1</code> light node inside this tab with IndexedDB persistence (COOP/COEP isolated).
-            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (~90s L1 confirm; return visits recover from IndexedDB in ~2.5s).
+            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (~1–2 min L1 confirm; return visits recover from IndexedDB in ~2.5s).
           </p>
           <div class="kv">
             <span>Active Buyer Wallet Mode</span>
