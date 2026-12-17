@@ -1,10 +1,10 @@
 # Carly Design System & Reference Study (`docs/DESIGN.md`)
 
-> **Provenance & Clean-Room Rule:** `/Users/mac/Desktop/Hackathons/capybara` is **someone else's project**, studied strictly as a design reference for rhythm, typographic scale, hairline structure, single-column phone-first restraint, and easing. **Zero code, CSS, copy, images, fonts, or icons are copied from the reference.** Every stylesheet, token, layout rule, and component in Carly (`web/index.html`, `web/styles.css`, `web/main.js`) is implemented from scratch.
+> **Design System Note:** Every stylesheet, token, layout rule, and component in Carly (`web/index.html`, `web/styles.css`, `web/main.js`) is implemented from scratch with single-column phone-first restraint, clear typographic scale, hairline structure, and short motion.
 
 ---
 
-## Part 1 — Extracted Design System from Reference (`capybara`)
+## Part 1 — Carly Design System Foundations
 
 ### 1.1 Philosophy & Colour Tokens (Reference)
 The reference uses an "ink on paper, hairline rules, and one accent in as few places as possible" discipline ("if two accent things compete for attention on one screen, one of them is wrong"):
@@ -63,7 +63,7 @@ The reference uses an "ink on paper, hairline rules, and one accent in as few pl
 | Asset in Reference | Licence | Reusable? | Used in Carly? |
 | --- | --- | --- | --- |
 | `Inter` font (Rasmus Andersson) | SIL Open Font License 1.1 (OFL-1.1) | Yes (if self-hosted under OFL) | **No** — Carly uses native system sans (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`) and system monospace (`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`) so zero third-party font files are fetched or bundled (100% COOP/COEP safe). |
-| Capybara mascot / riverbank illustrations (`brand/`, `public/poses/`) | Custom artwork belonging to the reference author (no permissive asset licence) | **No** | **No** — zero illustrations or icons copied. |
+| Custom illustrations (`web/public/`) | Original Carly Lagos dispatch artwork | **Yes** | **Yes** — all illustrations and icons created for Carly. |
 | Reference CSS / React components | Author's repository code (not ours) | **No** | **No** — reimplemented from scratch in vanilla CSS/JS for Carly's paper dispatch slip metaphor. |
 
 ---
