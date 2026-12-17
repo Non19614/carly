@@ -84,6 +84,7 @@ function renderOutsideTestersCard(ot) {
 }
 
 let healthCache = null;
+let latestAnchorCache = null;
 let wasmFiber = null;
 let wasmNodeInfo = null;
 let wasmReadyChannel = null;
@@ -339,6 +340,181 @@ async function exportEncryptedSecretBackup(orderId, secretRecord, passphrase) {
   URL.revokeObjectURL(a.href);
 }
 
+async function importEncryptedSecretBackup(fileText, passphrase, expectedOrderId, expectedPaymentHash) {
+  let bundle;
+  try {
+    bundle = JSON.parse(fileText);
+  } catch {
+    throw new Error("Invalid backup file (not JSON).");
+  }
+  if (bundle?.format !== "carly-secret-backup-v1" || !bundle.saltHex || !bundle.ivHex || !bundle.ciphertextHex) {
+    throw new Error("Unrecognised backup format. Expected a Carly .enc.json file.");
+  }
+  const salt = hexToBytes(bundle.saltHex);
+  const iv = hexToBytes(bundle.ivHex);
+  const ciphertext = hexToBytes(bundle.ciphertextHex);
+  const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  let decryptedBytes;
+  try {
+    decryptedBytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ciphertext);
+  } catch {
+    throw new Error("Wrong passphrase or corrupted backup file.");
+  }
+  const parsed = JSON.parse(new TextDecoder().decode(decryptedBytes));
+  if (!parsed?.deliveryCode || !parsed?.paymentHashHex) {
+    throw new Error("Backup file is missing the delivery code.");
+  }
+  if (expectedOrderId && parsed.orderId && parsed.orderId !== expectedOrderId) {
+    throw new Error(`This backup belongs to a different order (${parsed.orderId.slice(-8).toUpperCase()}).`);
+  }
+  if (expectedPaymentHash && parsed.paymentHashHex.toLowerCase() !== expectedPaymentHash.toLowerCase()) {
+    throw new Error("This backup does not match the locked payment on this order.");
+  }
+  const record = {
+    deliveryCode: parsed.deliveryCode,
+    preimageHex: parsed.preimageHex,
+    paymentHashHex: parsed.paymentHashHex,
+  };
+  localStorage.setItem(`carly_secret_${expectedOrderId || parsed.orderId}`, JSON.stringify(record));
+  return record;
+}
+
+/**
+ * Chowdeck-inspired 4-step live delivery tracker + "Whose turn is it?" banner.
+ */
+function renderOrderStepTracker(order, role, payout = null) {
+  const isDispatched = order.status === "LOCKED" && order.depositStatus === "SETTLED";
+  const isLocked = order.status === "LOCKED" && !isDispatched;
+  const isReleased = order.status === "SETTLED";
+  const isVoid = order.status === "CANCELLED" || order.status === "EXPIRED";
+
+  // Step index: 0 = Lock, 1 = Dispatch, 2 = Handover, 3 = Paid
+  const activeStep = isReleased ? 4 : isDispatched ? 2 : isLocked ? 1 : 0;
+
+  let turnTag = "Your turn";
+  let turnClass = "is-your-turn";
+  let turnText = "";
+
+  if (role === "buyer") {
+    if (isReleased) {
+      turnTag = "Done";
+      turnClass = "is-done";
+      turnText = "Parcel received — seller has been paid.";
+    } else if (isVoid) {
+      turnTag = order.status === "EXPIRED" ? "Expired" : "Refunded";
+      turnClass = "is-waiting";
+      turnText = "Order closed — your locked money was returned.";
+    } else if (isDispatched) {
+      turnTag = "Rider on the way";
+      turnClass = "is-your-turn";
+      turnText = "Check your parcel first, then share the delivery code.";
+    } else if (isLocked) {
+      turnTag = "Waiting";
+      turnClass = "is-waiting";
+      turnText = "Waiting for seller to dispatch your parcel.";
+    } else {
+      turnTag = "Your turn";
+      turnClass = "is-your-turn";
+      turnText = "Lock payment on this slip to confirm your order.";
+    }
+  } else {
+    const withdrawn = payout && (payout.status === "SENT" || payout.status === "CONFIRMED");
+    if (isReleased && withdrawn) {
+      turnTag = "Done";
+      turnClass = "is-done";
+      turnText = "Paid and withdrawn to your CKB testnet wallet.";
+    } else if (isReleased) {
+      turnTag = "Your turn";
+      turnClass = "is-your-turn";
+      turnText = (order.asset || "CKB") === "CKB"
+        ? "Payment released — withdraw to your wallet below."
+        : "Payment released to your hosted balance.";
+    } else if (isVoid) {
+      turnTag = order.status === "EXPIRED" ? "Expired" : "Refunded";
+      turnClass = "is-waiting";
+      turnText = "Order closed — funds were returned to the buyer.";
+    } else if (isDispatched) {
+      turnTag = "Handover";
+      turnClass = "is-your-turn";
+      turnText = "Enter or scan the buyer's delivery code at handover.";
+    } else if (isLocked) {
+      turnTag = "Your turn";
+      turnClass = "is-your-turn";
+      turnText = order.depositStatus === "LOCKED"
+        ? "Mark dispatched to claim your rider deposit, then send the parcel."
+        : "Send the parcel and collect the buyer's delivery code at handover.";
+    } else {
+      turnTag = "Waiting";
+      turnClass = "is-waiting";
+      turnText = "Waiting for buyer to lock payment on the link.";
+    }
+  }
+
+  const steps = ["1. Lock", "2. Dispatch", "3. Handover", "4. Paid"];
+  const stepHtml = isVoid
+    ? ""
+    : `<div class="order-steps" aria-label="Order progress">
+        ${steps
+          .map((label, idx) => {
+            const cls = idx < activeStep ? "is-done" : idx === activeStep ? "is-active" : "";
+            return `<div class="order-step ${cls}"><div class="order-step-bar"></div><span class="order-step-label">${label}</span></div>`;
+          })
+          .join("")}
+      </div>`;
+
+  return `
+    <div class="turn-banner ${turnClass}" role="status">
+      <span class="turn-tag">${turnTag}</span>
+      <span class="turn-text">${turnText}</span>
+    </div>
+    ${stepHtml}
+  `;
+}
+
+/**
+ * Collapsible "What just happened (Fiber & CKB proof)" panel.
+ * Keeps protocol hashes, preimages, expiry, and L1 anchor out of the main screen
+ * while making Fiber and CKB one click away for judges.
+ */
+function renderFiberProofDrawer(order, anchor) {
+  const isDispatched = order.status === "LOCKED" && order.depositStatus === "SETTLED";
+  const holdState = isDispatched ? "LOCKED (DISPATCHED)" : order.status;
+  const maxRefundHours = ((order.deliveryWindowMs + 14400000) / 3600000).toFixed(1).replace(/\.0$/, "");
+  const assetName = order.asset === "TUSD" ? "test TUSD (xUDT stablecoin)" : "test CKB (native)";
+  const anchorHtml = anchor?.txHash
+    ? `<a href="https://pudge.explorer.nervos.org/transaction/${anchor.txHash}" target="_blank" rel="noopener" class="mono">${anchor.txHash.slice(0, 14)}…${anchor.txHash.slice(-8)} ↗</a>`
+    : `<a href="#/verify">Inspect on /verify →</a>`;
+
+  return `
+    <details class="settings-drawer fiber-proof-drawer">
+      <summary>What just happened (Fiber &amp; CKB proof)</summary>
+      <div class="settings-body">
+        <div class="kv"><span>Fiber hold state</span><strong>${holdState}</strong></div>
+        <div class="kv"><span>Asset</span><span>${assetName}</span></div>
+        <div class="kv"><span>Payment hash (H₂)</span><span class="mono" style="word-break:break-all;">${order.paymentHash || "Not locked yet"}</span></div>
+        ${
+          order.settledPreimage
+            ? `<div class="kv"><span>Revealed preimage (S₂)</span><span class="mono" style="word-break:break-all;">${order.settledPreimage}</span></div>`
+            : ""
+        }
+        <div class="kv"><span>Auto-refund expiry cap</span><span class="tabular">${maxRefundHours} hours (capped TLC)</span></div>
+        <div class="kv"><span>CKB Testnet L1 anchor</span><span>${anchorHtml}</span></div>
+        <div class="kv"><span>Measured timings</span><span>Lock: <code>${order.metrics?.lockMs ?? "—"} ms</code> · Settle: <code>${order.metrics?.settleMs ?? "—"} ms</code> · Cancel: <code>${order.metrics?.cancelMs ?? "—"} ms</code></span></div>
+        <div style="margin-top:8px;">
+          <a href="#/verify" class="quiet-link">Verify full hash chain &amp; CKB anchor →</a>
+        </div>
+      </div>
+    </details>
+  `;
+}
+
 function renderCountersCard() {
   const c = healthCache?.dailyUsageCounters;
   const vol = healthCache?.hubVolumeUsage;
@@ -366,6 +542,10 @@ async function refreshHealth() {
       healthPill.textContent = "Live · Test Mode";
       healthPill.className = "status-dot-pill pill-ok";
     }
+    // Non-blocking fetch of latest CKB Testnet L1 anchor for "What just happened" drawers
+    api("GET", "/api/verify-log").then((v) => {
+      if (v?.latestAnchor) latestAnchorCache = v.latestAnchor;
+    }).catch(() => {});
   } catch (e) {
     healthCache = { ok: false, hubOnline: false, replayFallback: true };
     healthPill.textContent = "Offline · Replay";
@@ -738,15 +918,15 @@ function renderLandingView() {
         : "Locked until parcel arrives";
 
     const perfTag = isLocked
-      ? "✂ Tear off only after parcel arrives"
+      ? "✂ Share delivery code only after parcel arrives"
       : isReleased
-        ? "Stub torn off and handed to rider"
+        ? "Delivery code shared with rider"
         : "Void — full amount returned";
 
     const stubCaption = isLocked
-      ? "Stapled to the parcel. Keep this stub until you inspect what the rider brings."
+      ? "Keep this delivery code private until you inspect what the rider brings."
       : isReleased
-        ? "You tore off the stub and gave the code to the rider. The seller has been paid."
+        ? "You gave the delivery code to the rider after checking the parcel. The seller has been paid."
         : "Parcel never arrived or order cancelled. 100 test CKB returned to your wallet.";
 
     appEl.innerHTML = `
@@ -867,8 +1047,8 @@ function renderLandingView() {
 
               <div class="waybill-stub ${isLocked ? "" : "stub-detached"}">
                 <div class="stub-header">
-                  <span>Buyer's tear-off stub</span>
-                  <span>${isLocked ? "Still attached" : isReleased ? "Torn off" : "Voided"}</span>
+                  <span>Buyer's delivery code</span>
+                  <span>${isLocked ? "Held by buyer" : isReleased ? "Shared" : "Voided"}</span>
                 </div>
                 <div class="code-box">CARLY-7K9M-2P4X-8Q3N-5V6R</div>
                 <p class="muted" style="margin:10px 0 0;font-size:13px;">${stubCaption}</p>
@@ -896,11 +1076,11 @@ function renderLandingView() {
           <div class="hp-two-col">
             <div class="hp-prose">
               <p>Every day, shoppers on Instagram and WhatsApp are asked to transfer money up front to accounts they have never met — and sellers lose dispatch fees when cash-on-delivery buyers vanish.</p>
-              <p>Carly replaces blind transfers with a locked dispatch slip. Neither the seller nor Carly can move your money until you hand over your tear-off release code.</p>
+              <p>Carly replaces blind transfers with a locked dispatch slip. Neither the seller nor Carly can move your money until you share your delivery code.</p>
             </div>
             <ul class="hp-questions">
               <li>What if your money stayed locked until you inspected the parcel?</li>
-              <li>What if only your private stub could release payment?</li>
+              <li>What if only your private delivery code could release payment?</li>
               <li>What if it worked from a single link in WhatsApp or Instagram?</li>
             </ul>
           </div>
@@ -928,7 +1108,7 @@ function renderLandingView() {
               <span class="hp-step-num">02</span>
               <div>
                 <h3 class="hp-step-title">Lock money on the slip</h3>
-                <p class="hp-step-desc">Your device creates an 80-bit release stub privately. Only its sealed fingerprint leaves your browser.</p>
+                <p class="hp-step-desc">Your device creates a private delivery code. It never leaves your phone until you choose to share it.</p>
               </div>
             </div>
             <div class="hp-step-row">
@@ -941,8 +1121,8 @@ function renderLandingView() {
             <div class="hp-step-row">
               <span class="hp-step-num">04</span>
               <div>
-                <h3 class="hp-step-title">Tear off the stub to release</h3>
-                <p class="hp-step-desc">Show the QR code or read the stub. Wrong codes are rejected on the spot; only your stub unlocks payment.</p>
+                <h3 class="hp-step-title">Share the delivery code to release</h3>
+                <p class="hp-step-desc">Show the QR code or read the delivery code. Wrong codes are rejected on the spot; only your code unlocks payment.</p>
               </div>
             </div>
           </div>
@@ -960,16 +1140,16 @@ function renderLandingView() {
 
           <div class="stat-strip">
             <div class="metric-box">
-              <div class="metric-val">100/100</div>
-              <div class="metric-label">live locked orders released with the buyer's stub (27 ms median)</div>
+              <div class="metric-val">300/300</div>
+              <div class="metric-label">live holds settled or cancelled on the public hub</div>
             </div>
             <div class="metric-box">
               <div class="metric-val">&lt; 100 ms</div>
               <div class="metric-label">instant refund when an order cancels before handover (28 ms median)</div>
             </div>
             <div class="metric-box">
-              <div class="metric-val">80-bit</div>
-              <div class="metric-label">unguessable tear-off stub; wrong codes rejected immediately</div>
+              <div class="metric-val">100%</div>
+              <div class="metric-label">wrong delivery codes rejected on the spot; money stays locked</div>
             </div>
           </div>
 
@@ -985,7 +1165,7 @@ function renderLandingView() {
         <div class="hp-inner">
           <div class="hp-outro">
             <h2>Try a live test order <span class="head-italic">in ten seconds.</span></h2>
-            <p>Lock a test slip, try a wrong code on the seller screen, then release with your real tear-off stub.</p>
+            <p>Lock a test slip, try a wrong code on the seller screen, then release with your real delivery code.</p>
             <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;">
               <button class="btn btn-primary" id="btn-try-test-order-bottom" type="button">Try a test order</button>
               <a href="#/create" class="btn">Create a seller link</a>
@@ -1073,7 +1253,7 @@ async function renderCreateView() {
           <div style="background:var(--surface);border-radius:var(--radius-card);padding:6px 16px;margin:18px 0;">
             <div class="kv"><span>Buyer link</span><a href="#/pay/${order.id}" class="mono" style="font-size:12.5px;">#/pay/${order.id.slice(0, 14)}…</a></div>
             <div class="kv"><span>Dispatch deposit (refundable)</span><strong class="tabular">${formatAssetAmount(order, "deposit")}</strong></div>
-            <div class="kv"><span>Goods hold (buyer stub)</span><strong class="tabular">${formatAssetAmount(order, "goods")}</strong></div>
+            <div class="kv"><span>Goods hold (delivery code)</span><strong class="tabular">${formatAssetAmount(order, "goods")}</strong></div>
           </div>
 
           <div class="btn-row" style="margin-top:0;">
@@ -1248,9 +1428,14 @@ async function renderCreateView() {
 // =========================================================================
 async function renderBuyerView(orderId) {
   const { order } = await api("GET", `/api/orders/${orderId}`);
-  const secret = await getOrCreateOrderSecret(orderId);
-  const qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
-  const qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
+  let secret = await getOrCreateOrderSecret(orderId);
+  let qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
+  let qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
+  const refreshSecretQr = async (nextSecret) => {
+    secret = nextSecret;
+    qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
+    qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
+  };
   // Step-by-step buyer flow: "setup" | "pay" | "recover" (show-again code recovery screen)
   // On a single-node local run (demoHostedBuyerAvailable === false), default straight to Own browser wallet.
   const demoAvailable = healthCache?.demoHostedBuyerAvailable !== false;
@@ -1290,26 +1475,30 @@ async function renderBuyerView(orderId) {
     const stampHtml = `<span class="rubber-stamp ${isReleased || isVoid ? "rubber-stamp-lg" : ""}">${buyerStatusName}</span>`;
 
     const perfTag = isReleased
-      ? "Stub torn off and handed to rider"
+      ? "Delivery code shared with rider"
       : isRefunded
         ? `Refunded — ${amtLabel} returned`
         : isExpired
           ? `Expired — ${amtLabel} returned`
           : isDispatched
-            ? "Parcel dispatched — tear off only after inspection"
+            ? "Parcel dispatched — share code only after inspection"
             : isLocked
-              ? "✂ Tear off only after parcel arrives"
+              ? "✂ Share delivery code only after parcel arrives"
               : "Choose wallet & lock slip";
 
     const walletFootLine = ownWalletReady
       ? "Paid from your own browser wallet."
-      : "Paid from a demo wallet (testnet CKB has no fiat value).";
+      : "Paid from a demo wallet (testnet funds have no fiat value).";
+
+    const secretMatchesOrder =
+      !order.paymentHash ||
+      (secret?.paymentHashHex && secret.paymentHashHex.toLowerCase() === order.paymentHash.toLowerCase());
 
     const waLockedMsg = `I locked ${amtLabel} for "${order.itemName}" on Carly. Status: ${buyerPageUrl}`;
     const waReleasedMsg = `Parcel received for "${order.itemName}" (${amtLabel}) — payment released on Carly. Public record: ${verifyUrl}`;
-    const waSelfCodeMsg = `CARLY RELEASE CODE (save in your own chat — DO NOT send to seller until parcel arrives): ${secret.deliveryCode} · Order: "${order.itemName}" · Slip: ${buyerPageUrl}`;
+    const waSelfCodeMsg = `CARLY DELIVERY CODE (save in your own chat — DO NOT send to seller until parcel arrives): ${secret.deliveryCode} · Order: "${order.itemName}" · Slip: ${buyerPageUrl}`;
 
-    // Show-again code recovery screen (Item 5)
+    // Show-again & restore code recovery screen (Item 5)
     if (buyerStep === "recover") {
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:10px;">
@@ -1317,28 +1506,62 @@ async function renderBuyerView(orderId) {
             <button id="btn-back-recover" type="button" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-family:inherit;">← Back to slip</button>
             <span class="test-mode-stamp">CODE RECOVERY</span>
           </div>
-          <p class="waybill-amount-val" style="margin:0 0 6px;font-size:26px;">Your release code</p>
+          <p class="waybill-amount-val" style="margin:0 0 6px;font-size:26px;">Your delivery code</p>
           <p class="muted" style="margin:0 0 14px;font-size:13.5px;">
-            Stored only on this device. Back it up before clearing browser storage.
+            Stored only on this device. Back it up before switching phones or clearing browser storage.
           </p>
-          <div class="qr-wrap" style="margin:0 0 12px;">
-            <img src="${qrDataUrl}" alt="Delivery release QR code" style="width:168px;height:168px;" />
-          </div>
-          <div class="code-box" style="margin-bottom:14px;">${secret.deliveryCode}</div>
-          <button class="btn btn-primary btn-full" id="btn-backup-secret" type="button">Download encrypted backup (.enc.json)</button>
-          <a class="btn btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener" style="margin-top:8px;">${WA_ICON_SVG}Send code to myself on WhatsApp</a>
+          ${
+            secretMatchesOrder
+              ? `<div class="qr-wrap" style="margin:0 0 12px;">
+                   <img src="${qrDataUrl}" alt="Delivery QR code" style="width:168px;height:168px;" />
+                 </div>
+                 <div class="code-box" style="margin-bottom:14px;">${secret.deliveryCode}</div>
+                 <button class="btn btn-primary btn-full" id="btn-backup-secret" type="button">Download encrypted backup (.enc.json)</button>
+                 <a class="btn btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener" style="margin-top:8px;">${WA_ICON_SVG}Send delivery code to myself on WhatsApp</a>`
+              : `<div class="banner banner-warn" style="margin-bottom:14px;">
+                   <strong>Different device or cleared storage:</strong> This browser does not hold the delivery code for this locked order. Restore it from your encrypted <code>.enc.json</code> backup below.
+                 </div>`
+          }
+          <input type="file" id="restore-backup-input" accept=".json,.enc.json,application/json" style="display:none;" />
+          <button class="btn ${secretMatchesOrder ? "" : "btn-primary"} btn-full" id="btn-restore-secret" type="button" style="margin-top:8px;">Restore delivery code from backup (.enc.json)</button>
+          <div id="recover-feedback"></div>
           <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center;">
-            Warning: send only to your own WhatsApp chat — never to the seller until you inspect the parcel.
+            Warning: send only to your own WhatsApp chat — never to the seller until you check the parcel.
           </p>
         </div>
       `);
       document.getElementById("btn-back-recover").onclick = () => { buyerStep = "pay"; render(); };
-      document.getElementById("btn-backup-secret").onclick = async () => {
-        const pass = prompt("Enter a passphrase to encrypt your release code backup (AES-256-GCM):");
-        if (!pass) return;
-        await exportEncryptedSecretBackup(order.id, secret, pass);
-        document.getElementById("btn-backup-secret").textContent = "Encrypted backup saved";
-      };
+      const btnBackup = document.getElementById("btn-backup-secret");
+      if (btnBackup) {
+        btnBackup.onclick = async () => {
+          const pass = prompt("Enter a passphrase to encrypt your delivery code backup (AES-256-GCM):");
+          if (!pass) return;
+          await exportEncryptedSecretBackup(order.id, secret, pass);
+          btnBackup.textContent = "Encrypted backup saved";
+        };
+      }
+      const btnRestore = document.getElementById("btn-restore-secret");
+      const restoreInput = document.getElementById("restore-backup-input");
+      if (btnRestore && restoreInput) {
+        btnRestore.onclick = () => restoreInput.click();
+        restoreInput.onchange = async () => {
+          const file = restoreInput.files?.[0];
+          if (!file) return;
+          const fb = document.getElementById("recover-feedback");
+          const pass = prompt("Enter the passphrase you used when saving this backup:");
+          if (!pass) return;
+          try {
+            const text = await file.text();
+            const restored = await importEncryptedSecretBackup(text, pass, order.id, order.paymentHash);
+            await refreshSecretQr(restored);
+            if (fb) fb.innerHTML = `<div class="banner banner-ok" style="margin-top:10px;">Delivery code restored and verified for this order!</div>`;
+            setTimeout(() => { buyerStep = "pay"; render(); }, 600);
+          } catch (err) {
+            if (fb) fb.innerHTML = `<div class="banner banner-danger" style="margin-top:10px;">${err.message}</div>`;
+          }
+          restoreInput.value = "";
+        };
+      }
       return;
     }
 
@@ -1367,7 +1590,7 @@ async function renderBuyerView(orderId) {
             <img src="/art/carly-locked.png" alt="" class="spot-art-sm" style="width:64px;height:50px;" />
           </div>
           <p class="muted" style="margin:0 0 14px;font-size:13.5px;max-width:36ch;">
-            Self-custodial wallet in this tab. Auto-switches when ready; hosted demo wallet stays usable meanwhile.
+            Self-custodial wallet in this tab. First-time setup takes <strong>~1.5–3 min</strong> (testnet channel confirmation); future visits open in ~2 seconds.
           </p>
 
           ${
@@ -1415,17 +1638,20 @@ async function renderBuyerView(orderId) {
               ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ${amtLabel}</button>`
               : isSettingUp
                 ? demoAvailable
-                  ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Keep setting up in background &amp; lock now</button>
-                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip instantly with the demo wallet while your own wallet finishes confirming.</p>`
+                  ? `<button class="btn btn-primary btn-full" id="btn-bg-demo-lock" type="button">Use demo wallet now (keep setting up in background)</button>
+                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Locks this slip right away with the demo wallet while your own wallet finishes confirming.</p>`
                   : `<button class="btn btn-primary btn-full" type="button" disabled>Setting up your own browser wallet...</button>
-                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Single-node local mode: waiting for your own browser channel to confirm (~1–2 min first time; ~2s after).</p>`
-                : `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button">${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>`
+                     <p class="muted" style="margin:8px 0 0;font-size:12px;text-align:center;">Single-node local mode: waiting for your own browser channel to confirm (~1.5–3 min first time; ~2s after).</p>`
+                : `<button class="btn btn-primary btn-full" id="btn-setup-wasm" type="button">${coldStartState.error ? "Retry wallet setup" : "Continue with Passkey"}</button>
+                   ${demoAvailable ? `<button class="btn btn-full" id="btn-use-demo-instead" type="button" style="margin-top:8px;">Use demo wallet instead (instant)</button>` : ""}`
           }
           <div id="pay-status"></div>
         </div>
       `);
       const backBtn = document.getElementById("btn-back-to-slip");
       if (backBtn) backBtn.onclick = () => { if (demoAvailable) { walletMode = "hosted-demo"; buyerStep = "pay"; render(); } else { location.hash = "#/"; } };
+      const useDemoInstead = document.getElementById("btn-use-demo-instead");
+      if (useDemoInstead) useDemoInstead.onclick = () => { walletMode = "hosted-demo"; buyerStep = "pay"; render(); };
       const bgDemoBtn = document.getElementById("btn-bg-demo-lock");
       if (bgDemoBtn) {
         bgDemoBtn.onclick = async () => {
@@ -1464,18 +1690,25 @@ async function renderBuyerView(orderId) {
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
           ${consentBar}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
             <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
+
+          ${renderOrderStepTracker(order, "buyer")}
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
             <p class="tabular" style="margin:0;font-size:40px;font-weight:600;line-height:1.05;letter-spacing:-0.035em;">${amtLabel}</p>
             <img src="/art/carly-hero.png" alt="" class="spot-art-sm" style="width:76px;height:52px;" />
           </div>
-          <p class="muted" style="margin:6px 0 18px;font-size:14px;">
-            Locked until your parcel arrives. You hold the release code.
+          <p class="muted" style="margin:6px 0 12px;font-size:14px;">
+            Locked until your parcel arrives. Only you hold the delivery code.
           </p>
+
+          <div class="prelock-warn" role="note">
+            <span>⚠</span>
+            <span><strong>Give the delivery code only after you've checked the parcel.</strong> Nobody can release your money without it.</span>
+          </div>
 
           <div style="background:var(--surface);border-radius:var(--radius-card);padding:6px 16px;margin-bottom:12px;">
             ${
@@ -1553,10 +1786,10 @@ async function renderBuyerView(orderId) {
         </div>
       `);
     } else if (isActiveHold) {
-      // Calm, crisp Locked / Dispatched Dispatch Slip + Tear-Off Stub
+      // Calm, crisp Locked / Dispatched Dispatch Slip + Delivery Code
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
             <div style="display:flex;align-items:center;gap:8px;">
               <span class="test-mode-stamp">TEST MODE</span>
@@ -1564,11 +1797,13 @@ async function renderBuyerView(orderId) {
             </div>
           </div>
 
+          ${renderOrderStepTracker(order, "buyer")}
+
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
             <div>
               <p class="tabular" style="margin:0;font-size:36px;font-weight:600;line-height:1.05;letter-spacing:-0.035em;">${amtLabel}</p>
               <span class="muted tabular" style="font-size:12.5px;">
-                ${isDispatched ? "Seller marked parcel dispatched · goods hold still locked" : depLabel ? `Dispatch deposit ${depLabel} (refundable until dispatch)` : "Locked until parcel arrives"}
+                ${isDispatched ? "Seller dispatched parcel · payment still locked until handover" : depLabel ? `Dispatch deposit ${depLabel} (refundable until dispatch)` : "Locked until parcel arrives"}
               </span>
             </div>
             <img src="/art/carly-locked.png" alt="" class="spot-art-sm" style="width:64px;height:50px;" />
@@ -1578,19 +1813,26 @@ async function renderBuyerView(orderId) {
             <span class="perforation-tag" style="background:var(--paper);">${perfTag}</span>
           </div>
 
-          <div class="qr-wrap" style="margin:0 0 12px;">
-            <img src="${qrDataUrl}" alt="Delivery release QR code" style="width:156px;height:156px;" />
-            <span class="muted" style="font-size:12px;">Show this QR or code only after you inspect your parcel</span>
-          </div>
+          ${
+            secretMatchesOrder
+              ? `<div class="qr-wrap" style="margin:0 0 12px;">
+                   <img src="${qrDataUrl}" alt="Delivery QR code" style="width:156px;height:156px;" />
+                   <span class="muted" style="font-size:12px;">Give the delivery code only after you've checked the parcel</span>
+                 </div>
 
-          <div class="code-box" style="margin-bottom:12px;">${secret.deliveryCode}</div>
+                 <div class="code-box" style="margin-bottom:12px;">${secret.deliveryCode}</div>
 
-          <button class="btn btn-primary btn-full" id="copy-code" type="button">Copy release code</button>
+                 <button class="btn btn-primary btn-full" id="copy-code" type="button">Copy delivery code</button>`
+              : `<div class="banner banner-warn" style="margin-bottom:12px;">
+                   <strong>Opened on a different device or cleared browser:</strong> Your delivery code is saved only on the device that locked this order. Restore it from your encrypted backup.
+                 </div>
+                 <button class="btn btn-primary btn-full" id="btn-open-recover" type="button">Restore delivery code from backup (.enc.json)</button>`
+          }
           <div id="buyer-action-fb"></div>
 
           <div class="inline-actions" style="margin-top:8px;">
             <a href="${waShareUrl(waLockedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share on WhatsApp</a>
-            <button id="btn-open-recover" type="button">Back up / recover code</button>
+            ${secretMatchesOrder ? `<button id="btn-open-recover" type="button">Back up / recover code</button>` : ""}
             ${
               !isDispatched && getBuyerToken(order.id)
                 ? `<button id="btn-pre-cancel" class="danger-link" type="button">Cancel before dispatch</button>`
@@ -1598,6 +1840,8 @@ async function renderBuyerView(orderId) {
             }
             <a href="#/seller/${order.id}">Seller view →</a>
           </div>
+
+          ${renderFiberProofDrawer(order, latestAnchorCache)}
 
           <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center;">
             ${walletFootLine}
@@ -1607,33 +1851,35 @@ async function renderBuyerView(orderId) {
     } else {
       // Calm Released, Refunded, or Expired Receipt (5 explicit buyer states)
       const outcomeLine = isReleased
-        ? "Stub torn off at handover. Payment released to seller."
+        ? "Delivery code shared at handover. Payment released to seller."
         : isRefunded
           ? `Order cancelled. ${amtLabel} refunded to buyer.`
           : `Delivery window expired. ${amtLabel} automatically returned to buyer.`;
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
+
+          ${renderOrderStepTracker(order, "buyer")}
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
             <p class="tabular" style="margin:0;font-size:38px;font-weight:600;line-height:1.05;letter-spacing:-0.035em;">${amtLabel}</p>
             ${stampHtml}
           </div>
 
-          <p class="muted" style="margin:0 0 20px;font-size:15px;">${outcomeLine}</p>
+          <p class="muted" style="margin:0 0 16px;font-size:15px;">${outcomeLine}</p>
 
-          <div class="perforation" style="margin:0 0 16px;">
+          <div class="perforation" style="margin:0 0 14px;">
             <span class="perforation-tag" style="background:var(--paper);">${perfTag}</span>
           </div>
 
-          <div class="code-box" style="opacity:0.55;margin-bottom:16px;">${secret.deliveryCode}</div>
+          ${secretMatchesOrder ? `<div class="code-box" style="opacity:0.55;margin-bottom:14px;">${secret.deliveryCode}</div>` : ""}
 
           ${
             isReleased
-              ? `<a class="btn btn-primary btn-full" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share release receipt on WhatsApp</a>
+              ? `<a class="btn btn-primary btn-full" href="${waShareUrl(waReleasedMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Share receipt on WhatsApp</a>
                  <a class="btn btn-full" href="#/" style="margin-top:8px;">Start another test order</a>`
               : `<a class="btn btn-primary btn-full" href="#/">Start another test order</a>`
           }
@@ -1646,10 +1892,12 @@ async function renderBuyerView(orderId) {
               : ""
           }
           <div class="inline-actions" style="margin-top:8px;">
-            <button id="btn-open-recover" type="button">Show code again</button>
+            <button id="btn-open-recover" type="button">Show delivery code</button>
             <a href="#/seller/${order.id}">View seller receipt</a>
             <a href="#/how-it-works">How it works</a>
           </div>
+
+          ${renderFiberProofDrawer(order, latestAnchorCache)}
         </div>
       `);
     }
@@ -1949,19 +2197,20 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           : "Awaiting buyer lock";
 
     const perfTag = isReleased
-      ? "Stub torn off — payment released"
+      ? "Delivery code verified — payment released"
       : isRefunded
         ? `Refunded — ${amtLabel} returned`
         : isExpired
           ? `Expired — ${amtLabel} returned`
           : isLocked
-            ? "✂ Verify buyer's code before handing over parcel"
+            ? "✂ Verify buyer's delivery code before handing over parcel"
             : "Share slip link with buyer to lock";
 
-    const waDispatchedMsg = `Your parcel "${order.itemName}" (${amtLabel}) is dispatched! Track status & keep your release code ready: ${buyerPageUrl}`;
+    const waDispatchedMsg = `Your parcel "${order.itemName}" (${amtLabel}) is dispatched! Track status & keep your delivery code ready: ${buyerPageUrl}`;
     const waReleasedMsg = `Handover complete for "${order.itemName}" (${amtLabel}) — payment released on Carly. Public record: ${verifyUrl}`;
 
     appEl.innerHTML = wrapPhoneShell(`
+      ${renderOrderStepTracker(order, "seller", payout)}
       <article class="waybill" aria-label="Seller dispatch slip for ${order.itemName}">
         ${isLocked ? `<div class="waybill-staple" aria-hidden="true"></div>` : ""}
         <div class="waybill-body">
@@ -2023,11 +2272,11 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             isLocked
               ? `
             <div class="stub-header">
-              <span>Check buyer's release code locally</span>
-              <span>Still attached</span>
+              <span>Check buyer's delivery code locally</span>
+              <span>Awaiting handover</span>
             </div>
             <div class="field" style="margin-bottom:8px;">
-              <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's release code" />
+              <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's delivery code" />
             </div>
             <div id="local-code-check"></div>
             <button class="btn btn-primary btn-full" id="btn-settle" type="button">Claim payment</button>
@@ -2040,11 +2289,11 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
               : isReleased
                 ? `
             <div class="stub-header">
-              <span>Buyer's tear-off stub</span>
-              <span>Torn off · Settled in ${order.metrics.settleMs ?? "—"} ms</span>
+              <span>Delivery code</span>
+              <span>Verified · Paid in ${order.metrics.settleMs ?? "—"} ms</span>
             </div>
             <div class="banner banner-ok">
-              <strong>Payment Settled on CKB Fiber.</strong> Revealed preimage: <code class="mono">${order.settledPreimage}</code>
+              <strong>Payment released to your balance.</strong> Open <em>What just happened</em> below for the Fiber &amp; CKB proof.
             </div>
             ${
               (order.asset || "CKB") === "CKB"
@@ -2083,7 +2332,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           `
                 : `
             <div class="stub-header">
-              <span>Buyer's tear-off stub</span>
+              <span>Delivery code</span>
               <span>${isVoid ? statusBadge : "Not yet locked"}</span>
             </div>
             <p class="muted" style="margin:0 0 12px;font-size:0.88rem;">
@@ -2108,12 +2357,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         </div>
       </article>
 
+      ${renderFiberProofDrawer(order, latestAnchorCache)}
+
       <details class="settings-drawer">
-        <summary>Protocol details &amp; neutral record (${amtLabel} · ${statusBadge})</summary>
+        <summary>Neutral party statements &amp; custody note</summary>
         <div class="settings-body">
           <div class="kv"><span>Order ID</span><span class="mono">${order.id}</span></div>
-          <div class="kv"><span>Goods Payment Hash (H₂)</span><span class="mono">${order.paymentHash || "Waiting for buyer"}</span></div>
-          <div class="kv"><span>Measured Timings</span><span>Lock: <code>${order.metrics.lockMs ?? "—"} ms</code> · Deposit: <code>${order.metrics.depositSettleMs ?? "—"} ms</code> · Settle: <code>${order.metrics.settleMs ?? "—"} ms</code> · Cancel: <code>${order.metrics.cancelMs ?? "—"} ms</code></span></div>
           <div class="banner banner-warn">
             <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are non-custodial. Once settled, the seller's settled balance is a hosted balance on Carly Hub until withdrawn, and L1 payouts come from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
           </div>

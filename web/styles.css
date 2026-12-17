@@ -1587,6 +1587,103 @@ body.app-focused .footer {
   margin-right: 7px;
 }
 
+/* Chowdeck-inspired live order turn tracker & pre-lock warning */
+.turn-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.turn-banner.is-your-turn {
+  border-color: var(--ink);
+  background: #ffffff;
+}
+.turn-banner.is-done {
+  border-color: var(--ok, #1b6b3a);
+  background: #f3faf5;
+}
+.turn-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #ffffff;
+  white-space: nowrap;
+}
+.turn-banner.is-waiting .turn-tag {
+  background: var(--line-strong);
+  color: var(--ink);
+}
+.turn-banner.is-done .turn-tag {
+  background: var(--ok, #1b6b3a);
+  color: #ffffff;
+}
+.turn-text {
+  font-weight: 500;
+  color: var(--ink);
+  flex: 1;
+}
+.order-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.order-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.order-step-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.order-step.is-done .order-step-bar {
+  background: var(--ok, #1b6b3a);
+}
+.order-step.is-active .order-step-bar {
+  background: var(--ink);
+}
+.order-step-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.order-step.is-active .order-step-label,
+.order-step.is-done .order-step-label {
+  color: var(--ink);
+  font-weight: 500;
+}
+.prelock-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--warn-border, #d97706);
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 12.5px;
+  line-height: 1.35;
+  margin-bottom: 12px;
+}
+.fiber-proof-drawer {
+  margin-top: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

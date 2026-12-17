@@ -35,13 +35,21 @@ async function waitNode(url, label) {
   throw new Error(`${label} failed to start`);
 }
 
+const TEST_TUSD_UDT_SCRIPT = {
+  code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+  hash_type: "type",
+  args: "0xb1b9b4085cbef020aac987f34165e7c5bfa6377a00588e227f12655f6797b26f00000000",
+};
+
 async function main() {
   const hubInfo = await waitNode(HUB_RPC, "hub");
   const buyerInfo = await waitNode(BUYER_RPC, "demo-buyer");
 
   const chs = (await rpc(BUYER_RPC, "list_channels", [{}])).channels || [];
-  if (chs.some((c) => c.state?.state_name === "ChannelReady" && BigInt(c.local_balance || 0) > 0n)) {
-    console.log("[bootstrap] Existing ChannelReady demo-buyer channel found on /data volume. Done.");
+  const hasCkbChannel = chs.some((c) => c.state?.state_name === "ChannelReady" && !c.funding_udt_type_script && BigInt(c.local_balance || 0) > 0n);
+  const hasTusdChannel = chs.some((c) => c.state?.state_name === "ChannelReady" && Boolean(c.funding_udt_type_script));
+  if (hasCkbChannel && hasTusdChannel) {
+    console.log("[bootstrap] Existing ChannelReady CKB + TUSD demo-buyer channels found on /data volume. Done.");
     return;
   }
 
@@ -53,22 +61,46 @@ async function main() {
   }
   const peerId = hubAddr.split("/p2p/")[1];
   const localHubMultiaddr = `/ip4/127.0.0.1/tcp/8238/p2p/${peerId}`;
-  await rpc(BUYER_RPC, "connect_peer", [{ address: localHubMultiaddr, save: true }]);
+  await rpc(BUYER_RPC, "connect_peer", [{ address: localHubMultiaddr, save: true }]).catch(() => {});
   console.log("[bootstrap] Connected demo-buyer -> hub:", localHubMultiaddr);
 
-  // Try opening channel directly; if insufficient L1 balance, wait for faucet funding (or external funding)
-  for (let attempt = 1; attempt <= 40; attempt++) {
-    try {
-      const openRes = await rpc(BUYER_RPC, "open_channel", [
-        { pubkey: hubInfo.pubkey, funding_amount: "0xba43b7400", public: false },
-      ]);
-      console.log("[bootstrap] Opened 500 CKB demo-buyer -> hub channel:", openRes.temporary_channel_id);
-      return;
-    } catch (err) {
-      if (attempt === 1) {
-        console.log("[bootstrap] demo-buyer needs L1 CKB; funding lock args:", buyerInfo.default_funding_lock_script?.args);
+  if (!hasCkbChannel) {
+    for (let attempt = 1; attempt <= 20; attempt++) {
+      try {
+        const openRes = await rpc(BUYER_RPC, "open_channel", [
+          { pubkey: hubInfo.pubkey, funding_amount: "0xba43b7400", public: false },
+        ]);
+        console.log("[bootstrap] Opened 500 CKB demo-buyer -> hub channel:", openRes.temporary_channel_id);
+        break;
+      } catch {
+        if (attempt === 1) {
+          console.log("[bootstrap] demo-buyer needs L1 CKB; funding lock args:", buyerInfo.default_funding_lock_script?.args);
+        }
+        await sleep(15_000);
       }
-      await sleep(15_000);
+    }
+  }
+
+  if (!hasTusdChannel) {
+    console.log("[bootstrap] Checking for L1 test TUSD to open 5,000 test TUSD channel (funding lock args:", buyerInfo.default_funding_lock_script?.args, ")");
+    for (let attempt = 1; attempt <= 40; attempt++) {
+      try {
+        const openRes = await rpc(BUYER_RPC, "open_channel", [
+          {
+            pubkey: hubInfo.pubkey,
+            funding_amount: "0x12a05f200", // 5,000.000000 test TUSD
+            funding_udt_type_script: TEST_TUSD_UDT_SCRIPT,
+            public: false,
+          },
+        ]);
+        console.log("[bootstrap] Opened 5,000 test TUSD demo-buyer -> hub channel:", openRes.temporary_channel_id);
+        return;
+      } catch (err) {
+        if (attempt === 1) {
+          console.log("[bootstrap] Waiting for L1 test TUSD cells on demo-buyer:", err.message);
+        }
+        await sleep(15_000);
+      }
     }
   }
 }

@@ -692,9 +692,15 @@ const server = http.createServer(async (req, res) => {
         const channels = await sellerFiber.listChannels();
         let demoReady = false;
         let demoBuyerLiquidity = null;
+        let demoBuyerTusdReady = false;
+        let demoBuyerTusdLiquidity = null;
+        let demoBuyerFundingAddress = null;
         if (demoBuyerFiber) {
           try {
-            const dChs = await demoBuyerFiber.listChannels();
+            const [dChs, dInfo] = await Promise.all([
+              demoBuyerFiber.listChannels(),
+              demoBuyerFiber.nodeInfo(),
+            ]);
             const readyList = dChs.filter((c) => c.state?.state_name === "ChannelReady" && !c.funding_udt_type_script);
             demoReady = readyList.length > 0;
             demoBuyerLiquidity = {
@@ -703,6 +709,21 @@ const server = http.createServer(async (req, res) => {
               remoteCkb: +(readyList.reduce((s, c) => s + Number(BigInt(c.remote_balance || "0")), 0) / 1e8).toFixed(2),
               pendingTlcs: readyList.reduce((s, c) => s + (c.pending_tlcs?.length || 0), 0),
             };
+            const tusdList = dChs.filter((c) => c.state?.state_name === "ChannelReady" && Boolean(c.funding_udt_type_script));
+            demoBuyerTusdReady = tusdList.length > 0;
+            demoBuyerTusdLiquidity = {
+              readyChannels: tusdList.length,
+              localTusd: +(tusdList.reduce((s, c) => s + Number(BigInt(c.local_balance || "0")), 0) / 1e6).toFixed(2),
+              remoteTusd: +(tusdList.reduce((s, c) => s + Number(BigInt(c.remote_balance || "0")), 0) / 1e6).toFixed(2),
+              pendingTlcs: tusdList.reduce((s, c) => s + (c.pending_tlcs?.length || 0), 0),
+            };
+            const fls = dInfo?.default_funding_lock_script;
+            if (fls?.code_hash && fls?.args) {
+              demoBuyerFundingAddress = ccc.Address.from({
+                script: ccc.Script.from({ codeHash: fls.code_hash, hashType: fls.hash_type, args: fls.args }),
+                prefix: "ckt",
+              }).toString();
+            }
           } catch {}
         }
         const hubVolumeUsage = await fetchHubVolumeUsage();
@@ -731,6 +752,9 @@ const server = http.createServer(async (req, res) => {
           readyChannels: channels.filter((c) => c.state?.state_name === "ChannelReady").length,
           demoHostedBuyerAvailable: demoReady,
           demoBuyerLiquidity,
+          demoBuyerTusdReady,
+          demoBuyerTusdLiquidity,
+          demoBuyerFundingAddress,
           hubVolumeUsage,
           hubVolumeAlert,
           openOrders: openCounts.total,
