@@ -132,7 +132,7 @@ class StubFiberNode {
   }
 }
 
-async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, asset = "CKB" } = {}) {
+async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, asset = "CKB", payoutAddress = null } = {}) {
   const s1Bytes = crypto.randomBytes(32);
   const s1Hex = "0x" + s1Bytes.toString("hex");
   const h1Hex = depositCkb > 0 ? "0x" + crypto.createHash("sha256").update(s1Bytes).digest("hex") : null;
@@ -145,6 +145,7 @@ async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10,
     amountTusd: asset === "TUSD" ? amountCkb : null,
     depositTusd: asset === "TUSD" ? depositCkb : 0,
     depositPaymentHash: h1Hex,
+    payoutAddress,
   });
   const secret = generateDeliverySecret();
   const { buyerToken } = await svc.issueHoldInvoice(order.id, secret.paymentHashHex);
@@ -521,4 +522,176 @@ test("1.6 Crash recovery: missed settle response recovers fee + single event on 
     assert.equal(hashChainEntry(prevHash, payload), entryHash);
     prev = entryHash;
   }
+});
+
+// =========================================================================
+// 1.7–1.10 Auto-Forward Payout Attack Tests (Double Settle, Tampering, Empty Float, Restart)
+// =========================================================================
+const VALID_TESTNET_ADDR_A = "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtluwtr2kvklhu2q5kz9fsedtmsvummjtqrm4tu0";
+const VALID_TESTNET_ADDR_B = "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdarsmpa6vx849h8vcnwtcv2sa88pwed7gdzn8pe";
+
+test("1.7 Auto-forward double-settle idempotency: concurrent/repeated forwards produce exactly 1 broadcast", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+  const payout = new PayoutService({
+    dataDir: dir,
+    payoutKeyHex: "0x" + "11".repeat(32),
+    payoutSalt: "test-salt",
+    demoAddress: VALID_TESTNET_ADDR_A,
+  });
+
+  // Stub _executeWithdrawal to count broadcasts deterministically without hitting live RPC
+  let broadcastCount = 0;
+  payout._executeWithdrawal = async (order, body) => {
+    broadcastCount += 1;
+    await new Promise((r) => setTimeout(r, 25));
+    const rec = {
+      orderId: order.id,
+      asset: "CKB",
+      status: "SENT",
+      settledTotalShannons: order.amountShannons,
+      platformFeeBps: 50,
+      platformFeeShannons: order.platformFeeShannons || "45000000",
+      netAmountShannons: "9954800000",
+      feeShannons: "200000",
+      minCapacityCkb: 61,
+      saltedAddressHash: "0x" + crypto.createHash("sha256").update(`test-salt|${VALID_TESTNET_ADDR_A}`).digest("hex"),
+      isDemoAddress: false,
+      autoForwarded: Boolean(body.autoForward),
+      txHash: "0x" + "de".repeat(32),
+      error: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    payout.payouts[order.id] = rec;
+    payout._save();
+    return rec;
+  };
+
+  const ord = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 10, payoutAddress: VALID_TESTNET_ADDR_A });
+  await svc.settleWithDeliveryCode(ord.orderId, ord.secret.deliveryCode);
+  const rawOrder = svc.getOrder(ord.orderId);
+
+  // Fire 5 parallel auto-forward calls (simulating double-settle / retry race)
+  const results = await Promise.all(Array.from({ length: 5 }, () => payout.autoForwardOrder(rawOrder)));
+  assert.equal(broadcastCount, 1);
+  assert.equal(results.every((r) => r.ok && r.status === "FORWARDED"), true);
+  assert.equal(results.every((r) => r.payout.txHash === "0x" + "de".repeat(32)), true);
+  assert.equal(results.every((r) => r.payout.autoForwarded === true), true);
+
+  // Subsequent repeat auto-forward must return idempotent=true with 0 extra broadcasts
+  const second = await payout.autoForwardOrder(rawOrder);
+  assert.equal(broadcastCount, 1);
+  assert.equal(second.idempotent, true);
+  assert.equal(second.status, "FORWARDED");
+});
+
+test("1.8 Auto-forward address tampering: rejects mainnet/malformed at creation and address redirection on withdraw", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+  const payout = new PayoutService({
+    dataDir: dir,
+    payoutKeyHex: "",
+    payoutSalt: "test-salt",
+    demoAddress: VALID_TESTNET_ADDR_A,
+  });
+
+  // Mainnet ckb1... address rejected at order creation
+  assert.throws(
+    () => svc.createOrder({
+      sellerHandle: "@seller",
+      itemName: "Sneakers",
+      amountCkb: 100,
+      depositCkb: 0,
+      payoutAddress: "ckb1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtluwtr2kvklhu2q5kz9fsedtmsvummjtqrm4tu0",
+    }),
+    /Mainnet payout addresses/
+  );
+
+  // Order created with immutable VALID_TESTNET_ADDR_A cannot be redirected to VALID_TESTNET_ADDR_B
+  const ord = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 0, payoutAddress: VALID_TESTNET_ADDR_A });
+  await svc.settleWithDeliveryCode(ord.orderId, ord.secret.deliveryCode);
+  const rawOrder = svc.getOrder(ord.orderId);
+
+  await assert.rejects(
+    () => payout.withdrawOrder(rawOrder, { address: VALID_TESTNET_ADDR_B }),
+    (err) => err.code === "PAYOUT_ADDRESS_LOCKED" && err.statusCode === 409
+  );
+});
+
+test("1.9 Auto-forward empty float fallback: settlement stays SETTLED and reconciliation preserves full seller liability", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+  // Empty / unconfigured float key
+  const payout = new PayoutService({
+    dataDir: dir,
+    payoutKeyHex: "",
+    payoutSalt: "test-salt",
+    demoAddress: VALID_TESTNET_ADDR_A,
+  });
+
+  const ord = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 0, payoutAddress: VALID_TESTNET_ADDR_A });
+  await svc.settleWithDeliveryCode(ord.orderId, ord.secret.deliveryCode);
+  const rawOrder = svc.getOrder(ord.orderId);
+
+  const af = await payout.autoForwardOrder(rawOrder);
+  assert.equal(af.attempted, true);
+  assert.equal(af.ok, false);
+  assert.equal(af.status, "FAILED_FALLBACK");
+  assert.equal(af.code, "PAYOUT_FLOAT_UNCONFIGURED");
+
+  const updated = svc.recordAutoForwardOutcome(ord.orderId, { status: af.status, error: af.error });
+  assert.equal(updated.status, "SETTLED");
+  assert.equal(updated.autoForwardStatus, "FAILED_FALLBACK");
+
+  // Reconciliation must show 0 anomalies, 1 fallback order, and full 99.5 CKB available liability
+  const recon = buildFinancialReconciliation({ orders: svc.orders, payouts: payout.payouts });
+  assert.equal(recon.anomalies.length, 0);
+  assert.equal(recon.assets.CKB.counts.autoForwardFallbackOrders, 1);
+  assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
+});
+
+test("1.10 Auto-forward restart recovery: interrupted REQUESTED payout transitions to FAILED without double-broadcast", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc1 = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+  const ord = await createLockedOrder(svc1, fiber, { amountCkb: 100, depositCkb: 0, payoutAddress: VALID_TESTNET_ADDR_A });
+  await svc1.settleWithDeliveryCode(ord.orderId, ord.secret.deliveryCode);
+
+  // Simulate crash right after writing REQUESTED (before broadcast returned txHash)
+  const p1 = new PayoutService({ dataDir: dir, payoutKeyHex: "", payoutSalt: "test-salt", demoAddress: VALID_TESTNET_ADDR_A });
+  p1.payouts[ord.orderId] = {
+    orderId: ord.orderId,
+    asset: "CKB",
+    status: "REQUESTED",
+    settledTotalShannons: "10000000000",
+    platformFeeBps: 50,
+    platformFeeShannons: "50000000",
+    netAmountShannons: "9949800000",
+    feeShannons: "200000",
+    minCapacityCkb: 61,
+    saltedAddressHash: "0x" + "bb".repeat(32),
+    isDemoAddress: false,
+    autoForwarded: true,
+    txHash: null,
+    error: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  p1._save();
+
+  // Restart PayoutService & reconcile
+  const p2 = new PayoutService({ dataDir: dir, payoutKeyHex: "", payoutSalt: "test-salt", demoAddress: VALID_TESTNET_ADDR_A });
+  await p2.reconcilePendingPayouts();
+  const recovered = p2.getPayoutForOrder(ord.orderId);
+  assert.equal(recovered.status, "FAILED");
+  assert.match(recovered.error, /Interrupted before broadcast/);
+
+  // Reconciliation stays clean with 0 anomalies and full liability preserved for manual retry
+  const recon = buildFinancialReconciliation({ orders: svc1.orders, payouts: p2.payouts });
+  assert.equal(recon.anomalies.length, 0);
+  assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
 });

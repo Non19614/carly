@@ -130,12 +130,13 @@ Fixtures: [tlc_expiry_cap_test.json](../fixtures/pillar3/tlc_expiry_cap_test.jso
 
 ---
 
-## 4. Railway Trial Resource Caps & Daily Credit Usage Log
+## 4. Railway Trial Resource Caps, Daily Credit & Hub Uptime Log
 
 - **Per-service caps:** `hub` capped at **0.5 vCPU / 512 MB RAM** (0.5 GB volume); `app` capped at **0.5 vCPU / 512 MB RAM**.
-- **Run check:** `node scripts/railway-usage-check.mjs`
+- **Run check:** `node scripts/railway-usage-check.mjs` (also surfaced live in `GET /api/health` as `railwayCredit` + `hubUptimeLine`).
 
-| Date (UTC) | Plan | Used | Credit | Remaining | Status / Warning |
-| --- | --- | --- | --- | --- | --- |
-| 2026-12-15 | HOBBY (Trial=true) | $0.4568 | $5.00 | $4.5432 (9.1% used) | OK (stop warning triggers at <= $1.50 remaining) |
-| 2026-12-16 | HOBBY (Trial=true) | $0.5573 | $5.00 | $4.4427 (11.1% used) | OK (stop warning triggers at <= $1.50 remaining) |
+| Date (UTC) | Plan | Used | Credit | Remaining | Status / Warning | Hub Uptime Snapshot |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15 | HOBBY (Trial=true) | $0.4568 | $5.00 | $4.5432 (9.1% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (initial deploy, 100% watchdog) |
+| 2026-12-16 | HOBBY (Trial=true) | $0.5573 | $5.00 | $4.4427 (11.1% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (`100%` watchdog, `15` ready channels, `/data` `36.3%`) |
+| 2026-12-17 | HOBBY (Trial=true) | $0.8703 | $5.00 | $4.1297 (17.4% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (`100%` watchdog, surfaced in `/api/health`) |

@@ -16,7 +16,7 @@ import path from "node:path";
 import { ccc } from "@ckb-ccc/core";
 import { FiberClient, FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
-import { PayoutService } from "../packages/escrow-core/payout-service.mjs";
+import { PayoutService, validateTestnetAddressAndMinCapacity } from "../packages/escrow-core/payout-service.mjs";
 import { buildFinancialReconciliation } from "../packages/escrow-core/reconciliation.mjs";
 
 const PORT = Number(process.env.PORT || process.env.CARLY_API_PORT || 4000);
@@ -79,7 +79,60 @@ const DAILY_CAPS = {
   demoBuyerMaxOrderCkb: Number(process.env.CARLY_DEMO_BUYER_MAX_CKB || 150),
   maxOpenOrdersPerIp: Number(process.env.CARLY_MAX_OPEN_ORDERS_PER_IP || 200),
   maxTotalOpenOrders: Number(process.env.CARLY_MAX_TOTAL_OPEN_ORDERS || 2000),
+  selfTestPerIpCooldownMs: Number(process.env.CARLY_SELFTEST_COOLDOWN_MS || 10 * 60 * 1000),
+  selfTestGlobalPerDay: Number(process.env.CARLY_SELFTEST_GLOBAL_DAY || 12),
+  selfTestCyclesPerRun: 10,
 };
+
+const selfTestLastRunByIp = new Map(); // ip -> timestampMs
+let selfTestInFlight = false;
+
+function loadLatestRailwayCredit() {
+  try {
+    const limitsPath = path.resolve("docs/LIMITS.md");
+    if (!fs.existsSync(limitsPath)) return null;
+    const text = fs.readFileSync(limitsPath, "utf8");
+    const rows = [...text.matchAll(/^\|\s*(20\d{2}-\d{2}-\d{2})\s*\|\s*([^|]+)\|\s*\$([0-9.]+)\s*\|\s*\$([0-9.]+)\s*\|\s*\$([0-9.]+)\s*\(([0-9.]+)%\s*used\)\s*\|\s*([^|]+)\|/gm)];
+    if (!rows.length) return null;
+    const last = rows[rows.length - 1];
+    return {
+      dateUtc: last[1].trim(),
+      plan: last[2].trim(),
+      usedUsd: Number(last[3]),
+      creditUsd: Number(last[4]),
+      remainingUsd: Number(last[5]),
+      usedPct: Number(last[6]),
+      warning: last[7].trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function getSelfTestCapState(ip) {
+  const ds = getDailyState();
+  const now = Date.now();
+  const lastRun = selfTestLastRunByIp.get(ip) || 0;
+  const elapsedMs = now - lastRun;
+  const ipCooldownRemainingSec = lastRun && elapsedMs < DAILY_CAPS.selfTestPerIpCooldownMs
+    ? Math.ceil((DAILY_CAPS.selfTestPerIpCooldownMs - elapsedMs) / 1000)
+    : 0;
+  const globalUsedToday = ds.selfTestGlobal || 0;
+  const globalRemainingToday = Math.max(0, DAILY_CAPS.selfTestGlobalPerDay - globalUsedToday);
+  return {
+    label: "[SELF-TEST]",
+    cyclesPerRun: DAILY_CAPS.selfTestCyclesPerRun,
+    perIpCooldownSec: Math.round(DAILY_CAPS.selfTestPerIpCooldownMs / 1000),
+    ipCooldownRemainingSec,
+    ipAllowed: ipCooldownRemainingSec === 0,
+    globalUsedToday,
+    globalMaxPerDay: DAILY_CAPS.selfTestGlobalPerDay,
+    globalRemainingToday,
+    globalAllowed: globalRemainingToday > 0,
+    inFlight: selfTestInFlight,
+    dateUtc: ds.dateUtc,
+  };
+}
 
 let lastHubVolumeUsage = null;
 const VOLUME_ALERT_THRESHOLD_PCT = 70;
@@ -204,6 +257,7 @@ function getDailyState() {
       demoBuyerByIp: {},
       ckbRpcAllowed: 0,
       ckbRpcBlocked: 0,
+      selfTestGlobal: 0,
     };
   }
   return dailyState;
@@ -242,7 +296,20 @@ const payoutService = new PayoutService({
     escrowService._appendEvent(type, orderId, rest);
   },
 });
-payoutService.reconcilePendingPayouts().catch(() => {});
+payoutService.reconcilePendingPayouts().then(() => {
+  // Sync any auto-forward order whose payout was interrupted on restart back to FAILED_FALLBACK
+  for (const order of Object.values(escrowService.orders)) {
+    if (order.payoutAddress && (order.autoForwardStatus === "CONFIGURED" || order.autoForwardStatus === "FORWARDED")) {
+      const rec = payoutService.getPayoutForOrder(order.id);
+      if (rec && rec.status === "FAILED") {
+        escrowService.recordAutoForwardOutcome(order.id, {
+          status: "FAILED_FALLBACK",
+          error: rec.error || "Interrupted before broadcast completed; funds remain in hosted balance until withdrawn.",
+        });
+      }
+    }
+  }
+}).catch(() => {});
 
 const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function base58Encode(buf) {
@@ -548,7 +615,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks, /api/reconciliation)
-  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks" && p !== "/api/reconciliation") {
+  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks" && p !== "/api/reconciliation" && p !== "/api/selftest/status") {
     const genLimit = checkRateLimit(ip, "general", 60, 60_000);
     if (!genLimit.allowed) {
       return sendJson(res, 429, { error: "Rate limit exceeded (60 req/min per IP)" }, { "Retry-After": String(genLimit.retryAfterSec) });
@@ -626,6 +693,149 @@ const server = http.createServer(async (req, res) => {
         "Content-Type": "application/json; charset=utf-8",
       });
       return res.end(text);
+    }
+
+    if (req.method === "GET" && p === "/api/selftest/status") {
+      return sendJson(res, 200, {
+        ...getSelfTestCapState(ip),
+        demoHostedBuyerAvailable: Boolean(demoBuyerRpc),
+      });
+    }
+
+    if (req.method === "POST" && p === "/api/selftest/run") {
+      const caps = getSelfTestCapState(ip);
+      if (!demoBuyerRpc) {
+        return sendJson(res, 503, {
+          error: "Hosted demo buyer node is unavailable on this server.",
+          caps,
+        });
+      }
+      if (selfTestInFlight) {
+        return sendJson(res, 429, {
+          error: "Another [SELF-TEST] run is currently in progress. Please retry in a few seconds.",
+          caps,
+        });
+      }
+      if (!caps.ipAllowed) {
+        return sendJson(
+          res,
+          429,
+          {
+            error: `[SELF-TEST] Per-IP cooldown active (1 run per IP per 10 minutes). Retry in ${caps.ipCooldownRemainingSec}s.`,
+            caps,
+          },
+          { "Retry-After": String(caps.ipCooldownRemainingSec) }
+        );
+      }
+      if (!caps.globalAllowed) {
+        return sendJson(res, 429, {
+          error: `[SELF-TEST] Global daily cap reached (${caps.globalUsedToday}/${caps.globalMaxPerDay} runs today).`,
+          caps,
+        });
+      }
+
+      selfTestInFlight = true;
+      selfTestLastRunByIp.set(ip, Date.now());
+      const ds = getDailyState();
+      ds.selfTestGlobal = (ds.selfTestGlobal || 0) + 1;
+
+      const startedAtRun = new Date().toISOString();
+      const cycles = [];
+      const lockTimes = [];
+      const settleTimes = [];
+      const cancelTimes = [];
+      try {
+        // 10 cycles: 5 settle + 5 cancel, tagged kind: "benchmark" so excluded from product stats
+        const plan = [
+          "settle", "cancel", "settle", "cancel", "settle",
+          "cancel", "settle", "cancel", "settle", "cancel",
+        ];
+        for (let i = 0; i < plan.length; i++) {
+          const mode = plan[i];
+          const tCycle0 = Date.now();
+          const entry = {
+            idx: i + 1,
+            mode,
+            orderId: null,
+            lockMs: null,
+            actionMs: null,
+            totalMs: null,
+            ok: false,
+            error: null,
+          };
+          try {
+            const { order } = escrowService.createOrder({
+              sellerHandle: "@carly_selftest",
+              itemName: `[SELF-TEST] Cycle #${i + 1} (${mode})`,
+              asset: "CKB",
+              amountCkb: 1,
+              depositCkb: 0,
+              kind: "benchmark",
+              creatorIp: ip,
+            });
+            entry.orderId = order.id;
+
+            const s2Bytes = crypto.randomBytes(32);
+            const s2Hex = "0x" + s2Bytes.toString("hex");
+            const h2Hex = "0x" + crypto.createHash("sha256").update(s2Bytes).digest("hex");
+
+            await escrowService.issueHoldInvoice(order.id, h2Hex);
+
+            const tLock0 = Date.now();
+            await escrowService.payWithDemoHostedBuyer(order.id);
+            entry.lockMs = Date.now() - tLock0;
+            lockTimes.push(entry.lockMs);
+
+            const tAct0 = Date.now();
+            if (mode === "settle") {
+              await escrowService.settleWithDeliveryCode(order.id, s2Hex);
+              entry.actionMs = Date.now() - tAct0;
+              settleTimes.push(entry.actionMs);
+            } else {
+              await escrowService.cancelOrder(order.id);
+              entry.actionMs = Date.now() - tAct0;
+              cancelTimes.push(entry.actionMs);
+            }
+            entry.ok = true;
+          } catch (err) {
+            entry.error = err.message || String(err);
+          }
+          entry.totalMs = Date.now() - tCycle0;
+          cycles.push(entry);
+        }
+      } finally {
+        selfTestInFlight = false;
+      }
+
+      const medianOf = (arr) => {
+        if (!arr.length) return null;
+        const s = [...arr].sort((a, b) => a - b);
+        return s[Math.floor(s.length / 2)];
+      };
+      const passed = cycles.filter((c) => c.ok).length;
+      const settlePassed = cycles.filter((c) => c.mode === "settle" && c.ok).length;
+      const cancelPassed = cycles.filter((c) => c.mode === "cancel" && c.ok).length;
+      return sendJson(res, 200, {
+        label: "[SELF-TEST]",
+        kind: "benchmark",
+        excludedFromProductStats: true,
+        topology: "Public Hub + Hosted Demo Buyer (10 cycles: 5 settle + 5 cancel)",
+        startedAt: startedAtRun,
+        finishedAt: new Date().toISOString(),
+        passed,
+        total: cycles.length,
+        summary: {
+          settlePassed,
+          settleTotal: 5,
+          cancelPassed,
+          cancelTotal: 5,
+          medianLockMs: medianOf(lockTimes),
+          medianSettleMs: medianOf(settleTimes),
+          medianCancelMs: medianOf(cancelTimes),
+        },
+        cycles,
+        caps: getSelfTestCapState(ip),
+      });
     }
 
     if (req.method === "GET" && p === "/api/benchmarks") {
@@ -748,6 +958,13 @@ const server = http.createServer(async (req, res) => {
           usedPct: hubVolumeUsage?.usedPct ?? null,
         };
         const openCounts = escrowService.countOpenOrders();
+        const railwayCredit = loadLatestRailwayCredit();
+        const uptimeSecs = Math.floor((Date.now() - startedMs) / 1000);
+        const wdRate = recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 100;
+        const creditPart = railwayCredit
+          ? `Railway credit: $${railwayCredit.remainingUsd.toFixed(4)} / $${railwayCredit.creditUsd.toFixed(2)} remaining (${railwayCredit.usedPct}% used, ${railwayCredit.dateUtc})`
+          : "Railway credit: see docs/LIMITS.md";
+        const hubUptimeLine = `Hub uptime: ${wdRate}% (${okCount}/${recentChecks.length} checks, up ${uptimeSecs}s) · ${creditPart}`;
         return sendJson(res, 200, {
           ok: true,
           hubOnline: true,
@@ -756,10 +973,12 @@ const server = http.createServer(async (req, res) => {
           milestone: "M4+M7",
           network: "ckb-testnet",
           startedAt,
-          uptimeSeconds: Math.floor((Date.now() - startedMs) / 1000),
+          uptimeSeconds: uptimeSecs,
           uptimeLogPath: "data/uptime.log",
           watchdogChecks: recentChecks.length,
-          watchdogOkRatePct: recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 100,
+          watchdogOkRatePct: wdRate,
+          railwayCredit,
+          hubUptimeLine,
           recentChecks: recentChecks.slice(-10),
           fiberVersion: info.version,
           hubPubkey: info.pubkey,
@@ -778,15 +997,22 @@ const server = http.createServer(async (req, res) => {
             faucetGlobal: getDailyState().faucetGlobal,
             faucetReserveFallbacks: getDailyState().faucetReserveFallbacks,
             demoBuyerGlobal: getDailyState().demoBuyerGlobal,
+            selfTestGlobal: getDailyState().selfTestGlobal || 0,
             ckbRpcAllowed: getDailyState().ckbRpcAllowed,
             ckbRpcBlocked: getDailyState().ckbRpcBlocked,
             caps: DAILY_CAPS,
           },
           demoPayoutAddress: DEMO_PAYOUT_ADDRESS,
           minPayoutCapacityCkb: 61,
-          settledBalanceNotice: "Buyer locked funds are non-custodial; the seller's settled balance is a hosted balance until withdrawn, and payouts are sent from a testnet float [DISCLOSED].",
+          settledBalanceNotice: "Buyer locked funds are non-custodial; settled seller funds are forwarded at settlement if you set an address, otherwise held until withdrawn [DISCLOSED].",
         });
       } catch (hubErr) {
+        const railwayCredit = loadLatestRailwayCredit();
+        const uptimeSecs = Math.floor((Date.now() - startedMs) / 1000);
+        const wdRate = recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 0;
+        const creditPart = railwayCredit
+          ? `Railway credit: $${railwayCredit.remainingUsd.toFixed(4)} / $${railwayCredit.creditUsd.toFixed(2)} remaining (${railwayCredit.usedPct}% used, ${railwayCredit.dateUtc})`
+          : "Railway credit: see docs/LIMITS.md";
         return sendJson(res, 200, {
           ok: true,
           hubOnline: false,
@@ -796,9 +1022,11 @@ const server = http.createServer(async (req, res) => {
           milestone: "M2",
           network: "ckb-testnet",
           startedAt,
-          uptimeSeconds: Math.floor((Date.now() - startedMs) / 1000),
+          uptimeSeconds: uptimeSecs,
           watchdogChecks: recentChecks.length,
-          watchdogOkRatePct: recentChecks.length ? +((okCount / recentChecks.length) * 100).toFixed(2) : 0,
+          watchdogOkRatePct: wdRate,
+          railwayCredit,
+          hubUptimeLine: `Hub uptime: ${wdRate}% (${okCount}/${recentChecks.length} checks, up ${uptimeSecs}s, OFFLINE) · ${creditPart}`,
         });
       }
     }
@@ -821,6 +1049,9 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, {
           error: "SECURITY_VIOLATION: Never send deposit secret S1 when creating an order; send only depositPaymentHash = sha256(S1).",
         });
+      }
+      if (body.payoutAddress) {
+        await validateTestnetAddressAndMinCapacity(body.payoutAddress, payoutService.client);
       }
       const kind = body.kind || req.headers["x-carly-order-kind"] || "product";
       const { order, sellerToken } = escrowService.createOrder({ ...body, kind, creatorIp: ip });
@@ -929,9 +1160,30 @@ const server = http.createServer(async (req, res) => {
     const settleMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/settle$/);
     if (req.method === "POST" && settleMatch) {
       const body = await readJsonBody(req);
+      if (body.payoutAddress !== undefined || body.address !== undefined || body.destinationAddress !== undefined) {
+        return sendJson(res, 400, {
+          error: "TAMPERED_PAYOUT_ADDRESS: Payout address cannot be supplied or overridden at settlement; only the immutable address set at link creation is used.",
+          code: "TAMPERED_PAYOUT_ADDRESS",
+        });
+      }
       const code = body.deliveryCode ?? body.preimageHex;
-      const order = await escrowService.settleWithDeliveryCode(settleMatch[1], code);
-      return sendJson(res, 200, { order: escrowService.sanitizeOrder(order) });
+      let order = await escrowService.settleWithDeliveryCode(settleMatch[1], code);
+      let autoForward = { attempted: false, ok: false, status: "NONE", payout: null, error: null };
+      if (order.payoutAddress) {
+        const rawOrder = escrowService.getOrder(settleMatch[1]);
+        autoForward = await payoutService.autoForwardOrder(rawOrder);
+        order = escrowService.recordAutoForwardOutcome(settleMatch[1], {
+          status: autoForward.status,
+          error: autoForward.error,
+          txHash: autoForward.payout?.txHash || null,
+          saltedAddressHash: autoForward.payout?.saltedAddressHash || null,
+        }) || order;
+      }
+      return sendJson(res, 200, {
+        order: escrowService.sanitizeOrder(order),
+        payout: autoForward.payout || payoutService.getPayoutForOrder(settleMatch[1]),
+        autoForward,
+      });
     }
 
     const cancelMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/cancel$/);

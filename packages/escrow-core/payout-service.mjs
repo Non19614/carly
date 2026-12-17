@@ -176,6 +176,7 @@ export class PayoutService {
       minCapacityCkb: rec.minCapacityCkb || 61,
       saltedAddressHash: rec.saltedAddressHash,
       isDemoAddress: Boolean(rec.isDemoAddress),
+      autoForwarded: Boolean(rec.autoForwarded),
       txHash: rec.txHash || null,
       explorerUrl: rec.txHash ? `${EXPLORER_TX_PREFIX}${rec.txHash}` : null,
       error: rec.error || null,
@@ -332,10 +333,18 @@ export class PayoutService {
 
     // Existing non-failed payout -> idempotent return (never double-pay, never redirect address)
     const prev = this.payouts[order.id];
+    const requestedDest = body.useDemoAddress ? this.demoAddress : String(body.address || "").trim();
+    // If order locked an immutable payoutAddress at creation, reject any attempt to redirect it
+    if (order.payoutAddress && requestedDest && requestedDest !== order.payoutAddress) {
+      throw makeErr(
+        "Order has an immutable payout address set at link creation; cannot redirect payout to a different address.",
+        409,
+        "PAYOUT_ADDRESS_LOCKED"
+      );
+    }
     if (prev && (prev.status === "SENT" || prev.status === "CONFIRMED" || prev.status === "REQUESTED")) {
-      const candidateDest = body.useDemoAddress ? this.demoAddress : String(body.address || "").trim();
-      if (candidateDest) {
-        const candidateHash = sha256Hex(`${this.payoutSalt}|${candidateDest}`);
+      if (requestedDest) {
+        const candidateHash = sha256Hex(`${this.payoutSalt}|${requestedDest}`);
         if (prev.saltedAddressHash && candidateHash !== prev.saltedAddressHash) {
           throw makeErr(
             "Withdrawal already exists for a different destination address; cannot redirect an existing payout.",
@@ -347,13 +356,47 @@ export class PayoutService {
       return { idempotent: true, payout: this.sanitizeRecord(prev) };
     }
 
-    const work = this._executeWithdrawal(order, body);
+    const effectiveBody =
+      order.payoutAddress && !requestedDest
+        ? { ...body, address: order.payoutAddress, useDemoAddress: false }
+        : body;
+    const work = this._executeWithdrawal(order, effectiveBody);
     this.inFlight.set(order.id, work);
     try {
       const rec = await work;
       return { idempotent: false, payout: this.sanitizeRecord(rec) };
     } finally {
       this.inFlight.delete(order.id);
+    }
+  }
+
+  async autoForwardOrder(order) {
+    if (!order || !order.payoutAddress) {
+      return { attempted: false, ok: false, status: "NONE", payout: null, error: null };
+    }
+    try {
+      const res = await this.withdrawOrder(order, {
+        address: order.payoutAddress,
+        autoForward: true,
+      });
+      return {
+        attempted: true,
+        ok: true,
+        idempotent: res.idempotent,
+        status: "FORWARDED",
+        payout: res.payout,
+        error: null,
+      };
+    } catch (err) {
+      return {
+        attempted: true,
+        ok: false,
+        idempotent: false,
+        status: "FAILED_FALLBACK",
+        payout: this.getPayoutForOrder(order.id),
+        error: err.message || "Auto-forward failed; funds remain in hosted balance until withdrawn.",
+        code: err.code || "AUTO_FORWARD_FAILED",
+      };
     }
   }
 
@@ -430,6 +473,7 @@ export class PayoutService {
       minCapacityCkb: addrInfo.minCapacityCkb,
       saltedAddressHash,
       isDemoAddress: Boolean(body.useDemoAddress || addrInfo.address === this.demoAddress),
+      autoForwarded: Boolean(body.autoForward),
       txHash: null,
       error: null,
       createdAt: now,

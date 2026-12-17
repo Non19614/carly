@@ -25,8 +25,11 @@ jobs:
       - name: Lint core modules (syntax check)
         run: npm run lint
 
-      - name: Run escrow core invariant & fixture tests
-        run: npm test
+      - name: Run financial-safety & auto-forward unit tests
+        run: npm run test:safety
+
+      - name: Run protocol invariant suite
+        run: npm run test:invariants
 
       - name: Build web frontend (Vite + Fiber WASM)
         run: npm run build

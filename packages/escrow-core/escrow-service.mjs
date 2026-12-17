@@ -145,6 +145,7 @@ export class EscrowService {
     depositTusd = 0,
     udtTypeScript = null,
     depositPaymentHash = null,
+    payoutAddress = null,
     deliveryWindowMs = DEFAULT_FINAL_EXPIRY_DELTA_MS,
     checkoutExpirySecs = DEFAULT_CHECKOUT_EXPIRY_SECS,
     creatorIp = null,
@@ -226,6 +227,20 @@ export class EscrowService {
       this.usedDepositHashes.add(normalizedDepHash);
     }
 
+    const trimmedPayoutAddr = payoutAddress ? String(payoutAddress).trim() : null;
+    if (trimmedPayoutAddr) {
+      if (trimmedPayoutAddr.startsWith("ckb1")) {
+        const err = new Error("Mainnet payout addresses (ckb1...) are rejected. Provide a CKB testnet ckt1... address.");
+        err.statusCode = 400;
+        throw err;
+      }
+      if (!trimmedPayoutAddr.startsWith("ckt1") || trimmedPayoutAddr.length < 40) {
+        const err = new Error("Invalid CKB testnet payoutAddress. Must be a valid ckt1... address.");
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
     const order = {
       id,
       kind: orderKind,
@@ -234,6 +249,9 @@ export class EscrowService {
       creatorIp,
       sellerHandle: String(sellerHandle).trim(),
       itemName: String(itemName).trim(),
+      payoutAddress: trimmedPayoutAddr,
+      autoForwardStatus: trimmedPayoutAddr ? "CONFIGURED" : "NONE",
+      autoForwardError: null,
       asset: normAsset,
       assetLabel: isTusd ? "test TUSD" : "CKB",
       udtTypeScript: isTusd ? { ...TEST_TUSD_UDT_SCRIPT } : null,
@@ -280,9 +298,30 @@ export class EscrowService {
       depositCkb: depNum,
       goodsCkb,
       depositPaymentHash: normalizedDepHash,
+      hasAutoForwardAddress: Boolean(trimmedPayoutAddr),
       deliveryWindowMs,
     });
     return { order: this.sanitizeOrder(order), sellerToken };
+  }
+
+  recordAutoForwardOutcome(orderId, { status, error = null, txHash = null, saltedAddressHash = null }) {
+    const order = this.getOrder(orderId);
+    if (!order) return null;
+    order.autoForwardStatus = status;
+    order.autoForwardError = error || null;
+    order.updatedAt = new Date().toISOString();
+    this._appendEvent(
+      status === "FORWARDED" ? "AUTO_FORWARD_SENT" : "AUTO_FORWARD_FAILED_FALLBACK",
+      orderId,
+      {
+        asset: order.asset || "CKB",
+        status,
+        txHash: txHash || null,
+        saltedAddressHash: saltedAddressHash || null,
+        error: error ? String(error).slice(0, 200) : null,
+      }
+    );
+    return this.sanitizeOrder(order);
   }
 
   verifySellerToken(orderId, candidateToken) {

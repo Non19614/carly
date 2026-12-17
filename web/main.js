@@ -1364,9 +1364,16 @@ async function renderCreateView() {
                 </select>
               </div>
             </div>
-            <p class="muted" id="deposit-calc-note" style="margin:2px 0 4px;font-size:12px;">
+            <p class="muted" id="deposit-calc-note" style="margin:2px 0 10px;font-size:12px;">
               Dispatch deposit: <strong>2 test CKB</strong> — defaults to min(dispatch cost, 20% of order), refundable until dispatch.
             </p>
+            <div class="field" style="margin-bottom:4px;">
+              <label>Optional payout address (CKB testnet <code>ckt1...</code>)</label>
+              <input name="payoutAddress" id="create-payout-addr" class="mono" placeholder="Leave blank to withdraw later, or paste ckt1... to auto-forward" />
+              <p class="muted" style="margin:4px 0 0;font-size:11.5px;">
+                Settled funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong>.
+              </p>
+            </div>
           </div>
 
           <button type="submit" class="btn btn-primary btn-full">Create Pay-Safely link</button>
@@ -1428,6 +1435,7 @@ async function renderCreateView() {
           amountTusd: selectedAsset === "TUSD" ? Number(fd.get("amountCkb")) : null,
           depositTusd: selectedAsset === "TUSD" ? depositCkb : 0,
           depositPaymentHash,
+          payoutAddress: String(fd.get("payoutAddress") || "").trim() || null,
           deliveryWindowMs: Number(fd.get("deliveryWindowMs")),
         });
         if (s1Hex) {
@@ -1661,6 +1669,14 @@ async function renderBuyerView(orderId) {
           ${coldStartState.error ? `<div class="banner banner-danger">${coldStartState.error}</div>` : ""}
 
           ${
+            order.depositCkb > 0
+              ? `<div class="banner banner-info" id="buyer-deposit-rule" style="margin:0 0 12px;font-size:12.5px;">
+                   <strong>Dispatch deposit: ${depLabel}</strong> — refundable until dispatch; <strong>kept by the seller to cover the rider if the parcel is rejected</strong>. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
+                 </div>`
+              : ""
+          }
+
+          ${
             wasmReadyChannel
               ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ${amtLabel}</button>`
               : isSettingUp
@@ -1792,6 +1808,14 @@ async function renderBuyerView(orderId) {
                          ? `Own wallet (${coldStartState.progressPct}%)`
                          : "Own browser wallet"
                    }</button>
+                 </div>`
+              : ""
+          }
+
+          ${
+            order.depositCkb > 0
+              ? `<div class="banner banner-info" id="buyer-deposit-rule" style="margin:0 0 12px;font-size:12.5px;">
+                   <strong>Dispatch deposit: ${depLabel}</strong> — refundable until dispatch; <strong>kept by the seller to cover the rider if the parcel is rejected</strong>. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
                  </div>`
               : ""
           }
@@ -2405,7 +2429,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             ${
               payout && (payout.status === "SENT" || payout.status === "CONFIRMED")
                 ? `<div class="banner banner-ok" id="payout-result-box">
-                     <strong>Withdrawal ${payout.status}:</strong> ${payout.netAmountDisplay ?? payout.netAmountCkb} ${payout.assetUnit || (order.asset === "TUSD" ? "test TUSD" : "test CKB")} sent to your wallet${payout.isDemoAddress ? " <code>[DEMO ADDRESS]</code>" : ""}.<br/>
+                     <strong>${payout.autoForwarded ? "Auto-forwarded at settlement" : "Withdrawal"} (${payout.status}):</strong> ${payout.netAmountDisplay ?? payout.netAmountCkb} ${payout.assetUnit || (order.asset === "TUSD" ? "test TUSD" : "test CKB")} sent to your wallet${payout.isDemoAddress ? " <code>[DEMO ADDRESS]</code>" : ""}.<br/>
                      Tx: <a href="${payout.explorerUrl}" target="_blank" rel="noopener" class="mono">${payout.txHash}</a>
                    </div>`
                 : `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px;margin:10px 0;" id="withdraw-box">
@@ -2414,15 +2438,20 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
                        <span class="pill pill-neutral">${order.asset === "TUSD" ? "xUDT L1" : "MIN 61 CKB"}</span>
                      </div>
                      <p class="muted" style="margin:0 0 8px;font-size:12px;">
-                       Buyer locked funds are non-custodial; your settled balance (minus 0.5% fee on goods) is hosted until withdrawn from a testnet float <code>[DISCLOSED]</code>.
+                       Settled funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong> from a testnet float <code>[DISCLOSED]</code>.
                      </p>
-                     ${payout?.status === "FAILED" && payout?.error ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
+                     ${
+                       order.autoForwardStatus === "FAILED_FALLBACK"
+                         ? `<div class="banner banner-warn" style="margin:0 0 8px;"><strong>Auto-forward fallback:</strong> ${order.autoForwardError || "Auto-forward did not complete."} Your settled balance is held safely below until withdrawn.</div>`
+                         : ""
+                     }
+                     ${payout?.status === "FAILED" && payout?.error && order.autoForwardStatus !== "FAILED_FALLBACK" ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
                      <div class="field" style="margin-bottom:8px;">
-                       <input id="withdraw-addr-input" class="mono" placeholder="ckt1... (CKB testnet address)" aria-label="CKB testnet payout address" />
+                       <input id="withdraw-addr-input" class="mono" value="${order.payoutAddress ? order.payoutAddress.replace(/"/g, "&quot;") : ""}" ${order.payoutAddress ? "readonly" : ""} placeholder="ckt1... (CKB testnet address)" aria-label="CKB testnet payout address" />
                      </div>
                      <div class="btn-row" style="margin-top:0;">
                        <button class="btn btn-primary" id="btn-withdraw-ckb" type="button">Withdraw to my wallet</button>
-                       <button class="btn" id="btn-use-demo-addr" type="button">Use demo address [DEMO ADDRESS]</button>
+                       ${order.payoutAddress ? "" : `<button class="btn" id="btn-use-demo-addr" type="button">Use demo address [DEMO ADDRESS]</button>`}
                      </div>
                      <div id="withdraw-feedback"></div>
                    </div>`
@@ -2465,7 +2494,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         <div class="settings-body">
           <div class="kv"><span>Order ID</span><span class="mono">${order.id}</span></div>
           <div class="banner banner-warn">
-            <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are non-custodial. Once settled, the seller's settled balance is a hosted balance on Carly Hub until withdrawn, and L1 payouts come from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
+            <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are held by Fiber's hashlock (neither Carly nor the seller can claim without <code>S₂</code>). Settled seller funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong> from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
           </div>
           <h3 style="margin-top:14px;">Neutral Party Statements</h3>
           ${
@@ -2637,8 +2666,9 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         btnSettle.disabled = true;
         showSellerToast("banner-info", "<strong>Settlement pending...</strong> Settling payment on CKB Fiber — do NOT hand over parcel until confirmed.");
         try {
-          const { order: settled } = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val });
-          Object.assign(order, settled);
+          const settleRes = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val });
+          Object.assign(order, settleRes.order);
+          if (settleRes.payout) payout = settleRes.payout;
           if (order.status !== "SETTLED") {
             btnSettle.disabled = false;
             showSellerToast("banner-danger", `<strong>Payment not confirmed (${order.status}) — DO NOT hand over parcel.</strong>`);
@@ -3076,21 +3106,21 @@ async function renderBenchmarksView() {
             ${
               r300
                 ? `<tr>
-                     <td><strong>1-Hop Hold → Settle with S</strong></td>
+                     <td><span class="pill pill-neutral">[LOCAL]</span> <strong>1-Hop Hold → Settle with S</strong></td>
                      <td>100</td>
                      <td><strong>${r300.settle?.successes ?? 100}/100 (100%)</strong></td>
                      <td class="mono">[96.30%, 100.00%]</td>
                      <td>p50 lock <code>${r300.settle?.lockMs?.p50 ?? 33} ms</code> / settle <code>${r300.settle?.settleMs?.p50 ?? 27} ms</code></td>
                    </tr>
                    <tr>
-                     <td><strong>1-Hop Hold → Cancel &amp; Refund</strong></td>
+                     <td><span class="pill pill-neutral">[LOCAL]</span> <strong>1-Hop Hold → Cancel &amp; Refund</strong></td>
                      <td>100</td>
                      <td><strong>${r300.cancel?.successes ?? 100}/100 (100%)</strong></td>
                      <td class="mono">[96.30%, 100.00%]</td>
                      <td>p50 cancel <code>${r300.cancel?.cancelMs?.p50 ?? 28} ms</code></td>
                    </tr>
                    <tr>
-                     <td><strong>Unpaid Invoice Expiry (2s)</strong></td>
+                     <td><span class="pill pill-neutral">[LOCAL]</span> <strong>Unpaid Invoice Expiry (2s)</strong></td>
                      <td>100</td>
                      <td><strong>100/100 (100%)</strong></td>
                      <td class="mono">[96.30%, 100.00%]</td>
@@ -3101,7 +3131,7 @@ async function renderBenchmarksView() {
             ${
               cold10
                 ? `<tr>
-                     <td><strong>Own-Wallet Cold Start (Public Railway)</strong></td>
+                     <td><span class="pill pill-ok">[PUBLIC]</span> <strong>Own-Wallet Cold Start (Public Railway)</strong></td>
                      <td>${cold10.target}</td>
                      <td><strong>${cold10.successes}/${cold10.target} (${cold10.wilson95?.p}%)</strong></td>
                      <td class="mono">[${cold10.wilson95?.low}%, ${cold10.wilson95?.high}%]</td>
@@ -3112,7 +3142,7 @@ async function renderBenchmarksView() {
             ${
               cap
                 ? `<tr>
-                     <td><strong>1-Hop Capped TLC Auto-Expiry</strong></td>
+                     <td><span class="pill pill-neutral">[LOCAL]</span> <strong>1-Hop Capped TLC Auto-Expiry</strong></td>
                      <td>30</td>
                      <td><strong>30/30 (100%)</strong></td>
                      <td class="mono">[88.65%, 100.00%]</td>
@@ -3127,7 +3157,8 @@ async function renderBenchmarksView() {
       <h3>Attack Passes</h3>
       <div class="kv"><span>M1 Core / M2 Local Chrome / Auth / M4 Deposit / M7 Verify</span><span><code>9/9</code> · <code>7/7</code> · <code>8/8</code> · <code>10/10</code> · <code>4/4</code> PASS</span></div>
       <div class="btn-row">
-        <a class="btn btn-primary" href="#/verify">Open Public Verify</a>
+        <a class="btn btn-primary" href="#/selftest">Run Live [SELF-TEST] (10 Cycles)</a>
+        <a class="btn" href="#/verify">Open Public Verify</a>
         <a class="btn" href="#/how-it-works">How It Works</a>
         <a class="btn" href="#/">Back to Dispatch Slip</a>
       </div>
@@ -3488,6 +3519,153 @@ async function renderHowItWorksView(initialTab = null) {
   await draw();
 }
 
+// =========================================================================
+// VIEW 8: Public Live Self-Test (#/selftest)
+// =========================================================================
+async function renderSelfTestView() {
+  let capState = null;
+  let lastRun = null;
+  let running = false;
+  let runError = "";
+
+  const loadCaps = async () => {
+    try {
+      capState = await api("GET", "/api/selftest/status");
+    } catch (err) {
+      runError = err.message;
+    }
+  };
+  await loadCaps();
+
+  const draw = () => {
+    const canRun =
+      !running &&
+      capState?.demoHostedBuyerAvailable &&
+      capState?.ipAllowed &&
+      capState?.globalAllowed &&
+      !capState?.inFlight;
+
+    appEl.innerHTML = `<div class="shell-wide">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h1>Live Public Hub Self-Test</h1>
+          <span class="pill pill-warn">[SELF-TEST] · BENCHMARK ONLY</span>
+        </div>
+        <p class="muted">
+          Runs <strong>10 end-to-end escrow cycles</strong> (5 settle + 5 cancel) live on the <strong>[PUBLIC]</strong> Railway Hub
+          using the hosted demo buyer node. Every cycle is tagged <code>kind: "benchmark"</code> so it is
+          <strong>excluded from product stats</strong> on <code>/api/stats</code>.
+        </p>
+
+        <div class="card" style="background:var(--surface);margin:14px 0;padding:14px 16px;">
+          <h3 style="margin:0 0 8px;">Rate Limit &amp; Cap State</h3>
+          <div class="kv">
+            <span>Per-IP Cooldown (1 run / 10 min)</span>
+            <strong>${
+              capState
+                ? capState.ipAllowed
+                  ? "READY (0s cooldown)"
+                  : `COOLDOWN ACTIVE (${capState.ipCooldownRemainingSec}s remaining)`
+                : "Unavailable"
+            }</strong>
+          </div>
+          <div class="kv">
+            <span>Global Daily Cap (${capState?.dateUtc || "today"})</span>
+            <strong>${capState ? `${capState.globalUsedToday} / ${capState.globalMaxPerDay} runs used (${capState.globalRemainingToday} remaining)` : "Unavailable"}</strong>
+          </div>
+          <div class="kv">
+            <span>Hosted Demo Buyer Node</span>
+            <strong>${capState?.demoHostedBuyerAvailable ? "ONLINE" : "OFFLINE"}</strong>
+          </div>
+        </div>
+
+        ${runError ? `<div class="banner banner-danger" id="selftest-error">${runError}</div>` : ""}
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-run-selftest" type="button" ${canRun ? "" : "disabled"}>
+            ${running ? "Running 10 live Fiber cycles (settle + cancel)..." : "Run [SELF-TEST] (10 Cycles)"}
+          </button>
+          <button class="btn" id="btn-refresh-selftest" type="button">Refresh Cap State</button>
+          <a class="btn" href="#/benchmarks">Benchmarks</a>
+          <a class="btn" href="#/verify">Public Verify</a>
+        </div>
+
+        ${
+          lastRun
+            ? `
+          <div class="banner ${lastRun.passed === lastRun.total ? "banner-ok" : "banner-warn"}" id="selftest-summary" style="margin-top:16px;">
+            <strong>${lastRun.label} Completed: ${lastRun.passed} / ${lastRun.total} PASS</strong>
+            &nbsp;·&nbsp; Settle: <strong>${lastRun.summary.settlePassed}/${lastRun.summary.settleTotal}</strong>
+            &nbsp;·&nbsp; Cancel: <strong>${lastRun.summary.cancelPassed}/${lastRun.summary.cancelTotal}</strong>
+            <br/>
+            Median timings: Lock <code>${lastRun.summary.medianLockMs ?? "—"} ms</code> · Settle <code>${lastRun.summary.medianSettleMs ?? "—"} ms</code> · Cancel <code>${lastRun.summary.medianCancelMs ?? "—"} ms</code>
+            · Excluded from product stats: <code>${lastRun.excludedFromProductStats}</code>
+          </div>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table class="data-table" id="selftest-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Mode</th>
+                  <th>Order ID (benchmark)</th>
+                  <th>Lock</th>
+                  <th>Settle / Cancel</th>
+                  <th>Total</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${lastRun.cycles
+                  .map(
+                    (c) => `<tr>
+                      <td>${c.idx}</td>
+                      <td><code>${c.mode.toUpperCase()}</code></td>
+                      <td class="mono">${c.orderId ? c.orderId.slice(0, 18) + "…" : "—"}</td>
+                      <td class="mono">${c.lockMs != null ? c.lockMs + " ms" : "—"}</td>
+                      <td class="mono">${c.actionMs != null ? c.actionMs + " ms" : "—"}</td>
+                      <td class="mono">${c.totalMs != null ? c.totalMs + " ms" : "—"}</td>
+                      <td>${c.ok ? `<span class="pill pill-ok">PASS</span>` : `<span class="pill pill-danger">FAIL: ${c.error || "error"}</span>`}</td>
+                    </tr>`
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `
+            : ""
+        }
+      </div>
+    </div>`;
+
+    const btnRun = document.getElementById("btn-run-selftest");
+    if (btnRun) {
+      btnRun.onclick = async () => {
+        running = true;
+        runError = "";
+        draw();
+        try {
+          lastRun = await api("POST", "/api/selftest/run", {});
+          capState = { ...(capState || {}), ...(lastRun.caps || {}) };
+        } catch (err) {
+          runError = err.message;
+          await loadCaps();
+        } finally {
+          running = false;
+          draw();
+        }
+      };
+    }
+    const btnRef = document.getElementById("btn-refresh-selftest");
+    if (btnRef) {
+      btnRef.onclick = async () => {
+        await loadCaps();
+        draw();
+      };
+    }
+  };
+  draw();
+}
+
 async function route() {
   if (heroCleanup) {
     heroCleanup();
@@ -3499,6 +3677,10 @@ async function route() {
   if (h === "#/verify") {
     document.body.classList.remove("app-focused");
     return renderVerifyView();
+  }
+  if (h === "#/selftest") {
+    document.body.classList.remove("app-focused");
+    return renderSelfTestView();
   }
   if (h === "#/benchmarks") {
     document.body.classList.remove("app-focused");

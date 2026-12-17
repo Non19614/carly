@@ -34,6 +34,8 @@ function emptyAssetLedger() {
       expiredOrders: 0,
       pendingWithdrawals: 0,
       completedWithdrawals: 0,
+      autoForwardedWithdrawals: 0,
+      autoForwardFallbackOrders: 0,
     },
   };
 }
@@ -110,6 +112,9 @@ export function buildFinancialReconciliation({
     } else if (order.status === "SETTLED") {
       L.counts.settledOrders += 1;
       L.settledGoodsGross += goods;
+      if (order.autoForwardStatus === "FAILED_FALLBACK") {
+        L.counts.autoForwardFallbackOrders += 1;
+      }
 
       const linkedPayout = payoutMap[order.id];
       const isLegacyZeroFee =
@@ -205,10 +210,19 @@ export function buildFinancialReconciliation({
 
     if (rec.status === "CONFIRMED") {
       L.counts.completedWithdrawals += 1;
+      if (rec.autoForwarded) L.counts.autoForwardedWithdrawals += 1;
       L.withdrawalsCompleted += entitlementConsumed;
     } else if (rec.status === "REQUESTED" || rec.status === "SENT") {
       L.counts.pendingWithdrawals += 1;
+      if (rec.autoForwarded) L.counts.autoForwardedWithdrawals += 1;
       L.withdrawalsPending += entitlementConsumed;
+    }
+    if (rec.autoForwarded && order && !order.payoutAddress) {
+      anomalies.push({
+        code: "AUTO_FORWARD_WITHOUT_ORDER_ADDRESS",
+        orderId: order.id,
+        payoutStatus: rec.status,
+      });
     }
   }
 
