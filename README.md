@@ -206,7 +206,7 @@ The biggest surprise was expiry. I assumed a 160-minute hold would refund in abo
 
 Two smaller ones: an invoice's own expiry time does nothing once the payment is held, because only the channel timelock matters. And a buyer in the browser can't reach a seller two hops away without trampoline routing, which is why my design uses a hub-hosted seller. On the good side, when I killed the hub mid-hold and restarted it, the queued settle went through about 12 seconds later (`11.7 s` in `fixtures/pillar2/2e_state.json`).
 
-I re-verified and **drafted 5 upstream Fiber / `fiber-js` GitHub issues** (`tlc_expiry_limit` padding, `--help` vs. runtime `tlc_expiry_delta`, `fiber-js` README YAML bug, in-flight cap 90 vs. 125, and browser 2-hop routing) in [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) (not yet filed). Early feedback from two unverified Discord testers (which caught and fixed a QR-camera scan bug) is logged in [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md).
+I re-verified and **reported 5 upstream issues on `nervosnetwork/fiber`**: `tlc_expiry_limit` padding ([#1872](https://github.com/nervosnetwork/fiber/issues/1872)), `--help` vs. runtime `tlc_expiry_delta` ([#1873](https://github.com/nervosnetwork/fiber/issues/1873)), `fiber-js` README YAML bug ([#1874](https://github.com/nervosnetwork/fiber/issues/1874)), in-flight TLC cap 90 vs. 125 ([#1875](https://github.com/nervosnetwork/fiber/issues/1875)), and browser WASM 2-hop routing ([#1876](https://github.com/nervosnetwork/fiber/issues/1876)) — full reproductions in [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md). Early feedback from unverified Discord testers (which caught and fixed a QR-camera scan bug) is logged in [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md).
 
 ---
 
@@ -266,7 +266,7 @@ The hackathon rules allow claiming up to \$20 for AI tooling. I used AI coding a
 ## Deeper docs
 
 - [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — 10 key code paths, failure modes, and 15 judge Q&As
-- [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) & [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md) — 5 drafted Fiber issues and real Discord tester feedback
+- [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) & [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md) — 5 reported Fiber issues (`#1872`–`#1876`) and real Discord tester feedback
 - [`docs/JUDGES.md`](docs/JUDGES.md) & [`docs/SUBMISSION.md`](docs/SUBMISSION.md) — Time-boxed judge paths, disclosures, and submission checklist
 - [`docs/DEMAND.md`](docs/DEMAND.md) & [`docs/GTM.md`](docs/GTM.md) — Primary market sources and worked vendor unit economics
 - [`docs/INVARIANTS.md`](docs/INVARIANTS.md), [`docs/THREATS.md`](docs/THREATS.md), [`docs/LIMITS.md`](docs/LIMITS.md), [`docs/FINDINGS.md`](docs/FINDINGS.md) — Formal rules, threat model, benchmarks, and 15 platform findings

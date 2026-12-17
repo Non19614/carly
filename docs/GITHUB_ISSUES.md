@@ -1,12 +1,21 @@
-# Drafted GitHub Issues — CKB Fiber & fiber-js (v0.10.1)
+# Reported GitHub Issues — CKB Fiber & fiber-js (v0.10.1)
 
-Status: **Drafted (not yet filed)** — each issue below was re-verified against live `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@nervosnetwork/fiber-js@0.10.1` on CKB Testnet. Once filed, replace "drafted" with the GitHub issue URLs in `README.md`.
+Status: **Reported on `nervosnetwork/fiber` (2026-12-17)** — each issue below was re-verified against live `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@nervosnetwork/fiber-js@0.10.1` (monorepo `nervosnetwork/fiber`) on CKB Testnet.
+
+| # | Summary | Issue |
+| --- | --- | --- |
+| 1 | Default `send_payment` `tlc_expiry_limit` pads short hold invoices out to 11.4 days | [nervosnetwork/fiber#1872](https://github.com/nervosnetwork/fiber/issues/1872) |
+| 2 | `--help` reports `--fiber-tlc-expiry-delta` default as 1 day vs. runtime 4 hours | [nervosnetwork/fiber#1873](https://github.com/nervosnetwork/fiber/issues/1873) |
+| 3 | `fiber-js` README `parseDocument(..., { schema: "failsafe" })` + boolean `false` throws | [nervosnetwork/fiber#1874](https://github.com/nervosnetwork/fiber/issues/1874) |
+| 4 | Live concurrent in-flight TLC cap hits 90 while `MAX_TLC_NUMBER_IN_FLIGHT` is 125 | [nervosnetwork/fiber#1875](https://github.com/nervosnetwork/fiber/issues/1875) |
+| 5 | `fiber-js` browser WASM light node 2-hop payment fails with `PathFind error: no path found` | [nervosnetwork/fiber#1876](https://github.com/nervosnetwork/fiber/issues/1876) |
 
 ---
 
 ## Issue 1 — `nervosnetwork/fiber`: Default `send_payment` `tlc_expiry_limit` (14 days) pads short hold invoices out to 11.4 days
 
 - **Target repo:** `nervosnetwork/fiber`
+- **Filed issue:** https://github.com/nervosnetwork/fiber/issues/1872
 - **Version:** `fnn Fiber v0.10.1 (d9b6bbd 2026-11-14)` on CKB Testnet (`Pudge`)
 - **Reproduction:**
   1. On payee (`hub`), call `new_invoice` with `payment_hash` (hold invoice, `hash_algorithm: "sha256"`) and `final_expiry_delta: "0x927c00"` (`9,600,000 ms` = 160 min).
@@ -21,6 +30,7 @@ Status: **Drafted (not yet filed)** — each issue below was re-verified against
 ## Issue 2 — `nervosnetwork/fiber`: `--help` reports `--fiber-tlc-expiry-delta` default as `86400000` (1 day), but runtime `node_info` returns `14400000` (4 hours)
 
 - **Target repo:** `nervosnetwork/fiber`
+- **Filed issue:** https://github.com/nervosnetwork/fiber/issues/1873
 - **Version:** `fnn Fiber v0.10.1 (d9b6bbd 2026-11-14)`
 - **Reproduction:**
   1. Run `./fnn --help | grep -A 2 fiber-tlc-expiry-delta`.
@@ -34,7 +44,8 @@ Status: **Drafted (not yet filed)** — each issue below was re-verified against
 
 ## Issue 3 — `nervosnetwork/fiber-js`: README `parseDocument(..., { schema: "failsafe" })` + boolean `false` throws `Error: Tag not resolved for Boolean value`
 
-- **Target repo:** `nervosnetwork/fiber-js`
+- **Target repo:** `nervosnetwork/fiber` (`@nervosnetwork/fiber-js`)
+- **Filed issue:** https://github.com/nervosnetwork/fiber/issues/1874
 - **Version:** `@nervosnetwork/fiber-js@0.10.1` (npm) with `yaml@2.x`
 - **Reproduction:**
   1. Follow lines 72–83 of `node_modules/@nervosnetwork/fiber-js/README.md` verbatim:
@@ -54,6 +65,7 @@ Status: **Drafted (not yet filed)** — each issue below was re-verified against
 ## Issue 4 — `nervosnetwork/fiber`: Live concurrent in-flight TLC cap hits 90 while `MAX_TLC_NUMBER_IN_FLIGHT` is 125
 
 - **Target repo:** `nervosnetwork/fiber`
+- **Filed issue:** https://github.com/nervosnetwork/fiber/issues/1875
 - **Version:** `fnn Fiber v0.10.1 (d9b6bbd 2026-11-14)`
 - **Reproduction:**
   1. Open a single 9,900 CKB channel `buyer -> hub` with default parameters.
@@ -65,7 +77,8 @@ Status: **Drafted (not yet filed)** — each issue below was re-verified against
 
 ## Issue 5 — `nervosnetwork/fiber-js`: Browser WASM light node 2-hop payment fails with `PathFind error: no path found`
 
-- **Target repo:** `nervosnetwork/fiber-js`
+- **Target repo:** `nervosnetwork/fiber` (`@nervosnetwork/fiber-js`)
+- **Filed issue:** https://github.com/nervosnetwork/fiber/issues/1876
 - **Version:** `@nervosnetwork/fiber-js@0.10.1` connected to `fnn v0.10.1` hub over WSS
 - **Reproduction:**
   1. Boot `@nervosnetwork/fiber-js@0.10.1` in Chrome (Desktop or Android) with a private channel (`public: false`) to `hub`, while `hub` has a public/ready channel to `seller`.
