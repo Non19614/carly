@@ -48,7 +48,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "[carly-local] Starting fnn ${FNN_VER} on ${HUB_RPC}..."
-FIBER_SECRET_KEY_PASSWORD="" "$BIN" -c deploy/local-hub.config.yml -d "$DATA_DIR" > "$WORK_DIR/fnn.log" 2>&1 &
+RUST_LOG=info FIBER_SECRET_KEY_PASSWORD="" "$BIN" -c deploy/local-hub.config.yml -d "$DATA_DIR" > "$WORK_DIR/fnn.log" 2>&1 &
 FNN_PID=$!
 
 for i in $(seq 1 30); do
@@ -59,6 +59,33 @@ for i in $(seq 1 30); do
   fi
   sleep 1
 done
+
+# Auto-claim testnet CKB from public faucet for the local hub so it can auto-accept browser channels
+node - <<'EOF' || true
+import { ccc } from "@ckb-ccc/core";
+const r = await fetch("http://127.0.0.1:8337", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: 1, jsonrpc: "2.0", method: "node_info", params: [] }),
+});
+const info = (await r.json()).result;
+const client = new ccc.ClientPublicTestnet();
+const lock = ccc.Script.from({
+  codeHash: info.default_funding_lock_script.code_hash,
+  hashType: info.default_funding_lock_script.hash_type,
+  args: info.default_funding_lock_script.args,
+});
+const bal = await client.getBalanceSingle(lock);
+if (bal < 150_0000_0000n) {
+  const addr = ccc.Address.from({ script: lock, prefix: "ckt" }).toString();
+  console.log("[carly-local] Funding local hub from CKB Testnet faucet:", addr);
+  await fetch("https://faucet-api.nervos.org/claim_events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ claim_event: { address_hash: addr, amount: "10000" } }),
+  }).catch(() => {});
+}
+EOF
 
 if [ ! -f "web/dist/index.html" ]; then
   npm run build
