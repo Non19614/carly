@@ -29,7 +29,7 @@
   - **`[DIRECT]` Lloyds Bank (2023/2025):** **68%–>70%** of UK purchase scams originate on Meta platforms (single UK bank claims data).
   - **`[PROXY]` Nigeria Beachhead:** NIBSS logged **67,518** digital payment fraud cases (**₦25.85B**) in 2025 with **Lagos at 63.43%**; KPMG Nigeria (Oct 2025) highlights fraud/dispute fears constraining online retail; KPMG/Orange *Nigeria Smartphone Study 2025* shows **98%** social/comms, **88%** fintech, **88%** Android.
   - **`[PROXY]` Seller-Side RTO Cost:** GoKwik/Shiprocket measure **20%–30%** RTO on COD orders (up to **40%** in fashion/footwear) vs **10%–15%** prepaid.
-  - **Field Interviews ([`docs/DISCOVERY.md`](DISCOVERY.md)):** `0` logged (optional; never fabricated).
+  - **Outside Tester & Vendor Walkthroughs ([`docs/OUTSIDE_TESTERS.md`](OUTSIDE_TESTERS.md)):** **2 Ikeja, Lagos crypto-accepting gadget vendors** (BurnaGadget & Gizmo Stores, CKB Testnet walkthroughs — flagged dispute/timeframe clarity and rider onboarding), plus `5` Discord testers (caught QR camera bug, fixed) and `1` unguided friend walkthrough. Formal structured interview kit in [`docs/DISCOVERY.md`](DISCOVERY.md) (`0` real-money sales yet).
 
 ---
 

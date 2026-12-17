@@ -110,7 +110,7 @@ Full benchmark tables, Wilson 95% CIs, on-chain tx links, and all 7 attack passe
 | **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
 | **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready. |
 | **Seller settled funds & L1 payout** | **AUTO-FORWARD OR HOSTED UNTIL WITHDRAWN** | Buyer locked funds are held by Fiber's hashlock. Settled seller funds (minus `0.5%` goods fee, `0%` on deposits) are **forwarded at settlement if you set an address, otherwise held until withdrawn** from a throwaway testnet float `[DISCLOSED]` — live for both `test CKB` (min 61 CKB) and `test TUSD` (xUDT). |
-| **Fiat / Naira conversion & real vendors** | **NONE / NOT LIVE** | Testnet CKB and `test TUSD` have no fiat value; no real Naira bank payout or Lagos vendor yet (`5` Discord testers + `1` friend walkthrough in [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)). |
+| **Fiat / Naira conversion & mainnet sales** | **NONE / TESTNET ONLY** | Testnet CKB and `test TUSD` have no fiat value; no real-money sales yet. **2 Ikeja, Lagos crypto-accepting gadget vendors** (BurnaGadget & Gizmo Stores), `5` Discord testers, and `1` friend tested the live testnet flow ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)). |
 
 ---
 
