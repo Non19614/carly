@@ -225,6 +225,8 @@ I have approached **BurnaGadget** and **Gizmo** (two Lagos vendors who already a
 
 ### Option A — Real local `fnn v0.10.1` node (tested from fresh checkout)
 
+Single-node local mode hides the hosted demo wallet and runs directly on your own browser Fiber WASM node (first-time channel open takes ~1–2 min on CKB Testnet; reloads recover in ~2 s). For instant `<1s` demo-wallet testing, use the [live app ↗](https://carly-five.vercel.app).
+
 ```bash
 git clone https://github.com/Non19614/carly.git && cd carly
 npm ci
