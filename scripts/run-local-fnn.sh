@@ -65,7 +65,7 @@ if [ ! -f "web/dist/index.html" ]; then
 fi
 
 if [ "$CHECK_ONLY" = "--check" ]; then
-  PORT="$APP_PORT" FIBER_HUB_RPC="$HUB_RPC" node server/index.mjs > "$WORK_DIR/api.log" 2>&1 &
+  PORT="$APP_PORT" CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" node server/index.mjs > "$WORK_DIR/api.log" 2>&1 &
   API_PID=$!
   for i in $(seq 1 15); do
     HEALTH=$(curl -sf "http://127.0.0.1:${APP_PORT}/api/health" || true)
@@ -82,4 +82,4 @@ if [ "$CHECK_ONLY" = "--check" ]; then
 fi
 
 echo "[carly-local] Starting Carly on http://localhost:${APP_PORT} (Ctrl+C to stop)..."
-PORT="$APP_PORT" FIBER_HUB_RPC="$HUB_RPC" node server/index.mjs
+PORT="$APP_PORT" CARLY_SELLER_FIBER_RPC="$HUB_RPC" CARLY_DEMO_BUYER_FIBER_RPC="" node server/index.mjs

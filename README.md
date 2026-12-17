@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Your money waits until your parcel arrives.</strong><br>
-  Pay a seller you have never met in Instagram or WhatsApp DMs. Your money stays locked until you inspect the parcel and hand over your release code — or it refunds automatically.
+  Pay a seller you have never met in Instagram or WhatsApp DMs. Your money stays locked until you inspect the parcel and hand over your release code, or it refunds automatically.
 </p>
 
 <p align="center">
@@ -24,10 +24,6 @@
 </p>
 
 <p align="center">
-  <sub><strong>Team Carly:</strong> Emmanuel Olagbemisoye (Software Developer) — solo builder, Lagos, Nigeria, seeking complementary partners.</sub>
-</p>
-
-<p align="center">
   <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; xUDT STABLECOIN &nbsp; / &nbsp; L1 ANCHOR</sub>
 </p>
 
@@ -39,12 +35,12 @@
 
 ## How a sale works
 
-Lagos riders already carry paper waybills, so Carly uses one object everyone recognizes: a **dispatch slip with a perforated tear-off stub**.
+Lagos riders already carry paper waybills, so Carly uses a dispatch slip with a tear-off stub.
 
-1. **Seller sends a Pay-Safely link** in WhatsApp or Instagram DM, entering their dispatch cost (deposit defaults to `min(dispatch cost, 20% of order)`, refundable until dispatch).
-2. **Buyer locks payment** in one tap — their browser creates a private QR code and 80-bit release stub (with AES-256-GCM encrypted backup, show-again recovery, and send-to-myself on WhatsApp) and tracks status across **Locked → Dispatched → Released / Refunded / Expired**.
-3. **Rider delivers the parcel.** The buyer inspects it and lets the rider scan the QR. The seller's browser checks `sha256(code) == H₂` **locally first** — showing **`Valid. Hand over the parcel.`** before settling and rejecting bad codes without calling Fiber. One tap stamps **`RELEASED`**.
-4. **If the parcel never arrives**, the seller can cancel for an instant refund (`REFUNDED`), or the slip auto-refunds at expiry (`EXPIRED`). One-tap `wa.me` share buttons cover locked, dispatched, and released updates (no push notifications).
+1. **Seller sends a link** in WhatsApp or Instagram DM and enters their dispatch cost. The deposit defaults to `min(dispatch cost, 20% of order)` and is refundable until dispatch.
+2. **Buyer locks payment** in one tap. Their browser creates a private QR code and 80-bit release stub, with encrypted backup, a show-again screen, and send-to-myself on WhatsApp. Status moves through **Locked → Dispatched → Released / Refunded / Expired**.
+3. **Rider delivers the parcel.** The buyer inspects it and lets the rider scan the QR. The seller's browser checks `sha256(code) == H₂` locally first, shows **`Valid. Hand over the parcel.`**, and rejects bad codes without calling Fiber. One tap stamps **`RELEASED`**.
+4. **If the parcel never arrives**, the seller can cancel for an instant refund (`REFUNDED`), or the slip auto-refunds at expiry (`EXPIRED`). One-tap `wa.me` buttons share locked, dispatched, and released updates without push notifications.
 
 ---
 
@@ -54,7 +50,7 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 | What to try | Link or command | Time |
 | :--- | :--- | :---: |
-| Buyer path: lock a test slip and get your QR + tear-off stub | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
+| Buyer path: lock a test slip and get a QR + tear-off stub | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
 | Seller local check + wrong-code proof on Fiber (`Hash mismatch`) | Open **Seller view →** → enter fake code or **Judge proof** | 15 s |
 | Public `/verify` tamper test: break the SHA-256 chain & L1 anchor | [Open /verify ↗](https://carly-five.vercel.app/#/verify) → **Tamper Test** | 15 s |
 | Run with a real local `fnn v0.10.1` node from a fresh checkout | `bash scripts/run-local-fnn.sh --check` | 20 s |
@@ -72,7 +68,7 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 ---
 
-## The problem: global social-commerce trust gap
+## The problem
 
 My neighbour bought a pair of sneakers from an Instagram page. When they were delivered, they looked very different from what he saw online. He reached out to the vendor and the seller just said nothing could be done and he should manage it.
 
@@ -80,14 +76,38 @@ It happened to me too. I saw an ad for a T-shirt and paid upfront. The seller to
 
 Neither of us was scammed in the "seller ran away" way. We paid first, and after that we had no power. The seller already had the money, so there was no reason to help us.
 
-- **US:** Online shopping scams were the #1 social-media scam category in 2025 (**over 40%** of victims ordered after a social ad; **\$95M+** reported losses — [FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
+Public data shows the same pattern across markets:
+
+- **US:** Online shopping scams were the #1 social-media scam category in 2025. Over **40%** of victims ordered after a social ad, with **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
 - **UK:** Lloyds Bank claims data shows **68%** of purchase scams started on Meta platforms in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)) and **over 70%** in 2025 ([Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
-- **Nigeria (beachhead):** NIBSS logged **67,518** digital payment fraud cases totalling **₦25.85B** in 2025, with **Lagos accounting for 63.43%** ([NIBSS](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/)).
-- **Indonesia (second market):** BPS *Statistik E-Commerce 2022* (**15,677** sampled businesses) reports **Cash on Delivery (COD)** as the most frequently used payment method among informal social/messaging sellers ([BPS 2022](https://www.bps.go.id/id/publication/2022/12/19/d215899e13b89e516caa7a44/statistik-e-commerce-2022.html)); the US Commercial Service forecasts Indonesia's social commerce GMV to reach **USD 22B by 2028** ([trade.gov](https://www.trade.gov/country-commercial-guides/indonesia-ecommerce)); and MicroSave Consulting (Sep 2025) documents off-platform chat transactions, manual transfer checks, and trust friction ([MicroSave 2025](https://www.microsave.net/2025/09/11/the-landscape-and-financial-access-of-social-commerce-sellers-in-indonesia/)). No primary Indonesian COD failure-rate figure exists in BPS data, so we do not cite secondary blog estimates.
+- **Nigeria (beachhead):** NIBSS logged **67,518** digital payment fraud cases totalling **₦25.85B** in 2025, with **Lagos at 63.43%** ([NIBSS](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/)).
+- **Indonesia (second market):** BPS *Statistik E-Commerce 2022* (**15,677** sampled businesses) lists **Cash on Delivery (COD)** as the most used payment method among informal social sellers ([BPS 2022](https://www.bps.go.id/id/publication/2022/12/19/d215899e13b89e516caa7a44/statistik-e-commerce-2022.html)). The US Commercial Service forecasts Indonesia's social commerce GMV at **USD 22B by 2028** ([trade.gov](https://www.trade.gov/country-commercial-guides/indonesia-ecommerce)). MicroSave Consulting (Sep 2025) documents off-platform chat sales, manual transfer checks, and trust friction ([MicroSave 2025](https://www.microsave.net/2025/09/11/the-landscape-and-financial-access-of-social-commerce-sellers-in-indonesia/)). No primary Indonesian COD failure-rate figure exists in BPS data, so I do not cite blog estimates.
 
-### Why would a Lagos buyer hold CKB?
+---
 
-They would not. Phase 1 starts on **both sides** with Nigerians who already hold dollar stablecoins (USDT/USDC) to hedge Naira depreciation — specifically the crypto-native buyers who already pay Lagos gadget vendors like **BurnaGadget** and **Gizmo** in crypto, funding their Fiber stablecoin channel from the wallets or exchanges they already use. The IMF's *Stablecoins in Nigeria* page reports approximately **\$59B** in crypto-asset inflows from **July 2023 to June 2024**, with Nigeria accounting for **about 60%** of sub-Saharan Africa's stablecoin inflows since 2019, driven by households, freelancers, and small businesses ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)). Today Carly is **CKB Testnet only** — mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
+## Who it is for
+
+Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
+
+Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
+
+---
+
+## How users find Carly
+
+- **DM link loop:** Every seller sends a "Pay Safely with Carly" link inside existing Instagram and WhatsApp DMs, so buyers see the slip without installing an app.
+- **Public `/verify` link in vendor bios:** Sellers can link their public Carly `/verify` completion log in their Instagram bio or WhatsApp Business catalog.
+- **Dispatch-rider partnerships:** Working with Lagos same-day riders who already carry paper waybills and handle doorstep handovers.
+- **Closed Lagos vendor pilot:** Starting with 10 to 20 Lagos Instagram and WhatsApp vendors who already accept crypto and use dispatch riders.
+
+---
+
+## How Carly makes money
+
+- **0% fee** on cancelled or expired orders.
+- **Target 0.5% to 1.0% fee** on settled orders only, paid by the seller (deducted at settlement).
+- **No fee is charged on testnet.**
+- *Illustration (not live):* On a 100,000 naira settled order at 0.5%, Carly would earn 500 naira; on a cancelled order, 0 naira.
 
 ---
 
@@ -109,27 +129,33 @@ flowchart LR
     A -. "If Hub offline" .-> R["Replay Fallback\n(#/replay fixtures)"]
 ```
 
-*Text fallback:* Buyer Browser (`@nervosnetwork/fiber-js` WASM, holding `S₂` locally) sends only `H₂ = sha256(S₂)` to the Carly API and locks funds over WSS directly to the Carly Hub (`fnn v0.10.1`) with a capped `tlc_expiry_limit`. The Carly API talks to Hub `fnn` over private RPC, appends every transition to a SHA-256 hash-chained event log, and periodically anchors the log head to CKB Testnet L1 (`outputData`). At handover, Seller Browser verifies `sha256(code) == H₂` locally (`Valid. Hand over the parcel.`) before calling settle. If the Hub is unreachable, the app switches to labelled `[REPLAY MODE]` at `#/replay`.
+*Text fallback:* Buyer Browser (`@nervosnetwork/fiber-js` WASM, holding `S₂` locally) sends only `H₂ = sha256(S₂)` to the Carly API and locks funds over WSS to the Carly Hub (`fnn v0.10.1`) with a capped `tlc_expiry_limit`. The Carly API talks to Hub `fnn` over private RPC, writes every transition to a SHA-256 hash-chained event log, and periodically anchors the log head to CKB Testnet L1 (`outputData`). At handover, Seller Browser verifies `sha256(code) == H₂` locally before calling settle. If the Hub is unreachable, the app switches to `[REPLAY MODE]` at `#/replay`.
 
-### Long-term record (what exists vs. what does not)
+### Long-term record
 
-- **What exists today:** This app's append-only SHA-256 hash-chained event log (`data/verify-log.json`), anchored periodically into live CKB Testnet L1 transactions (`CARLY-ANCHOR-V1|<seq>|<headHash>`) and verified in-browser at [`#/verify`](https://carly-five.vercel.app/#/verify) via `get_transaction`.
-- **What does not exist yet:** Portable per-seller reputation across independent apps or marketplaces is **NOT BUILT**. No arbitration is offered by design (expiry, neutral record, and party statements only).
+- **Exists today:** This app's append-only SHA-256 event log (`data/verify-log.json`), anchored to CKB Testnet L1 (`CARLY-ANCHOR-V1|<seq>|<headHash>`) and verified in-browser at [`#/verify`](https://carly-five.vercel.app/#/verify).
+- **Does not exist:** Portable per-seller reputation across other apps is **NOT BUILT**. There is no arbitration by design (expiry, neutral record, and statements only).
 
 ---
 
 ## What I built & measured
 
-I built Carly, a Pay-Safely link that a seller sends in a DM (demo default: **100 test CKB** with a **10 test CKB** dispatch deposit). The buyer locks payment, gets a QR code and a delivery code, and gives it to the rider only after inspecting the parcel. It runs live on CKB Testnet, with a real Fiber node running inside the buyer's browser. After settlement, the seller can withdraw the settled CKB total (minus network fee, minimum **61 CKB** for standard `secp256k1` addresses) to their own `ckt1...` testnet wallet or a labelled `[DEMO ADDRESS]`. I also added a public record anyone can check at `/verify` (including `PAYOUT ON-CHAIN` checks), and tests for the attacks I could think of (**300 of 300** holds succeeded on the public hub — [`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
+I built Carly, a Pay-Safely link that a seller sends in a DM. The demo default is **100 test CKB** with a **10 test CKB** dispatch deposit. The buyer locks payment, gets a QR code and delivery code, and hands it to the rider only after inspecting the parcel. It runs live on CKB Testnet with a real Fiber node inside the buyer's browser. After settlement, the seller can withdraw the settled CKB total (minus network fee, minimum **61 CKB** for standard `secp256k1` addresses) to their own `ckt1...` wallet or a demo address.
 
 What still doesn't work, in plain words:
 
 - There is no Naira conversion or bank cash-out. Testnet CKB has no fiat value, and no real money reaches a bank account.
 - It's testnet only. I haven't run real money through it.
 - A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
-- Buyer locked funds are non-custodial; after a sale, the seller's settled balance is a hosted balance until withdrawn, and payouts come from a testnet float `[DISCLOSED]`.
+- Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float.
 
-Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded under our capped TLC ceiling ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)), **60/60** stablecoin xUDT (`test TUSD`) holds + **5/5** attacks passed on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)), **10/10** live seller-withdrawal attack checks including 20 parallel requests → 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json); live confirmed withdrawals to both `[DEMO ADDRESS]` [`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235) and an external JoyID CKB testnet wallet [`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)), **360 px + 4× CPU + 4 Mbps throttled live E2E** passed on `https://carly-five.vercel.app`, and a physical iPhone 14 Pro Max Safari mobile-data run (`R9`).
+Live CKB Testnet results (each linked once below):
+
+- **Public hub holds:** **300/300** settled or cancelled ([`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
+- **Capped auto-expiry:** **30/30** unrevealed 1-hop holds auto-refunded under the 400-minute cap ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
+- **Stablecoin xUDT (`test TUSD`):** **60/60** holds settled or cancelled and **5/5** attacks blocked on local `fnn` ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)).
+- **Seller withdrawal:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID testnet wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)).
+- **Mobile & throttled checks:** Passed at `360 px` with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data (`R9`).
 
 <details>
 <summary><strong>Detailed benchmarks, Wilson 95% confidence intervals & attack passes</strong></summary>
@@ -143,7 +169,7 @@ Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded un
 | Stablecoin xUDT (`test TUSD`) settle + cancel | 60 | **60/60** | `[88.65%, 100.00%]` each | settle `43 ms` · cancel `1 ms` |
 | Own-wallet browser cold start (public Railway) | 10 | **10/10** | `[72.25%, 100.00%]` | `116 s` (`min 93 s`, `max 213 s`; warm reload `~2.5 s`) |
 
-- **Attack passes:** M1 Core (`9/9`), M2 Local Chrome WASM (`7/7`), Railway Auth & Proxy (`8/8`), M4 Deposit (`10/10`), M6 `test TUSD` (`5/5`), M7 `/verify` (`4/4`).
+- **Attack passes:** M1 Core (`9/9`), M2 Local Chrome WASM (`7/7`), Railway Auth & Proxy (`8/8`), M4 Deposit (`10/10`), M6 `test TUSD` (`5/5`), M7 `/verify` (`4/4`), Payout (`10/10`).
 - **Full measurements & boundaries:** [`docs/LIMITS.md`](docs/LIMITS.md), [`docs/INVARIANTS.md`](docs/INVARIANTS.md), [`docs/THREATS.md`](docs/THREATS.md).
 
 </details>
@@ -153,8 +179,8 @@ Additional live testnet proof: **30/30** unrevealed 1-hop holds auto-refunded un
 | Component | Status | How it works today |
 | :--- | :--- | :--- |
 | **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
-| **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts own browser channel in background and auto-switches when ready. |
-| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN `[DISCLOSED]`** | Buyer locked funds are non-custodial; once settled, the seller's balance is hosted on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native CKB only, min 61 CKB). |
+| **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready. |
+| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN** | Buyer locked funds are non-custodial. Once settled, the seller's balance sits on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native CKB only, min 61 CKB). |
 | **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB has no fiat value; all amounts display in `test CKB` or `test TUSD`. |
 
 ---
@@ -165,15 +191,21 @@ The biggest surprise was expiry. I assumed a 160-minute hold would refund in abo
 
 Two smaller ones: an invoice's own expiry time does nothing once the payment is held, because only the channel timelock matters. And a buyer in the browser can't reach a seller two hops away without trampoline routing, which is why my design uses a hub-hosted seller. On the good side, when I killed the hub mid-hold and restarted it, the queued settle went through about 12 seconds later (`11.7 s` in `fixtures/pillar2/2e_state.json`).
 
-Every finding below was re-verified on `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@nervosnetwork/fiber-js@0.10.1`. Full reproductions are **drafted** in [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) (not yet filed):
+All five findings were re-verified on `fnn v0.10.1 (d9b6bbd 2026-11-14)` and `@nervosnetwork/fiber-js@0.10.1`. Full reproductions are **drafted** in [`docs/GITHUB_ISSUES.md`](docs/GITHUB_ISSUES.md) (not yet filed):
 
 1. **Default `tlc_expiry_limit` padding (drafted):** Omitting `tlc_expiry_limit` in `send_payment` defaults to 14 days and padded 160-min holds up to **11.4 days** (`fixtures/tlc_expiry_cap_test.json`). Workaround: pass `deliveryWindowMs + 14,400,000 ms`.
 2. **`--help` vs. runtime `tlc_expiry_delta` (drafted):** `./fnn --help` prints `[default: 86400000 (1 day)]`, while live `node_info` returns `0xdbba00` (`14,400,000 ms` = 4 hours).
 3. **`fiber-js` README YAML bug (drafted):** Passing `{ schema: "failsafe" }` with boolean `false` throws `Error: Tag not resolved for Boolean value`; requires string `"false"`.
-4. **Live in-flight TLC cap 90 vs. 125 (drafted):** Concurrent holds hit a cap at #90 (#91 returned `PathFind error: no path found`) vs `MAX_TLC_NUMBER_IN_FLIGHT = 125` in `channel.rs` (`fixtures/pillar2/2b_in_flight_tlc_cap.json`).
+4. **Live in-flight TLC cap 90 vs. 125 (drafted):** Concurrent holds capped at #90 (#91 returned `PathFind error: no path found`) vs `MAX_TLC_NUMBER_IN_FLIGHT = 125` in `channel.rs` (`fixtures/pillar2/2b_in_flight_tlc_cap.json`).
 5. **Browser WASM 2-hop routing (drafted):** 1-hop `browser -> hub` succeeds 100/100, while 2-hop `browser -> hub -> seller` fails with `PathFind error: no path found` without `trampoline_hops` (`fixtures/pillar4/4_desktop_chrome.json`).
 
-**Early outside feedback:** Two unverified Discord testers tried the live app after we shared the build. One tester scanned the buyer QR with her phone camera and got a raw hex string / Google Search; we fixed it so the QR encodes `#/seller/<id>?code=...` (stays in the URL fragment, never sent to the server) and opens the seller handover screen pre-filled.
+**Early outside feedback:** Two unverified Discord testers tried the live app after I shared the build. One tester scanned the buyer QR with her phone camera and got a raw hex string / Google Search. I fixed it so the QR encodes `#/seller/<id>?code=...` in the URL fragment (never sent to the server) and opens the seller handover screen pre-filled.
+
+---
+
+## Team
+
+- **Emmanuel Olagbemisoye (Software Developer)** — solo builder, Lagos, Nigeria, seeking complementary partners.
 
 ---
 
@@ -186,9 +218,10 @@ After that, in order:
 - A licensed Nigerian off-ramp partner, so sellers can cash out to a bank account for real (**NOT BUILT**).
 - Trampoline routing, so sellers run their own node and stop depending on my hub (**NOT BUILT**).
 - The "Pay Safely with Carly" widget, so any vendor can add it to a bio link (**NOT BUILT**).
-- Hosted LSP so sellers hold their own channel, standalone watchtower, and portable per-seller reputation (**NOT BUILT**).
+- The Fiber LSP introduced in `v0.11.0-rc2` is not integrated; adding it later would let a seller or buyer hold their own channel instead of relying on my hub (**NOT BUILT**).
+- Standalone watchtower and portable per-seller reputation (**NOT BUILT**).
 
-I'd do it with **BurnaGadget** and **Gizmo** (vendors I have already approached who currently accept crypto payments), a few dispatch riders, and the Fiber developer team for the trampoline work.
+I have approached **BurnaGadget** and **Gizmo** (two Lagos vendors who already accept crypto payments and expressed interest while I was building this), and I plan to run the pilot alongside dispatch riders and work with the Fiber developer team on trampoline routing.
 
 ---
 
@@ -217,7 +250,7 @@ npm start                               # serves http://localhost:4000; auto-swi
 
 Built solo in Lagos, Nigeria for the *Show Me the Use Case: Fiber Network Product Hackathon* (December 2026). All code, CSS, copy, and hand-drawn SVG/PNG art were written from scratch for this repository; zero external template code was copied.
 
-Per the hackathon page: *"Successful submissions can claim up to \$20 as an AI tooling allowance."* AI coding assistants (Antigravity / Gemini) were used for scaffolding, test harness generation, security hardening, and documentation auditing. Every on-chain transaction, Fiber hold-invoice run, and attack pass was executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
+Per the hackathon page: *"Successful submissions can claim up to \$20 as an AI tooling allowance."* I used AI coding assistants (Antigravity / Gemini) for scaffolding, test harness generation, security hardening, and documentation auditing. Every on-chain transaction, Fiber hold-invoice run, and attack pass was executed and verified directly against live `fnn v0.10.1` nodes and CKB Testnet.
 
 ---
 

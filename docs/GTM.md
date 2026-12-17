@@ -43,7 +43,7 @@
 
 ## 5. Real Cash-Out Regulatory Path (Nigeria)
 
-- **Current Hackathon State (`[MOCKED]`):** Naira payout previews in Carly are explicitly labelled `[MOCKED]`. Carly does **not** hold NGN fiat, collect bank credentials, or execute fiat transfers in this demo.
+- **Current Hackathon State:** Testnet CKB has no fiat value; all UI amounts are displayed in `test CKB` or `test TUSD`. Carly does **not** show Naira conversions, hold NGN fiat, collect bank credentials, or execute fiat transfers in this demo.
 - **Production Path:**
   1. **Keep Carly strictly non-custodial on locked buyer funds** (`H₂ = sha256(S₂)` Fiber hold invoices).
   2. **Move sellers to self-custodial or swept xUDT stablecoin wallets** (removing the `[DISCLOSED]` post-settlement Hub hosted balance).
