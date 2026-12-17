@@ -19,7 +19,7 @@
 1. **Link-Driven Viral Loop (Zero-Install Buyer Entry):** Every seller shares a `"Pay Safely with Carly"` link (`#/pay/<128-bit-id>`) inside existing Instagram/WhatsApp DMs. Buyers do not install an app or register an account before seeing the escrow link.
 2. **Public `/verify` Reputation Badge for Honest Vendors:** Vendors link their public Carly `/verify` completion history in their Instagram bio / WhatsApp Business catalog to differentiate themselves from scam pages.
 3. **Lagos Dispatch-Rider & Micro-Vendor Partnerships:** Partnering with Lagos same-day dispatch fleets and high-ticket IG categories (sneakers, phones/gadgets, wigs/fashion) where a single ghost POD order costs ₦3,000–₦6,000 in wasted dispatch fees.
-4. **Embeddable Widget (Planned M8):** Drop-in `"Pay Safely with Carly"` button for Nigerian bio-link storefronts (Bumpa, Selar, Flutterwave Store, custom sites).
+4. **Embeddable Widget (Not Built / Roadmap):** Drop-in `"Pay Safely with Carly"` button for third-party social storefronts.
 
 ---
 
@@ -28,6 +28,22 @@
 - **Zero fee on cancelled / expired holds:** Cancelled Fiber hold invoices unwind off-chain in `<100 ms` with **0 L1 gas** and **0 settlement fee**.
 - **Settled escrow fee (target production model):** **0.5%–1.0%** of settled goods value (capped per order), collected as a tiny Fiber routing/settlement fee only when `GOODS_HOLD_SETTLED` completes — substantially below traditional escrow/marketplace fees (2.5%–5%+) because Fiber off-chain settlement has near-zero marginal cost.
 - **No chargeback overhead:** Because Fiber settlement is cryptographically final upon buyer reveal of `S₂`, Carly does not carry card-network chargeback reserves.
+
+### Worked Unit-Economics Example (One Vendor, Monthly — Illustration)
+
+| Input / Output | Figure | Source / Label |
+| :--- | :--- | :--- |
+| Monthly orders fulfilled by one vendor | **40 orders / month** | `[ASSUMPTION]` Small Lagos IG/WhatsApp vendor |
+| Average order value | **₦50,000** | `[ASSUMPTION]` Within ₦20,000–₦250,000 target range |
+| Monthly gross merchandise volume (GMV) | **₦2,000,000** | Calculated (`40 × ₦50,000`) |
+| Typical same-day Lagos dispatch fee | **₦4,000 / order** | `[ASSUMPTION]` Within ₦3,000–₦6,000 Lagos rider range |
+| Failed COD / ghost-order rate without deposit | **20%** (`8` failed orders/mo) | Sourced proxy floor: 20%–30% COD RTO ([`docs/DEMAND.md`](DEMAND.md)) |
+| Monthly wasted dispatch cost under plain COD | **₦32,000 / month** (`8 × ₦4,000`) | Calculated (`1.6%` of GMV lost to rider fees alone) |
+| Carly fee at **0.5%** on 32 settled orders (₦1,600,000) | **₦8,000 / month** | Target production fee (`0%` on cancelled/expired; `0` on testnet) |
+| Card/bank payment gateway alternative (typical ~1.5%–3.5%) | **₦24,000–₦56,000 / month** | `[ASSUMPTION]` Category range for card/bank gateways (no delivery-gated escrow) |
+| Traditional custodial escrow service (typical ~2.5%–5.0%) | **₦40,000–₦80,000 / month** | `[ASSUMPTION]` Category range for custodial escrow platforms |
+
+*Key takeaway (illustration only, not live mainnet data):* Even if Carly's refundable dispatch deposit only prevents half of failed COD no-shows (`4` saved dispatches = `₦16,000` saved), the vendor comes out ahead after paying `₦8,000` in settled fees — and pays `₦0` to Carly on cancelled or expired orders.
 
 ---
 
