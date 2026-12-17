@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/5_vSMubCDo8"><strong>Demo video (2:00) ↗</strong></a>
-  &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app"><strong>Live app ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app/#/selftest"><strong>Run [SELF-TEST] ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app/#/verify"><strong>Public /verify ↗</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#demo-video"><strong>Demo video (≤ 3 min) ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="#run-it-yourself">Run locally</a>
 </p>
@@ -29,12 +29,12 @@
   <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; XUDT STABLECOIN &nbsp; / &nbsp; L1 ANCHOR</sub>
 </p>
 
-<a id="demo-video"></a>
 <p align="center">
-  <a href="https://youtu.be/5_vSMubCDo8"><img src="docs/video-cover.jpg" width="880" alt="Watch the Carly demo (2:00)" /></a>
-  <br />
-  <sub><a href="https://youtu.be/5_vSMubCDo8">▶ Watch demo (2:00)</a></sub>
+  <img src="docs/screenshots/buyer-checkout.png" alt="Carly buyer dispatch slip locked with QR code and 80-bit release stub" width="760">
 </p>
+
+<a id="demo-video"></a>
+> **Demo video (≤ 3 min):** `[VIDEO LINK SLOT — insert final YouTube / Loom URL before submission]` (script in [`docs/SUBMISSION.md`](docs/SUBMISSION.md)).
 
 ---
 
@@ -49,13 +49,22 @@ Lagos riders already carry paper waybills, so Carly uses a dispatch slip with a 
 
 ---
 
-## The problem & who it is for
+## The problem, market & acquisition
 
 My neighbour paid upfront for sneakers on Instagram and received a completely different pair; I paid upfront for a T-shirt in the wrong size and had to give it away. Once you pay first in DMs, you have no leverage. Public data confirms the same pattern: US social-ad shopping scams are #1 (**>40%** of social-scam victims, **\$95M+** reported losses — [FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)); UK purchase scams are **68%** Meta-originated ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)); Nigeria's NIBSS logged **67,518** digital payment fraud cases (**₦25.85B**, Lagos **63.43%** — [NIBSS](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/)).
 
-Carly targets **Lagos Instagram & WhatsApp vendors** (₦20k–₦250k orders with same-day riders) starting with crypto-ready buyers (`\$59B` Nigeria crypto inflows — [IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)), before expanding to COD-heavy markets like Indonesia ([`docs/DEMAND.md`](docs/DEMAND.md)).
+**Target audience & market size:** Carly targets **Lagos Instagram & WhatsApp vendors** (₦20k–₦250k orders with same-day riders) starting with crypto-ready buyers (`\$59B` Nigeria crypto inflows — [IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)), before expanding to COD-heavy markets like Indonesia ([`docs/DEMAND.md`](docs/DEMAND.md)). Nigeria's social commerce market was estimated at about **US\$2.05B** in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data). That number is a ceiling for all social sellers across Nigeria, not my addressable market — I do not have a sourced count of Lagos vendors or stablecoin buyers yet, and the closed pilot is how I will measure it. Today Carly is **CKB Testnet only**; the first mainnet pilot depends on Fiber mainnet, a liquid mainnet stable asset, and a third-party crypto-to-Naira off-ramp API, **none of which are live yet**.
 
-**Business model:** **0% fee** on cancelled/expired orders and dispatch deposits; **0.5% fee** on settled goods only (live on testnet now). `[ASSUMPTION]` Lagos social-commerce vendors lose thousands of naira monthly to ghost COD orders: on an illustrative **40 orders/month × ₦50,000** with **₦4,000** dispatch (`[ASSUMPTION]`) and a **20% India COD return proxy**, plain COD loses **₦32,000/month** in wasted rider fees, whereas Carly's 0.5% fee on 32 settled orders is **₦8,000/month before off-ramp costs** (vs. [Paystack's](https://support.paystack.com/en/articles/2130306) 1.5% + ₦100 = **₦27,200/month**, **before off-ramp costs**, without delivery-gated escrow; full breakdown in [`docs/GTM.md`](docs/GTM.md)).
+### How users find Carly (Acquisition strategy)
+
+- **DM link loop:** Every seller sends a "Pay Safely with Carly" link inside existing Instagram and WhatsApp DMs, so buyers open the dispatch slip without installing an app.
+- **Public `/verify` link in vendor bios:** Sellers link their tamper-evident Carly `/verify` completion log in their Instagram bio or WhatsApp Business catalog as proof of delivered orders.
+- **Dispatch-rider partnerships:** Working with Lagos same-day riders who already carry paper waybills and verify QR codes at doorstep handover.
+- **Closed Lagos vendor pilot:** Onboarding 10 to 20 Lagos Instagram and WhatsApp vendors who already accept crypto and use same-day dispatch riders.
+
+### Business model
+
+**0% fee** on cancelled/expired orders and dispatch deposits; **0.5% fee** on settled goods only (live on testnet now). `[ASSUMPTION]` Lagos social-commerce vendors lose thousands of naira monthly to ghost COD orders: on an illustrative **40 orders/month × ₦50,000** with **₦4,000** dispatch (`[ASSUMPTION]`) and a **20% India COD return proxy**, plain COD loses **₦32,000/month** in wasted rider fees, whereas Carly's 0.5% fee on 32 settled orders is **₦8,000/month before off-ramp costs** (vs. [Paystack's](https://support.paystack.com/en/articles/2130306) 1.5% + ₦100 = **₦27,200/month**, **before off-ramp costs**, without delivery-gated escrow; full breakdown in [`docs/GTM.md`](docs/GTM.md)).
 
 ---
 
@@ -72,9 +81,16 @@ flowchart LR
     S["Seller Browser<br/>local sha256(code)==H2"] -->|"HTTPS: S2 on settle"| A
 ```
 
-- **Hold invoices (`sha256`):** Separate `H₁` (seller dispatch deposit, ≤20%) and `H₂` (buyer goods hold) with capped `tlc_expiry_limit = deliveryWindowMs + 14,400,000 ms` (`packages/escrow-core/escrow-service.mjs`).
-- **Browser WASM + xUDT (`test TUSD`):** `@nervosnetwork/fiber-js@0.10.1` in a COOP/COEP tab with Passkeys + IndexedDB (`web/main.js`) and live `test TUSD` channels on the Railway Hub.
-- **Auto-forward, L1 anchor & reconciliation:** Optional `payoutAddress` auto-forwards net settled funds on CKB L1 (idempotent, capped, falls back to hosted balance on failure), paired with SHA-256 log anchoring and `/api/reconciliation` (`packages/escrow-core/payout-service.mjs`, `reconciliation.mjs`).
+### How Fiber is used
+
+| Feature | What Carly does | File |
+| :--- | :--- | :--- |
+| **Hold invoices (`payment_hash` only)** | Mints `sha256` hold invoices for goods (`H₂`) and dispatch deposit (`H₁`) without knowing `S`. | [`packages/escrow-core/fiber-client.mjs`](packages/escrow-core/fiber-client.mjs) |
+| **Capped `tlc_expiry_limit`** | Passes `deliveryWindowMs + 14,400,000 ms` on every `send_payment` so holds don't pad to 11+ days. | [`packages/escrow-core/escrow-service.mjs`](packages/escrow-core/escrow-service.mjs) |
+| **Browser WASM light node** | Runs `@nervosnetwork/fiber-js@0.10.1` in a COOP/COEP tab with IndexedDB persistence and Passkeys. | [`web/main.js`](web/main.js) |
+| **Two-stage settle & cancel** | Settles `H₁` on dispatch (`S₁`), `H₂` at handover (`S₂`), or cancels off-chain (`cancel_invoice`). | [`packages/escrow-core/escrow-service.mjs`](packages/escrow-core/escrow-service.mjs) |
+| **xUDT stablecoin (`test TUSD`, live)** | Routes official CKB Testnet xUDT hold invoices on the `[PUBLIC]` Railway Hub (`5,000 test TUSD` channel); rejects wrong asset. | [`packages/escrow-core/constants.mjs`](packages/escrow-core/constants.mjs) |
+| **CKB L1 anchor, auto-forward & reconciliation** | Commits log head to CKB L1 `outputData`, auto-forwards or withdraws CKB & `test TUSD` on L1 (idempotent, capped, fallback to hosted balance), and reconciles liabilities (`/api/reconciliation`). | [`packages/escrow-core/payout-service.mjs`](packages/escrow-core/payout-service.mjs), [`packages/escrow-core/reconciliation.mjs`](packages/escrow-core/reconciliation.mjs) |
 
 ---
 
@@ -87,12 +103,14 @@ Full benchmark tables, Wilson 95% CIs, on-chain tx links, and all 7 attack passe
 3. **`[PUBLIC]` Live `test TUSD` (xUDT) + 0.5% fee L1 payout:** **6/6** live public xUDT checks + committed on-chain withdrawal (`0.225` fee on `45` goods → `49.775 test TUSD`, tx [`0xfdc74705…33500b72`](https://pudge.explorer.nervos.org/transaction/0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72), [`railway_public_tusd_payout_live.json`](fixtures/railway_public_tusd_payout_live.json)).
 4. **`[PUBLIC]` Independent 3-role E2E & CI invariant suite:** **6/6** isolated Seller/Buyer/Rider scenarios with `0` reconciliation anomalies ([`phase2_independent_e2e.json`](fixtures/phase2_independent_e2e.json)) + automated lint, unit, and invariant tests passing in CI (`npm run lint && npm test`).
 
-### What is real vs. scoped (honest boundaries)
+### Real vs. demo
 
-- **Testnet only / no Naira off-ramp:** Testnet CKB and `test TUSD` have no fiat value; no real Naira reaches a bank account.
-- **Custody boundary:** Buyer **locked** funds are held by Fiber's hashlock (neither Carly nor the seller can claim without `S₂`). Settled seller funds are **forwarded at settlement if you set an address, otherwise held until withdrawn** from a throwaway testnet float `[DISCLOSED]`.
-- **Default buyer mode:** First click uses a hosted demo testnet buyer for instant UX; one tap opens the buyer's own browser WASM channel in the background and auto-switches when ready.
-- **Field validation:** `0` real Lagos vendors yet; outside testing so far is 5 Discord testers + 1 unguided friend walkthrough ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
+| Component | Status | How it works today |
+| :--- | :--- | :--- |
+| **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
+| **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready. |
+| **Seller settled funds & L1 payout** | **AUTO-FORWARD OR HOSTED UNTIL WITHDRAWN** | Buyer locked funds are held by Fiber's hashlock. Settled seller funds (minus `0.5%` goods fee, `0%` on deposits) are **forwarded at settlement if you set an address, otherwise held until withdrawn** from a throwaway testnet float `[DISCLOSED]` — live for both `test CKB` (min 61 CKB) and `test TUSD` (xUDT). |
+| **Fiat / Naira conversion & real vendors** | **NONE / NOT LIVE** | Testnet CKB and `test TUSD` have no fiat value; no real Naira bank payout or Lagos vendor yet (`5` Discord testers + `1` friend walkthrough in [`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)). |
 
 ---
 
