@@ -70,13 +70,9 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 ## The problem
 
-My neighbour bought a pair of sneakers from an Instagram page. When they were delivered, they looked very different from what he saw online. He reached out to the vendor and the seller just said nothing could be done and he should manage it.
+My neighbour paid upfront for a pair of sneakers from an Instagram page, and I paid upfront for a T-shirt from an ad. We were scammed — the rider never delivered the goods, and the vendor stopped picking calls. Even when a parcel does arrive, buyers who paid upfront often end up with the wrong item or wrong size and get told nothing can be done.
 
-It happened to me too. I saw an ad for a T-shirt and paid upfront. The seller told me it was my size, but it wasn't. In the end I just gave the T-shirt away because it was useless to me.
-
-Neither of us was scammed in the "seller ran away" way. We paid first, and after that we had no power. The seller already had the money, so there was no reason to help us.
-
-The same lack of buyer power shows up as both plain disputes (wrong item or size) and outright scams where the parcel never arrives and the vendor stops picking calls. Public data shows the same pattern across markets:
+Once you pay first in a DM, you have no power. The same lack of buyer power shows up as both outright non-delivery scams and plain disputes over wrong items. Public data shows the same pattern across markets:
 
 - **US:** Online shopping scams were the #1 social-media scam category in 2025. Over **40%** of victims ordered after a social ad, with **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
 - **UK:** Lloyds Bank claims data shows **68%** of purchase scams started on Meta platforms in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)) and **over 70%** in 2025 ([Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
