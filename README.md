@@ -76,7 +76,7 @@ It happened to me too. I saw an ad for a T-shirt and paid upfront. The seller to
 
 Neither of us was scammed in the "seller ran away" way. We paid first, and after that we had no power. The seller already had the money, so there was no reason to help us.
 
-Public data shows the same pattern across markets:
+The same lack of buyer power shows up as both plain disputes (wrong item or size) and outright scams where the parcel never arrives and the vendor stops picking calls. Public data shows the same pattern across markets:
 
 - **US:** Online shopping scams were the #1 social-media scam category in 2025. Over **40%** of victims ordered after a social ad, with **\$95M+** in reported losses ([FTC](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020)).
 - **UK:** Lloyds Bank claims data shows **68%** of purchase scams started on Meta platforms in 2023 ([Lloyds 2023](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html)) and **over 70%** in 2025 ([Lloyds 2025](https://www.lloydsbankinggroup.com/media/press-releases/2025/lloyds-bank-2025/top-five-purchase-scams-2025.html)).
@@ -87,7 +87,7 @@ Public data shows the same pattern across markets:
 
 ## Who it is for
 
-Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
+Carly is built for Lagos Instagram and WhatsApp vendors who sell goods in the 20,000 to 250,000 naira range using same-day dispatch riders. Nigeria's social commerce market was estimated at about US\$2.05B in 2025 by [PayNXT360](https://www.marketresearch.com/PayNXT360-v4075/Nigeria-Social-Commerce-Intelligence-Future-41108885) (a market-research estimate, not official data), and I am starting with Lagos as the initial case study before expanding to other COD-heavy social-commerce markets. On the buyer side, Phase 1 starts with customers who already hold dollar stablecoins (USDT/USDC) and already pay Lagos gadget vendors in crypto, rather than asking everyday buyers to hold volatile CKB. The IMF's *Stablecoins in Nigeria* page reports about **\$59B** in crypto-asset inflows from July 2023 to June 2024, and about **60%** of sub-Saharan Africa's stablecoin inflows since 2019 ([IMF](https://www.imf.org/en/news/articles/2026/06/16/stablecoins-in-nigeria)).
 
 Today Carly is **CKB Testnet only**. Mainnet is not live, and Phase 1 depends on Fiber mainnet, a liquid mainnet stable asset, and a licensed on/off-ramp partner, **none of which are built**.
 
