@@ -50,7 +50,8 @@ Everything below works logged out on the live CKB Testnet deployment.
 
 | What to try | Link or command | Time |
 | :--- | :--- | :---: |
-| Buyer path: lock a test slip and get a QR + tear-off stub | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
+| Buyer path: lock a test slip and get a QR + delivery code | [Open live app ↗](https://carly-five.vercel.app) → **Try a test order** | 10 s |
+| Stablecoin path (`test TUSD` xUDT): create, lock & settle or cancel | [Create a link ↗](https://carly-five.vercel.app/#/create) → select **test TUSD (xUDT)** | 20 s |
 | Seller local check + wrong-code proof on Fiber (`Hash mismatch`) | Open **Seller view →** → enter fake code or **Judge proof** | 15 s |
 | Public `/verify` tamper test: break the SHA-256 chain & L1 anchor | [Open /verify ↗](https://carly-five.vercel.app/#/verify) → **Tamper Test** | 15 s |
 | Run with a real local `fnn v0.10.1` node from a fresh checkout | `bash scripts/run-local-fnn.sh --check` | 20 s |
@@ -161,14 +162,14 @@ What still doesn't work, in plain words:
 - There is no Naira conversion or bank cash-out. Testnet CKB has no fiat value, and no real money reaches a bank account.
 - It's testnet only. I haven't run real money through it.
 - A buyer who inspects the parcel and still refuses to give the code can wait for a refund. The deposit covers the rider's costs, but it can't force the buyer to release.
-- Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float.
+- Buyer locked funds are non-custodial. After a sale, the seller's settled balance is hosted on my hub until withdrawn from a testnet float. L1 withdrawal supports native `test CKB` orders only — a seller paid in `test TUSD` cannot yet withdraw it to an external wallet; settled `test TUSD` stays on the hub in this demo.
 - No real Lagos vendor has used Carly yet. Outside testing so far is limited to two unverified Discord testers ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
 
 Live CKB Testnet results (each linked once below):
 
 - **Public hub holds:** **300/300** settled or cancelled ([`railway_public_hub_300.json`](fixtures/railway_public_hub_300.json)).
 - **Capped auto-expiry:** **30/30** unrevealed 1-hop holds auto-refunded under the 400-minute cap ([`one_hop_capped_expire_30.json`](fixtures/pillar3/one_hop_capped_expire_30.json)).
-- **Stablecoin xUDT (`test TUSD`, live on public hub):** **60/60** local holds settled or cancelled ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)), plus **6/6** live public-hub checks passed on `https://carly-five.vercel.app` (`50 test TUSD` lock `581 ms`, wrong-code `422 Hash mismatch`, dispatch `608 ms`, settle `118 ms`, cancel `42 ms`, wrong-asset `400`; [`railway_public_tusd_live.json`](fixtures/railway_public_tusd_live.json)).
+- **Stablecoin xUDT (`test TUSD`):** On local `fnn`, **60/60** holds settled or cancelled ([`m6_tusd_30.json`](fixtures/m6_tusd_30.json)). On the live public Railway Hub (`https://carly-five.vercel.app`), **6/6** end-to-end checks passed: `50 test TUSD` lock (`581 ms`), wrong-code `422 Hash mismatch`, dispatch (`608 ms`), settle (`118 ms`), cancel (`42 ms`), and wrong-asset `400` ([`railway_public_tusd_live.json`](fixtures/railway_public_tusd_live.json)).
 - **Seller withdrawal:** **10/10** attack checks passed, including 20 parallel requests producing 1 tx ([`payout_attack_pass.json`](fixtures/payout_attack_pass.json)). Confirmed live on CKB Testnet to a demo address ([`0x6ce0fc5f…4371235`](https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235)) and to my external JoyID testnet wallet ([`0xf0b2847f…f71e7a85`](https://pudge.explorer.nervos.org/transaction/0xf0b2847ffe30bb04c9a63d8421297d42dfed0b29c394f5e59a005ee1f71e7a85)).
 - **Mobile & throttled checks:** Passed at `360 px` with 4× CPU and 4 Mbps throttling on `https://carly-five.vercel.app`, and on a physical iPhone 14 Pro Max on Safari mobile data.
 
@@ -195,8 +196,8 @@ Live CKB Testnet results (each linked once below):
 | :--- | :--- | :--- |
 | **Escrow lock, local check, wrong-code reject, settle, cancel** | **REAL (CKB Testnet)** | Live `fnn v0.10.1` hold invoices + `@nervosnetwork/fiber-js@0.10.1` WASM. |
 | **Default first-order buyer wallet** | **DEMO FALLBACK (switchable)** | Hosted testnet buyer node for instant clicks; one tap starts the buyer's own browser channel in the background and auto-switches when ready. |
-| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN** | Buyer locked funds are non-custodial. Once settled, the seller's balance sits on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native CKB only, min 61 CKB). |
-| **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB has no fiat value; public app displays `test CKB` (`test TUSD` verified local only). |
+| **Seller settled balance & L1 withdrawal** | **HOSTED UNTIL WITHDRAWN** | Buyer locked funds are non-custodial. Once settled, the seller's balance sits on Carly Hub until withdrawn via L1 CKB transfer from a throwaway testnet float (native `test CKB` only, min 61 CKB). A seller paid in `test TUSD` cannot yet withdraw it to an external L1 wallet — settled `test TUSD` stays on the hub in this demo. |
+| **Fiat / Naira conversion** | **NONE (removed)** | Testnet CKB and `test TUSD` have no fiat value; the public app runs both `test CKB` and `test TUSD` (xUDT) live on the Railway Hub. |
 
 ---
 
