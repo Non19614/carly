@@ -46,10 +46,13 @@ async function main() {
   const buyerInfo = await waitNode(BUYER_RPC, "demo-buyer");
 
   const chs = (await rpc(BUYER_RPC, "list_channels", [{}])).channels || [];
-  const hasCkbChannel = chs.some((c) => c.state?.state_name === "ChannelReady" && !c.funding_udt_type_script && BigInt(c.local_balance || 0) > 0n);
+  const totalCkbCap = chs
+    .filter((c) => c.state?.state_name === "ChannelReady" && !c.funding_udt_type_script)
+    .reduce((s, c) => s + BigInt(c.local_balance || 0) + BigInt(c.remote_balance || 0), 0n);
+  const hasBigCkbChannel = totalCkbCap >= 2000_0000_0000n; // >= 2,000 CKB total capacity
   const hasTusdChannel = chs.some((c) => c.state?.state_name === "ChannelReady" && Boolean(c.funding_udt_type_script));
-  if (hasCkbChannel && hasTusdChannel) {
-    console.log("[bootstrap] Existing ChannelReady CKB + TUSD demo-buyer channels found on /data volume. Done.");
+  if (hasBigCkbChannel && hasTusdChannel) {
+    console.log("[bootstrap] Existing ChannelReady CKB (>=2000 CKB) + TUSD demo-buyer channels found on /data volume. Done.");
     return;
   }
 
@@ -69,17 +72,17 @@ async function main() {
     console.log("[bootstrap] Hub addresses not yet reported; continuing with saved peer connection...");
   }
 
-  if (!hasCkbChannel) {
+  if (!hasBigCkbChannel) {
     for (let attempt = 1; attempt <= 20; attempt++) {
       try {
         const openRes = await rpc(BUYER_RPC, "open_channel", [
-          { pubkey: hubInfo.pubkey, funding_amount: "0xba43b7400", public: false },
+          { pubkey: hubInfo.pubkey, funding_amount: "0x5d21dba000", public: false }, // 4,000 CKB
         ]);
-        console.log("[bootstrap] Opened 500 CKB demo-buyer -> hub channel:", openRes.temporary_channel_id);
+        console.log("[bootstrap] Opened 4,000 CKB demo-buyer -> hub channel:", openRes.temporary_channel_id);
         break;
-      } catch {
+      } catch (err) {
         if (attempt === 1) {
-          console.log("[bootstrap] demo-buyer needs L1 CKB; funding lock args:", buyerInfo.default_funding_lock_script?.args);
+          console.log("[bootstrap] demo-buyer needs L1 CKB for 4,000 CKB channel:", err.message);
         }
         await sleep(15_000);
       }
