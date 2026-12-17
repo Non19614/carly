@@ -7,3 +7,5 @@ feasibility-browser/
 *.log
 *.key
 .env*
+carly/
+.local-fnn/
