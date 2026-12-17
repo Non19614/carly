@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/5_vSMubCDo8"><strong>Demo video (2:00) ↗</strong></a>
+  &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app"><strong>Live app ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app/#/selftest"><strong>Run [SELF-TEST] ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="https://carly-five.vercel.app/#/verify"><strong>Public /verify ↗</strong></a>
-  &nbsp; · &nbsp;
-  <a href="#demo-video"><strong>Demo video (≤ 3 min) ↗</strong></a>
   &nbsp; · &nbsp;
   <a href="#run-it-yourself">Run locally</a>
 </p>
@@ -29,12 +29,12 @@
   <sub>CKB FIBER v0.10.1 &nbsp; / &nbsp; FIBER-JS WASM &nbsp; / &nbsp; HOLD INVOICES &nbsp; / &nbsp; XUDT STABLECOIN &nbsp; / &nbsp; L1 ANCHOR</sub>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/buyer-checkout.png" alt="Carly buyer dispatch slip locked with QR code and 80-bit release stub" width="760">
-</p>
-
 <a id="demo-video"></a>
-> **Demo video (≤ 3 min):** `[VIDEO LINK SLOT — insert final YouTube / Loom URL before submission]` (script in [`docs/SUBMISSION.md`](docs/SUBMISSION.md)).
+<p align="center">
+  <a href="https://youtu.be/5_vSMubCDo8"><img src="docs/video-cover.jpg" width="880" alt="Watch the Carly demo (2:00)" /></a>
+  <br />
+  <sub><a href="https://youtu.be/5_vSMubCDo8">▶ Watch demo (2:00)</a></sub>
+</p>
 
 ---
 
