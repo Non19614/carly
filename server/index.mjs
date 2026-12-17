@@ -37,7 +37,7 @@ const PAYOUT_SALT = process.env.CARLY_PAYOUT_SALT || (fs.existsSync("nodes/payou
 // Fixed upstream CKB testnet RPC + strict allowlist & caps
 const FIXED_CKB_RPC_URL = "https://testnet.ckbapp.dev/";
 const MAX_CKB_RPC_BYTES = 64 * 1024; // 64 KB
-const CKB_RPC_RPM_PER_IP = Number(process.env.CARLY_CKB_RPC_RPM || 80);
+const CKB_RPC_RPM_PER_IP = Number(process.env.CARLY_CKB_RPC_RPM || 600);
 const ALLOWED_CKB_RPC_METHODS = new Set([
   "get_tip",
   "get_indexer_tip",
@@ -596,9 +596,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       const calls = Array.isArray(parsed) ? parsed : [parsed];
-      if (calls.length === 0 || calls.length > 10) {
+      if (calls.length === 0 || calls.length > 25) {
         ds.ckbRpcBlocked += 1;
-        return sendJson(res, 400, { error: "JSON-RPC batch must contain 1..10 calls" });
+        return sendJson(res, 400, { error: "JSON-RPC batch must contain 1..25 calls" });
       }
       for (const call of calls) {
         if (!call || typeof call.method !== "string" || !ALLOWED_CKB_RPC_METHODS.has(call.method)) {
