@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-18T11:36:01.191Z",
-  "base": "http://127.0.0.1:4183",
+  "recordedAt": "2026-12-18T11:37:58.042Z",
+  "base": "https://carly-five.vercel.app",
   "mode": "REAL_CHROME_PUBLIC_TESTNET_API",
   "checks": {
     "uiCreate": true,

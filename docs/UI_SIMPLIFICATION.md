@@ -1,3 +1,5 @@
+> SHIPPED UPDATE: Commit c26e178 is now pushed and deployed to https://carly-five.vercel.app. Vercel deployment dpl_HfNU338Y35CMKbB3YHovXqUeQ2Gf is Ready. The public JS bundle matches the verified local build. Live 375px UI create, demo lock, rider settlement, cancel/refund and axe checks pass. Live measurements confirm 69 buyer words before Lock and 55 create words excluding labels. See fixtures/ui_production_release.json. Earlier rollback decisions below remain historical, and the independent-wallet readiness timeout remains unresolved.
+
 > CURRENT UPDATE: The user subsequently explicitly requested this simplified UI be used in production. The saved candidate has been reapplied without payment-code changes. Fresh local Chrome checks pass UI creation, demo lock, rider settlement, cancellation/refund, NGN fallback and axe. The earlier wallet-readiness timeout remains a known limitation; it is not claimed fixed. Current release status is recorded in fixtures/ui_production_release.json. The previous rollback decision below is retained as history.
 
 > RELEASE DECISION: NOT DEPLOYED. The independent real browser-WASM suite timed out waiting for #btn-pay-wasm after four minutes. In accordance with the user's fail/revert rule, web/main.js and touched existing verification scripts were restored to their pre-pass versions. Screenshots/counts below describe the proposed candidate, not the current working UI or public deployment. The exact candidate is retained in UI_SIMPLIFICATION_CANDIDATE.patch. No cause beyond the observed timeout is asserted. No local node store was reset to force a pass.
@@ -20,10 +22,10 @@ Visible words mean all text rendered by default outside closed Details content, 
 | buyer | 176 | 111 |
 | seller | 108 | 94 |
 | rider | 38 | 42 |
-| orders | 32 | 35 |
+| orders | 32 | 30 |
 | how | 278 | 105 |
 
-Buyer words before Lock: **157 → 69**, target ≤70. Lock bottom: **1157px → 632px**, entirely inside the 667px viewport. Create default words excluding labels: **123 → 55**, target ≤80. Values may vary with live order/count data. The rider gained a visible TEST MODE label and permission summary, intentionally prioritizing required disclosure over a lower count. The seller-list information summary can add a few words while hiding the explanation; it retains one primary create action.
+Buyer words before Lock: **157 → 69**, target ≤70. Lock bottom: **1157px → 632px**, entirely inside the 667px viewport. Create default words excluding labels: **123 → 55**, target ≤80. Values may vary with live order/count data. The rider gained a visible TEST MODE label and permission summary, intentionally prioritizing required disclosure over a lower count. The seller list has one primary create action and keeps its device-local explanation under About this list.
 
 ## What moved
 

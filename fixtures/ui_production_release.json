@@ -1,9 +1,30 @@
 {
   "startedAt": "2026-12-18T11:36:41.949549+00:00",
-  "status": "verification",
+  "status": "verified_live",
   "layoutApplied": true,
-  "deployed": false,
+  "deployed": true,
   "request": "User explicitly requested the simplified local UI be published to production",
   "knownLimitation": "Earlier independent browser-WASM readiness timed out; this layout-only release does not resolve or claim to resolve funding/channel readiness.",
-  "safetyAudit": "fixtures/ui_safety_audit.json"
+  "safetyAudit": "fixtures/ui_safety_audit.json",
+  "checkedAt": "2026-12-18T11:38:04.268Z",
+  "commit": "c26e178",
+  "deploymentId": "dpl_HfNU338Y35CMKbB3YHovXqUeQ2Gf",
+  "productionUrl": "https://carly-five.vercel.app",
+  "liveScripts": [
+    "/assets/index-0iZDHhmV.js"
+  ],
+  "builtScripts": [
+    "/assets/index-0iZDHhmV.js"
+  ],
+  "bundleMatches": true,
+  "verifiedAt": "2026-12-18T11:40:51.347059+00:00",
+  "liveAcceptance": "fixtures/ui_acceptance.json",
+  "liveLayout": "fixtures/ui_after.json",
+  "liveAcceptancePassed": true,
+  "seriousCriticalViolations": 0,
+  "githubCI": {
+    "conclusion": "success",
+    "url": "https://github.com/Non19614/carly/actions/runs/50287284974",
+    "commit": "c26e178"
+  }
 }
