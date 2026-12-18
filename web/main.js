@@ -1354,15 +1354,25 @@ async function renderCreateView() {
                 <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
               </div>
               <div class="field" style="margin-bottom:6px;">
-                <label>Delivery window</label>
-                <select name="deliveryWindowMs">
-                  <option value="${3 * 3600 * 1000}">3 hours · Express</option>
-                  <option value="${12 * 3600 * 1000}" selected>12 hours · Same-Day</option>
-                  <option value="${24 * 3600 * 1000}">24 hours · Next-Day</option>
-                  <option value="${72 * 3600 * 1000}">72 hours · Interstate</option>
-                  <option value="${168 * 3600 * 1000}">7 days</option>
+                <label>Commitment deposit tier</label>
+                <select name="depositRatePct" id="create-deposit-rate">
+                  <option value="" selected>Default: min(dispatch cost, 20%)</option>
+                  <option value="10">10% of order</option>
+                  <option value="20">20% of order</option>
+                  <option value="35">35% of order (higher protection)</option>
+                  <option value="50">50% of order (high-value items)</option>
                 </select>
               </div>
+            </div>
+            <div class="field" style="margin-bottom:6px;">
+              <label>Delivery window</label>
+              <select name="deliveryWindowMs">
+                <option value="${3 * 3600 * 1000}">3 hours · Express</option>
+                <option value="${12 * 3600 * 1000}" selected>12 hours · Same-Day</option>
+                <option value="${24 * 3600 * 1000}">24 hours · Next-Day</option>
+                <option value="${72 * 3600 * 1000}">72 hours · Interstate</option>
+                <option value="${168 * 3600 * 1000}">7 days</option>
+              </select>
             </div>
             <p class="muted" id="deposit-calc-note" style="margin:2px 0 10px;font-size:12px;">
               Dispatch deposit: <strong>2 test CKB</strong> — defaults to min(dispatch cost, 20% of order), refundable until dispatch.
@@ -1389,24 +1399,31 @@ async function renderCreateView() {
 
     const amtInput = document.getElementById("create-amount");
     const costInput = document.getElementById("create-dispatch-cost");
+    const rateInput = document.getElementById("create-deposit-rate");
     const assetInput = document.getElementById("create-asset");
     const calcNote = document.getElementById("deposit-calc-note");
     const calcDeposit = () => {
       const amt = Math.max(0, Number(amtInput?.value || 0));
       const cost = Math.max(0, Number(costInput?.value || 0));
-      const cap = Math.floor(amt * 20) / 100; // hard 20% cap
-      const dep = Math.min(cost, cap);
+      const rateVal = rateInput?.value ? Number(rateInput.value) : null;
+      const dep = rateVal
+        ? +(amt * (rateVal / 100)).toFixed(6)
+        : Math.min(cost, Math.floor(amt * 20) / 100);
       const goods = Math.max(0, +(amt - dep).toFixed(6));
       const fee = +((goods * 0.005)).toFixed(6);
       const net = +(amt - fee).toFixed(6);
       const unit = assetInput?.value === "TUSD" ? "test TUSD" : "test CKB";
+      const ruleText = rateVal
+        ? `${rateVal}% commitment tier, refundable until dispatch`
+        : "min of dispatch cost & 20% default cap, refundable until dispatch";
       if (calcNote) {
-        calcNote.innerHTML = `Dispatch deposit: <strong>${dep} ${unit}</strong> (min of cost &amp; 20% cap, refundable until dispatch).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
+        calcNote.innerHTML = `Dispatch deposit (forfeit if rejected after dispatch): <strong>${dep} ${unit}</strong> (${ruleText}).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
       }
-      return dep;
+      return { dep, rateVal };
     };
     if (amtInput) amtInput.oninput = calcDeposit;
     if (costInput) costInput.oninput = calcDeposit;
+    if (rateInput) rateInput.onchange = calcDeposit;
     if (assetInput) assetInput.onchange = calcDeposit;
     calcDeposit();
 
@@ -1417,7 +1434,7 @@ async function renderCreateView() {
       const submitBtn = e.target.querySelector('button[type="submit"]');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Creating link..."; }
       try {
-        const depositCkb = calcDeposit();
+        const { dep: depositCkb, rateVal: depositRatePct } = calcDeposit();
         let s1Hex = null;
         let depositPaymentHash = null;
         if (depositCkb > 0) {
@@ -1432,6 +1449,7 @@ async function renderCreateView() {
           asset: selectedAsset,
           amountCkb: Number(fd.get("amountCkb")),
           depositCkb,
+          ...(depositRatePct ? { depositRatePct } : {}),
           amountTusd: selectedAsset === "TUSD" ? Number(fd.get("amountCkb")) : null,
           depositTusd: selectedAsset === "TUSD" ? depositCkb : 0,
           depositPaymentHash,
@@ -1671,7 +1689,7 @@ async function renderBuyerView(orderId) {
           ${
             order.depositCkb > 0
               ? `<div class="banner banner-info" id="buyer-deposit-rule" style="margin:0 0 12px;font-size:12.5px;">
-                   <strong>Dispatch deposit: ${depLabel}</strong> — refundable until dispatch; <strong>kept by the seller to cover the rider if the parcel is rejected</strong>. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
+                   <strong>Exact forfeit if rejected after dispatch: ${depLabel}${order.depositRatePct ? ` (${order.depositRatePct}%)` : ""}</strong> — 100% refundable until seller dispatches; kept by the seller to cover dispatch/commitment if the parcel is rejected after dispatch. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
                  </div>`
               : ""
           }
@@ -1815,7 +1833,7 @@ async function renderBuyerView(orderId) {
           ${
             order.depositCkb > 0
               ? `<div class="banner banner-info" id="buyer-deposit-rule" style="margin:0 0 12px;font-size:12.5px;">
-                   <strong>Dispatch deposit: ${depLabel}</strong> — refundable until dispatch; <strong>kept by the seller to cover the rider if the parcel is rejected</strong>. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
+                   <strong>Exact forfeit if rejected after dispatch: ${depLabel}${order.depositRatePct ? ` (${order.depositRatePct}%)` : ""}</strong> — 100% refundable until seller dispatches; kept by the seller to cover dispatch/commitment if the parcel is rejected after dispatch. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
                  </div>`
               : ""
           }
@@ -2605,7 +2623,8 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         localCheckEl.innerHTML = `<div class="banner banner-info" id="payment-verify-pending-banner" style="margin:0 0 10px;"><strong>Code valid — Payment verification pending.</strong> Checking live Fiber payment status... <strong>Do NOT hand over the parcel yet.</strong></div>`;
       }
       try {
-        const live = await api("POST", `/api/orders/${order.id}/verify-handover`, { deliveryCode: val });
+        // Send ONLY boolean codeMatchedLocally (NEVER S2) so Invariant 7 holds strictly pre-settle
+        const live = await api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: true });
         if (seq !== verifySeq) return { matched, empty: false, payable: false };
         lastLiveVerification = live;
         if (live.order) Object.assign(order, live.order);
@@ -2648,6 +2667,10 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           ? { matched: true, empty: false, payable: lastLiveVerification.payable }
           : await verifyCodeAndLivePayment(val);
         if (!check.matched) {
+          if (!check.empty) {
+            // Log neutral HANDOVER_ATTEMPT (codeValid: false, ZERO secret material) on wrong-code submit
+            api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: false }).catch(() => {});
+          }
           showSellerToast(
             "banner-danger",
             check.empty
@@ -2948,6 +2971,75 @@ async function verifyPayoutsOnCkb(events) {
   return results;
 }
 
+function computeSellerAggregatesBrowser(events = []) {
+  const orderSeller = new Map();
+  const orderState = new Map();
+  for (const ev of events || []) {
+    if (!ev || !ev.orderId) continue;
+    if (ev.type === "ORDER_CREATED" && ev.sellerHandle) {
+      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
+    } else if (ev.sellerHandle && !orderSeller.has(ev.orderId)) {
+      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
+    }
+    const st = orderState.get(ev.orderId) || { settled: false, cancelled: false, expired: false, hasHandoverAttempt: false };
+    if (ev.type === "GOODS_HOLD_SETTLED") st.settled = true;
+    else if (ev.type === "GOODS_HOLD_CANCELLED" || ev.type === "ORDER_CANCELLED") st.cancelled = true;
+    else if (ev.type === "GOODS_HOLD_EXPIRED_UNREVEALED") st.expired = true;
+    else if (ev.type === "HANDOVER_ATTEMPT") st.hasHandoverAttempt = true;
+    orderState.set(ev.orderId, st);
+  }
+  const bySeller = new Map();
+  for (const [orderId, st] of orderState.entries()) {
+    const seller = orderSeller.get(orderId);
+    if (!seller) continue;
+    const agg = bySeller.get(seller) || { sellerHandle: seller, settled: 0, cancelledOrExpired: 0, expiredAfterHandoverAttempt: 0 };
+    if (st.settled) agg.settled += 1;
+    else if (st.expired) {
+      agg.cancelledOrExpired += 1;
+      if (st.hasHandoverAttempt) agg.expiredAfterHandoverAttempt += 1;
+    } else if (st.cancelled) {
+      agg.cancelledOrExpired += 1;
+    }
+    bySeller.set(seller, agg);
+  }
+  return [...bySeller.values()].sort((a, b) => (b.settled + b.cancelledOrExpired) - (a.settled + a.cancelledOrExpired));
+}
+
+function renderSellerAggregatesCard(events = []) {
+  const rows = computeSellerAggregatesBrowser(events);
+  return `
+    <div class="card" id="seller-aggregates-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h2 style="margin:0;">Per-Seller Public Record</h2>
+        <span class="pill pill-neutral">NO BUYER IDENTITY SHOWN</span>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:13px;">
+        Aggregated directly in your browser from the hash-chained log. Counts neutral outcomes only (no fault labels, no buyer identity).
+      </p>
+      ${
+        rows.length === 0
+          ? `<p class="muted">No completed or closed seller orders logged yet.</p>`
+          : `<div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Seller</th><th>Settled</th><th>Cancelled / Expired</th><th>Expired after handover attempt</th></tr>
+                </thead>
+                <tbody>
+                  ${rows.map((r) => `
+                    <tr>
+                      <td><strong>${r.sellerHandle}</strong></td>
+                      <td class="mono">${r.settled}</td>
+                      <td class="mono">${r.cancelledOrExpired}</td>
+                      <td class="mono">${r.expiredAfterHandoverAttempt}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </div>
+  `;
+}
+
 async function renderVerifyView() {
   const [stats, log] = await Promise.all([
     api("GET", "/api/stats"),
@@ -3011,6 +3103,8 @@ async function renderVerifyView() {
         </div>
       </div>
       ${stats.hubVolumeUsage ? `<div class="card"><div class="kv"><span>Hub Volume (/data) — Alert Threshold 70%</span><span><code>${stats.hubVolumeUsage.usedMB} MB / ${stats.hubVolumeUsage.totalMB} MB</code> (${stats.hubVolumeUsage.usedPct ?? "—"}%) ${stats.hubVolumeAlert?.triggered ? '<span class="pill pill-danger">VOLUME ALERT >=70%</span>' : '<span class="pill pill-ok">OK</span>'}</span></div></div>` : ""}
+
+      ${renderSellerAggregatesCard(events)}
 
       <div class="card">
         <h2>Hash-Chained Protocol Event Log (${events.length} total)</h2>

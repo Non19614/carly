@@ -329,3 +329,57 @@ export function buildFinancialReconciliation({
     anomalies,
   };
 }
+
+/**
+ * Computes privacy-safe per-seller aggregates directly from the public hash-chained event log.
+ * Never outputs buyer identity, tokens, or secrets.
+ */
+export function computeSellerVerifyAggregates(events = []) {
+  const orderSeller = new Map();
+  const orderState = new Map(); // orderId -> { settled, cancelled, expired, hasHandoverAttempt }
+
+  for (const ev of events || []) {
+    if (!ev || !ev.orderId) continue;
+    if (ev.type === "ORDER_CREATED" && ev.sellerHandle) {
+      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
+    } else if (ev.sellerHandle && !orderSeller.has(ev.orderId)) {
+      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
+    }
+    const st = orderState.get(ev.orderId) || {
+      settled: false,
+      cancelled: false,
+      expired: false,
+      hasHandoverAttempt: false,
+    };
+    if (ev.type === "GOODS_HOLD_SETTLED") st.settled = true;
+    else if (ev.type === "GOODS_HOLD_CANCELLED" || ev.type === "ORDER_CANCELLED") st.cancelled = true;
+    else if (ev.type === "GOODS_HOLD_EXPIRED_UNREVEALED") st.expired = true;
+    else if (ev.type === "HANDOVER_ATTEMPT") st.hasHandoverAttempt = true;
+    orderState.set(ev.orderId, st);
+  }
+
+  const bySeller = new Map();
+  for (const [orderId, st] of orderState.entries()) {
+    const seller = orderSeller.get(orderId);
+    if (!seller) continue;
+    const agg = bySeller.get(seller) || {
+      sellerHandle: seller,
+      settled: 0,
+      cancelledOrExpired: 0,
+      expiredAfterHandoverAttempt: 0,
+    };
+    if (st.settled) {
+      agg.settled += 1;
+    } else if (st.expired) {
+      agg.cancelledOrExpired += 1;
+      if (st.hasHandoverAttempt) agg.expiredAfterHandoverAttempt += 1;
+    } else if (st.cancelled) {
+      agg.cancelledOrExpired += 1;
+    }
+    bySeller.set(seller, agg);
+  }
+
+  return [...bySeller.values()].sort(
+    (a, b) => b.settled + b.cancelledOrExpired - (a.settled + a.cancelledOrExpired)
+  );
+}

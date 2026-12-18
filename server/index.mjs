@@ -1152,8 +1152,11 @@ const server = http.createServer(async (req, res) => {
     const verifyHandoverMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/verify-handover$/);
     if (req.method === "POST" && verifyHandoverMatch) {
       const body = await readJsonBody(req);
-      const code = body.deliveryCode ?? body.preimageHex;
-      const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], code);
+      const arg =
+        typeof body.codeMatchedLocally === "boolean"
+          ? { codeMatchedLocally: body.codeMatchedLocally }
+          : (body.deliveryCode ?? body.preimageHex);
+      const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], arg);
       return sendJson(res, 200, result);
     }
 

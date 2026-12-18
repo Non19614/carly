@@ -30,6 +30,11 @@ export function parseDecimalToBaseUnits(value, decimals) {
   return BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(paddedFrac || "0");
 }
 
+// Seller-selectable commitment deposit tiers (% of order total).
+// Default remains min(dispatch cost, 20% of order); any explicit depositRatePct must be in this set.
+export const ALLOWED_DEPOSIT_RATES = Object.freeze([10, 20, 35, 50]);
+export const DEFAULT_DEPOSIT_CAP_PCT = 20;
+
 // Live Carly platform fee: 0.5% (50 bps) on settled goods hold only.
 // 0% on cancelled/expired orders and 0% on dispatch deposits.
 export const PLATFORM_FEE_BPS = 50;
