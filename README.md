@@ -164,25 +164,10 @@ Outside testing so far: **2 Ikeja, Lagos gadget vendors** (BurnaGadget & Gizmo S
 
 ## Run it yourself
 
-### Judge walkthrough with the demo wallet
-
-Run the local UI against Carly’s hosted CKB testnet API. This requires internet access and an available hosted demo wallet. You can skip passkey setup and local node funding.
-
 ```bash
 git clone https://github.com/Non19614/carly.git
 cd carly
 npm ci
-npm run build
-node scripts/ui-preview.mjs
-```
-
-Open [Create a link](http://127.0.0.1:4183/#/create), create a fresh order, then open the buyer slip and select **Lock** with the demo wallet. Return to the private seller view in the same browser to try **Create rider link** or **Test wrong code**. Orders created on a separate local backend only exist there.
-
-### Independent local node and checks
-
-After cloning and running `npm ci`, use the commands below to test your own node. A single node without a configured demo buyer opens passkey setup at checkout. If funding stalls, use the walkthrough above for the seller demo.
-
-```bash
 npm run lint
 npm test
 npm run build
