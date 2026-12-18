@@ -9,7 +9,7 @@
     "start": "node server/index.mjs",
     "test:invariants": "node --test scripts/ci-invariants.mjs",
     "test:safety": "node --test scripts/phase1-financial-safety.test.mjs",
-    "test": "node --test scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs scripts/phase2-lifecycle.test.mjs scripts/phase5-webhooks.test.mjs"
+    "test": "node --test scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs scripts/phase2-lifecycle.test.mjs scripts/phase5-webhooks.test.mjs scripts/seller-key.test.mjs scripts/webhook-outbox.test.mjs scripts/persistence-crash.test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -24,7 +24,11 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "axe-core": "^4.14.1",
     "eslint": "^10.17.0"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }

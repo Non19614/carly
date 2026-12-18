@@ -239,8 +239,22 @@ export class PayoutService {
             }
           } catch {}
         }
-        rec.status = "FAILED";
-        rec.error = "Interrupted before broadcast completed; safe to retry.";
+        if (rec.txHash && rec.signedTransactionHex) {
+          try {
+            const signed = ccc.Transaction.fromBytes(ccc.bytesFrom(rec.signedTransactionHex));
+            if (signed.hash() !== rec.txHash) throw new Error("Persisted payout transaction hash mismatch");
+            await this.client.sendTransaction(signed);
+            rec.status = "SENT";
+            rec.error = null;
+          } catch {
+            rec.error = "Broadcast outcome pending. Retry reconciliation with the same signed transaction.";
+          }
+        } else if (rec.preparationVersion === 2) {
+          rec.status = "FAILED";
+          rec.error = "Interrupted before broadcast completed; no prepared transaction exists.";
+        } else {
+          rec.error = "Legacy interrupted payout has an unknown broadcast outcome. Operator reconciliation required before retry.";
+        }
         rec.updatedAt = new Date().toISOString();
         this._save();
       }
@@ -465,6 +479,7 @@ export class PayoutService {
       orderId: order.id,
       asset,
       status: "REQUESTED",
+      preparationVersion: 2,
       settledTotalShannons: settledTotalShannons.toString(),
       platformFeeBps: PLATFORM_FEE_BPS,
       platformFeeShannons: platformFeeShannons.toString(),
@@ -538,7 +553,12 @@ export class PayoutService {
         await tx.completeFeeBy(signer, PAYOUT_FEE_RATE);
       }
 
-      const txHash = await signer.sendTransaction(tx);
+      const signed = await signer.signTransaction(tx);
+      rec.txHash = signed.hash();
+      rec.signedTransactionHex = ccc.hexFrom(signed.toBytes());
+      this._save();
+      this.onEvent("PAYOUT_PREPARED", { orderId: order.id, txHash: rec.txHash });
+      const txHash = await this.client.sendTransaction(signed);
       rec.status = "SENT";
       rec.txHash = txHash;
       rec.updatedAt = new Date().toISOString();
@@ -556,7 +576,7 @@ export class PayoutService {
       this._pollConfirmation(order.id, txHash).catch(() => {});
       return rec;
     } catch (err) {
-      rec.status = "FAILED";
+      rec.status = rec.signedTransactionHex ? "REQUESTED" : "FAILED";
       rec.error = err.code === "PAYOUT_FLOAT_EMPTY"
         ? err.message
         : `Payout broadcast failed (retryable): ${err.message}`;

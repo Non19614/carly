@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+import { WebhookOutbox } from "../packages/escrow-core/webhook-outbox.mjs";
 /**
  * Carly API Server — Hardened for Public VPS Deployment (fnn v0.10.1 Hub-Hosted Seller)
  *
@@ -452,6 +452,10 @@ async function recordHealthCheck() {
 
 recordHealthCheck().catch(() => {});
 setInterval(() => recordHealthCheck().catch(() => {}), 60_000).unref();
+
+// Operator-configured merchant destination. No public endpoint accepts arbitrary webhook URLs.
+const webhookOutbox = new WebhookOutbox({ service: escrowService, url: process.env.CARLY_WEBHOOK_URL, secret: process.env.CARLY_WEBHOOK_SECRET });
+setInterval(() => webhookOutbox.flush().catch(() => {}), 1000).unref();
 
 // P2.1: Background expiry/reconciliation sweeper (60s, unref'd + startup sweep after 5s)
 setTimeout(() => escrowService.sweepExpiredOrders().catch(() => {}), 5_000).unref();
@@ -1101,7 +1105,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && sellerProfileMatch) {
       const sellerId = sellerProfileMatch[1];
       const orders = escrowService.listOrdersBySellerId(sellerId);
-      const events = escrowService.getEvents();
+      const events = escrowService.events;
       const { computeSellerAggregates } = await import("../packages/escrow-core/shared.mjs");
       const allAgg = computeSellerAggregates(events);
       const aggregate = allAgg.find((a) => a.sellerId === sellerId) || {
@@ -1122,6 +1126,9 @@ const server = http.createServer(async (req, res) => {
         aggregate,
         orders: orders.map((o) => ({
           ...o,
+          receiptEventSeq: events.filter((event) => event.orderId === o.id).at(-1)?.seq || null,
+          receiptEventHash: events.filter((event) => event.orderId === o.id).at(-1)?.entryHash || null,
+          receiptAnchor: escrowService.latestAnchor && escrowService.latestAnchor.anchoredSeq >= (events.filter((event) => event.orderId === o.id).at(-1)?.seq || Infinity) ? escrowService.latestAnchor : null,
           payout: payoutService.getPayoutForOrder(o.id),
         })),
       });
@@ -1258,10 +1265,10 @@ const server = http.createServer(async (req, res) => {
         authorizedRole = "rider";
         tokenKey = `rider:${riderTok.slice(0, 16)}`;
       }
-      const arg =
-        typeof body.codeMatchedLocally === "boolean"
-          ? { codeMatchedLocally: body.codeMatchedLocally }
-          : (body.deliveryCode ?? body.preimageHex);
+      if (body.deliveryCode !== undefined || body.preimageHex !== undefined || body.preimage !== undefined) {
+        return sendJson(res, 400, { code: "SECURITY_VIOLATION", error: "Check the delivery code on your device. Send it only when confirming payment." });
+      }
+      const arg = { codeMatchedLocally: body.codeMatchedLocally === true };
       const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], arg, {
         authorizedRole,
         tokenKey,

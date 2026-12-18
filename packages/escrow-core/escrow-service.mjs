@@ -1,3 +1,4 @@
+import { canonicalSellerCreate } from "./shared.mjs";
 /**
  * Carly Escrow Core — Pure Domain State Machine + Append-Only Hash-Chained Event Log (M4 + M7)
  *
@@ -63,13 +64,25 @@ export class EscrowService {
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.ordersFile = path.join(this.dataDir, "orders.json");
     this.eventsFile = path.join(this.dataDir, "events.json");
+    this.stateFile = path.join(this.dataDir, "state.json");
     this.anchorFile = path.join(this.dataDir, "anchor.json");
     this.testersFile = path.join(this.dataDir, "outside-testers.json");
-    this.orders = this._loadJson(this.ordersFile, {});
-    this.events = this._loadJson(this.eventsFile, []);
+    // The snapshot is authoritative. Legacy files remain readable projections.
+    // Fail closed on corruption rather than silently replacing financial state.
+    const hasState = fs.existsSync(this.stateFile);
+    const state = hasState
+      ? JSON.parse(fs.readFileSync(this.stateFile, "utf8")) : null;
+    if (hasState && (!state || state.version !== 1 || !state.orders || Array.isArray(state.orders)
+      || typeof state.orders !== "object" || !Array.isArray(state.events))) {
+      throw new Error("Invalid escrow state snapshot");
+    }
+    this.orders = state ? state.orders : this._loadJson(this.ordersFile, {});
+    this.events = state ? state.events : this._loadJson(this.eventsFile, []);
     this.latestAnchor = this._loadJson(this.anchorFile, null);
     this.testerSessions = this._loadJson(this.testersFile, {});
+    this.cancelInFlight = new Map();
     this.settleInFlight = new Map(); // orderId -> { preimageHex, promise }
+    this._syncInFlight = new Map();
     this._syncCache = new Map(); // orderId -> { ts, result }
     this._handoverTokenRate = new Map(); // tokenKey -> number[] timestamps
     this.usedDepositHashes = new Set(
@@ -90,11 +103,18 @@ export class EscrowService {
 
   _writeJsonAtomic(filePath, data) {
     const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    const fd = fs.openSync(tmp, "wx", 0o600);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(data, null, 2));
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, filePath);
+    const directory = fs.openSync(path.dirname(filePath), "r");
+    try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
   }
 
   _persist() {
+    this._writeJsonAtomic(this.stateFile, { version: 1, orders: this.orders, events: this.events });
     this._writeJsonAtomic(this.ordersFile, this.orders);
     this._writeJsonAtomic(this.eventsFile, this.events);
   }
@@ -156,6 +176,7 @@ export class EscrowService {
     payoutAddress = null,
     sellerPubkeySpkiB64 = null,
     sellerSignatureB64 = null,
+    sellerSignatureVersion = 1,
     sellerSignedAt = null,
     derivationVersion = 2,
     deliveryWindowMs = DEFAULT_FINAL_EXPIRY_DELTA_MS,
@@ -192,7 +213,7 @@ export class EscrowService {
     // P1.3: Verify cryptographic seller identity (ECDSA P-256) against canonical order fields; reject forged/tampered with 401
     let verifiedSellerId = null;
     if (sellerPubkeySpkiB64 || sellerSignatureB64 || sellerSignedAt) {
-      const canonicalPayloadStr = JSON.stringify({
+      const canonicalPayloadStr = sellerSignatureVersion === 2 ? canonicalSellerCreate({ sellerHandle, itemName, asset, amountCkb, amountTusd, depositCkb, depositTusd, dispatchCost, depositRatePct, depositPaymentHash, payoutAddress, deliveryWindowMs, checkoutExpirySecs, derivationVersion, kind, sellerSignedAt }) : JSON.stringify({
         sellerHandle: String(sellerHandle || "").trim(),
         itemName: String(itemName || "").trim(),
         asset: normAsset,
@@ -205,6 +226,7 @@ export class EscrowService {
         !sellerPubkeySpkiB64 ||
         !sellerSignatureB64 ||
         !sellerSignedAt ||
+        (sellerSignatureVersion === 2 && (!Number.isFinite(Date.parse(sellerSignedAt)) || Math.abs(Date.now() - Date.parse(sellerSignedAt)) > 300000)) ||
         !verifySellerSignature({
           spkiB64: sellerPubkeySpkiB64,
           payloadStr: canonicalPayloadStr,
@@ -538,6 +560,12 @@ export class EscrowService {
       if (cached && Date.now() - cached.ts < SYNC_CACHE_TTL_MS) {
         return cached.result;
       }
+      const active = this._syncInFlight.get(orderId);
+      if (active) return active;
+      const promise = this.syncOrder(orderId, { useCache: false });
+      this._syncInFlight.set(orderId, promise);
+      try { return await promise; }
+      finally { this._syncInFlight.delete(orderId); }
     }
 
     const map = {
@@ -567,6 +595,8 @@ export class EscrowService {
         order.updatedAt = new Date().toISOString();
         changed = true;
         if (nextStatus === "LOCKED") {
+          order.lockedAt ||= order.updatedAt;
+          order.buyerMode ||= "EXTERNAL_FIBER";
           this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
             paymentHash: order.paymentHash,
             fiberStatus,
@@ -582,6 +612,7 @@ export class EscrowService {
           order.platformFeeBps = 0;
           order.platformFeeShannons = "0";
           order.platformFeeDisplay = 0;
+          this._appendEvent("GOODS_HOLD_CANCELLED", order.id, { paymentHash: order.paymentHash, recoveredViaSync: true });
         }
       }
     }
@@ -710,6 +741,8 @@ export class EscrowService {
         order.metrics.lockMs = Date.now() - t0;
         order.status = "LOCKED";
         order.updatedAt = new Date().toISOString();
+        order.lockedAt ||= order.updatedAt;
+        order.buyerMode = "DEMO_HOSTED_BUYER_FALLBACK";
         this._appendEvent("GOODS_HOLD_LOCKED", order.id, {
           paymentHash: order.paymentHash,
           lockMs: order.metrics.lockMs,
@@ -857,7 +890,7 @@ export class EscrowService {
       };
     }
 
-    let codeValid = false;
+    let codeValid;
     if (codeOrOptions && typeof codeOrOptions === "object" && typeof codeOrOptions.codeMatchedLocally === "boolean") {
       codeValid = codeOrOptions.codeMatchedLocally;
     } else {
@@ -1048,6 +1081,22 @@ export class EscrowService {
    */
   async cancelOrder(orderId, { preDispatchOnly = false, initiatedBy = "seller" } = {}) {
     const order = this.getOrder(orderId);
+    if (["CANCELLED", "EXPIRED"].includes(order.status)) return this.sanitizeOrder(order);
+    if (preDispatchOnly && order.depositStatus === "SETTLED") {
+      const error = new Error("Dispatch already confirmed; only the seller can cancel now.");
+      error.statusCode = 409;
+      throw error;
+    }
+    const active = this.cancelInFlight.get(orderId);
+    if (active) return active;
+    const work = this._cancelOrderWork(orderId, { preDispatchOnly, initiatedBy });
+    this.cancelInFlight.set(orderId, work);
+    try { return await work; }
+    finally { this.cancelInFlight.delete(orderId); }
+  }
+
+  async _cancelOrderWork(orderId, { preDispatchOnly, initiatedBy }) {
+    const order = this.getOrder(orderId);
     if (!order.paymentHash) {
       throw new Error("Order has no hold invoice to cancel");
     }
@@ -1069,10 +1118,24 @@ export class EscrowService {
       } catch {}
     }
 
-    await this.sellerFiber.cancelInvoice(order.paymentHash);
+    if (preDispatchOnly && order.depositPaymentHash) {
+      await this.syncOrder(orderId, { useCache: false });
+      if (order.depositStatus === "SETTLED") {
+        const error = new Error("Dispatch already confirmed; the dispatch deposit belongs to the seller.");
+        error.statusCode = 409;
+        throw error;
+      }
+    }
+    try { await this.sellerFiber.cancelInvoice(order.paymentHash); }
+    catch (error) {
+      await this.syncOrder(orderId, { useCache: false }).catch(() => {});
+      if (order.status === "CANCELLED") return this.sanitizeOrder(order);
+      throw error;
+    }
     for (let i = 0; i < 60; i++) {
       const inv = await this.sellerFiber.getInvoice(order.paymentHash);
       if (inv.status === "Cancelled") {
+        if (order.status === "CANCELLED") return this.sanitizeOrder(order);
         this._syncCache.delete(orderId);
         order.metrics.cancelMs = Date.now() - t0;
         order.status = "CANCELLED";
@@ -1241,9 +1304,11 @@ export class EscrowService {
    */
   async sweepExpiredOrders({ nowMs = Date.now() } = {}) {
     const candidates = Object.values(this.orders).filter((o) => {
-      if (o.status !== "LOCKED" && o.status !== "INVOICE_OPEN") return false;
+      const pendingDeposit = o.depositPaymentHash && ["LOCKED", "INVOICE_OPEN"].includes(o.depositStatus);
+      if (o.status !== "LOCKED" && o.status !== "INVOICE_OPEN" && !(["CANCELLED", "EXPIRED"].includes(o.status) && pendingDeposit)) return false;
       if (!o.paymentHash) return false;
-      const baseMs = Date.parse(o.lockedAt || o.updatedAt || o.createdAt || 0);
+      const lockEvent = this.events.find((event) => event.orderId === o.id && event.type === "GOODS_HOLD_LOCKED");
+      const baseMs = Date.parse(o.lockedAt || lockEvent?.timestamp || o.createdAt || 0);
       if (!Number.isFinite(baseMs) || baseMs <= 0) return false;
       if (o.status === "INVOICE_OPEN") {
         const expMs = baseMs + Number(o.checkoutExpirySecs || 3600) * 1000 + 60_000;
@@ -1264,31 +1329,35 @@ export class EscrowService {
     for (const o of candidates) {
       const prevStatus = o.status;
       try {
-        const synced = await this.syncOrder(o.id, { useCache: false });
+        let synced = await this.syncOrder(o.id, { useCache: false });
+        // Some legacy fnn holds remain Received beyond Carly's published maximum window.
+        // Persist refund intent, cancel only unsettled invoices, then reconcile node truth.
+        if (["LOCKED", "INVOICE_OPEN"].includes(synced.status)) {
+          o.expiryRefundRequestedAt ||= new Date(nowMs).toISOString();
+          this._persist();
+          try { await this.cancelOrder(o.id, { initiatedBy: "expiry" }); }
+          catch (error) {
+            synced = await this.syncOrder(o.id, { useCache: false });
+            if (["LOCKED", "INVOICE_OPEN"].includes(synced.status)) throw error;
+          }
+          synced = await this.syncOrder(o.id, { useCache: false });
+        }
+        if (["CANCELLED", "EXPIRED"].includes(synced.status) && o.depositPaymentHash && ["LOCKED", "INVOICE_OPEN"].includes(o.depositStatus)) {
+          try { await this.sellerFiber.cancelInvoice(o.depositPaymentHash); }
+          catch (error) {
+            const deposit = await this.sellerFiber.getInvoice(o.depositPaymentHash);
+            if (!["Paid", "Cancelled", "Expired"].includes(deposit.status)) throw error;
+          }
+          synced = await this.syncOrder(o.id, { useCache: false });
+        }
         if (synced.status !== prevStatus) {
           summary.transitioned += 1;
           summary.details.push({ orderId: o.id, from: prevStatus, to: synced.status });
         }
-      } catch (err) {
-        // If fnn has pruned a very old expired invoice ("Invoice not found") well past expiry, mark EXPIRED safely
-        const msg = String(err?.rpcMessage || err?.message || "");
-        if (/invoice not found/i.test(msg)) {
-          o.status = "EXPIRED";
-          o.platformFeeBps = 0;
-          o.platformFeeShannons = "0";
-          o.platformFeeDisplay = 0;
-          o.updatedAt = new Date(nowMs).toISOString();
-          this._syncCache.delete(o.id);
-          this._appendEvent("GOODS_HOLD_EXPIRED_UNREVEALED", o.id, {
-            paymentHash: o.paymentHash,
-            sweeper: true,
-            note: "Invoice pruned on fnn past expiry window",
-          });
-          summary.transitioned += 1;
-          summary.details.push({ orderId: o.id, from: prevStatus, to: "EXPIRED", pruned: true });
-        } else {
-          summary.errors += 1;
-        }
+      } catch (_err) {
+        // A missing invoice does not prove cancellation or refund. Preserve the
+        // last known financial state and surface reconciliation failure.
+        summary.errors += 1;
       }
     }
     return summary;
@@ -1309,6 +1378,12 @@ export class EscrowService {
       return {
         totalOrders: list.length,
         locked: list.filter((o) => o.status === "LOCKED").length,
+        staleLockedCount: list.filter((o) => {
+          if (o.status !== "LOCKED") return false;
+          const lockEvent = this.events.find((event) => event.orderId === o.id && event.type === "GOODS_HOLD_LOCKED");
+          const lockedMs = Date.parse(o.lockedAt || lockEvent?.timestamp || o.createdAt);
+          return Number.isFinite(lockedMs) && Date.now() > lockedMs + Number(o.deliveryWindowMs) + FNN_RANDOM_EXPIRY_RESERVE_MS;
+        }).length,
         settled: list.filter((o) => o.status === "SETTLED").length,
         cancelled: list.filter((o) => o.status === "CANCELLED").length,
         expired: list.filter((o) => o.status === "EXPIRED").length,

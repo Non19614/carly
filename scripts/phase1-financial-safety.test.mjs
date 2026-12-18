@@ -660,7 +660,7 @@ test("1.9 Auto-forward empty float fallback: settlement stays SETTLED and reconc
   assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
 });
 
-test("1.10 Auto-forward restart recovery: interrupted REQUESTED payout transitions to FAILED without double-broadcast", async () => {
+test("1.10 Auto-forward restart recovery: legacy ambiguous payout stays reserved without double-broadcast", async () => {
   const dir = makeTmpDir();
   const fiber = new StubFiberNode();
   const svc1 = new EscrowService({ sellerFiber: fiber, dataDir: dir });
@@ -693,13 +693,13 @@ test("1.10 Auto-forward restart recovery: interrupted REQUESTED payout transitio
   const p2 = new PayoutService({ dataDir: dir, payoutKeyHex: "", payoutSalt: "test-salt", demoAddress: VALID_TESTNET_ADDR_A });
   await p2.reconcilePendingPayouts();
   const recovered = p2.getPayoutForOrder(ord.orderId);
-  assert.equal(recovered.status, "FAILED");
-  assert.match(recovered.error, /Interrupted before broadcast/);
+  assert.equal(recovered.status, "REQUESTED");
+  assert.match(recovered.error, /unknown broadcast outcome/);
 
   // Reconciliation stays clean with 0 anomalies and full liability preserved for manual retry
   const recon = buildFinancialReconciliation({ orders: svc1.orders, payouts: p2.payouts });
   assert.equal(recon.anomalies.length, 0);
-  assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
+  assert.equal(recon.assets.CKB.display.withdrawalsPending, 99.5);
 });
 
 test("P1.1 Deposit bounded by dispatch cost: 35%/50% and deposit > dispatchCost rejected, forfeit matches hold", async () => {

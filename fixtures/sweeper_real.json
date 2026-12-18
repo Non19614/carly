@@ -1,0 +1,207 @@
+{
+  "recordedAt": "2026-12-18T02:27:04.216Z",
+  "mode": "REAL_LOCAL_FNN_WITH_COPIED_LEGACY_ORDERS",
+  "opensOrderInBrowser": false,
+  "createsNewPayment": false,
+  "cancelsOverdueTestnetHolds": true,
+  "transitions": [
+    {
+      "orderId": "ord_a1309cbe0525",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_7c4b9e5b9dce",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_75d9be5c2c96",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_320a72830e7183cbb1a19d51f2019937",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 43200000
+    },
+    {
+      "orderId": "ord_96b36b0b3fd1fee7b8432fe4b73e7595",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_11538fd04aca52c3be55a47251b06ed1",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_9b24c6428a3c040acf5e16275e3edc5e",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_a11e791b241fe4d232a65004200465b1",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_0551bb4306b4dfd8dc2c745c312d1425",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_8aba533e040d3b3b4f0c7106766539c5",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_aed13e10b94c9f908b1d401590a606a4",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_711d3bc3e326f94810ecbb7fcf9468d4",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_4f038c1f2b45d7ae6673ce26ee8ae3ad",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_dd43acc1efbf38086c2cd9572f8a794b",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_101192b3609ae7a1cd82bc20aba03afb",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_76f618faffec0e30d5a36ec3f4225e8b",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_0d9e1fe486a8748044f0f87de7e75ff2",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_e86d4d509c9a8751ceedbb6422a8181b",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_5ec4375fe09abe8351c1c82a0c16c6b5",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_7423a4c6612d6b40c191138810a74d2c",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 10800000
+    },
+    {
+      "orderId": "ord_7a57bdb777e62658c5f216514faad75b",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_8b91e9eea38c43ed2d42e7bff9485ab8",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_d735af8fb15c810ccbd2b3bbf982b5c7",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_3d39d6594d1086c261ad04a2f6e0ec41",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_bdced8190e74cd2a488aa44f9112dba2",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_484a92730b53a1d02a38720cfe35f243",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_dc72a4d3a8d282645199d62db14b4dca",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    },
+    {
+      "orderId": "ord_f8d8da6636d99d5b19a2dc2362b83430",
+      "from": "LOCKED",
+      "to": "CANCELLED",
+      "fiberInvoiceStatus": "Cancelled",
+      "deliveryWindowMs": 14400000
+    }
+  ],
+  "pass": true,
+  "restartAddsNoDuplicateEvents": true
+}

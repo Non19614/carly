@@ -200,3 +200,35 @@ export function formatIllustrativeNgn(tusdAmount, fx) {
     text: `~NGN ${formattedNgn} (illustrative; 1 TUSD = NGN ${formattedRate} from ${source} at ${timeStr}; testnet, no real money)`,
   };
 }
+
+// Escape untrusted text for HTML text and quoted attributes. Keep protocol data raw.
+export function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+}
+
+export function csvCell(value) {
+  const text = String(value ?? "");
+  const safe = /^[=+@\-\t\r\n]/.test(text) ? "'" + text : text;
+  return '"' + safe.replace(/"/g, '""') + '"';
+}
+
+export function canonicalSellerCreate(fields) {
+  const asset = String(fields.asset || "CKB").toUpperCase();
+  return JSON.stringify({
+    version: 2,
+    sellerHandle: String(fields.sellerHandle || "").trim(),
+    itemName: String(fields.itemName || "").trim(),
+    asset,
+    amount: Number(asset === "TUSD" ? fields.amountTusd ?? fields.amountCkb : fields.amountCkb),
+    dispatchCost: fields.dispatchCost == null || fields.dispatchCost === "" ? null : Number(fields.dispatchCost),
+    deposit: Number(asset === "TUSD" ? fields.depositTusd ?? fields.depositCkb ?? 0 : fields.depositCkb ?? 0),
+    depositRatePct: fields.depositRatePct == null ? null : Number(fields.depositRatePct),
+    depositPaymentHash: fields.depositPaymentHash ? String(fields.depositPaymentHash).toLowerCase() : null,
+    payoutAddress: String(fields.payoutAddress || "").trim() || null,
+    deliveryWindowMs: Number(fields.deliveryWindowMs ?? 43200000),
+    checkoutExpirySecs: Number(fields.checkoutExpirySecs ?? 900),
+    derivationVersion: fields.derivationVersion === 1 ? 1 : 2,
+    kind: fields.kind === "benchmark" ? "benchmark" : "product",
+    sellerSignedAt: String(fields.sellerSignedAt || ""),
+  });
+}

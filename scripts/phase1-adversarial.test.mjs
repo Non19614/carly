@@ -15,7 +15,7 @@ import path from "node:path";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
 import { FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { generateDeliverySecret, decodeDeliveryCode } from "../packages/escrow-core/crypto.mjs";
-import { computeDeposit, computeSellerAggregates } from "../packages/escrow-core/shared.mjs";
+import { computeDeposit, computeSellerAggregates, canonicalSellerCreate } from "../packages/escrow-core/shared.mjs";
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "carly-p1-adv-"));
@@ -254,4 +254,39 @@ test("P1.5 order-bound delivery code (v2): v1 legacy still settles; v2 code from
     () => svc.settleWithDeliveryCode(ordB.id, secA.deliveryCode),
     (err) => err instanceof FiberRpcError && err.rpcMessage === "Hash mismatch"
   );
+});
+
+
+test("P1.2 cold-cache parallel outsider flood coalesces hub RPC", async () => {
+  const dir = makeTmpDir();
+  try {
+    const fiber = new CountingStubFiber();
+    const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+    const { order } = svc.createOrder({ sellerHandle: "@parallel", itemName: "Flood", amountCkb: 10, dispatchCost: 0 });
+    const secret = generateDeliverySecret({ orderId: order.id, derivationVersion: 2 });
+    await svc.issueHoldInvoice(order.id, secret.paymentHashHex);
+    fiber.lock(secret.paymentHashHex);
+    svc._syncCache.clear();
+    const before = fiber.getInvoiceCalls;
+    await Promise.all(Array.from({ length: 1000 }, () => svc.verifyHandoverEligibility(order.id, { codeMatchedLocally: true })));
+    assert.equal(fiber.getInvoiceCalls - before, 1);
+    assert.equal(svc.getEventsForOrder(order.id).filter((event) => event.type === "HANDOVER_ATTEMPT").length, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test("seller v2 signature binds payout, deposit policy and derivation version", () => {
+  const dir = makeTmpDir();
+  try {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const fields = { sellerHandle: "@signed", itemName: "Bound fields", amountCkb: 100, depositCkb: 0, dispatchCost: 0, sellerSignedAt: new Date().toISOString() };
+    const signature = crypto.sign("sha256", Buffer.from(canonicalSellerCreate(fields)), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64");
+    const signed = { ...fields, sellerSignatureVersion: 2, sellerPubkeySpkiB64: publicKey.export({ type: "spki", format: "der" }).toString("base64"), sellerSignatureB64: signature };
+    const service = new EscrowService({ sellerFiber: {}, dataDir: dir });
+    assert.ok(service.createOrder(signed).order.sellerId);
+    for (const tamper of [{ itemName: "Changed" }, { depositRatePct: 10 }, { payoutAddress: "ckt1tampered" }, { derivationVersion: 1 }, { kind: "benchmark" }]) {
+      assert.throws(() => service.createOrder({ ...signed, ...tamper }), (error) => error.statusCode === 401);
+    }
+    assert.throws(() => service.createOrder({ ...signed, sellerSignedAt: "2000-01-01T00:00:00.000Z" }), (error) => error.statusCode === 401);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

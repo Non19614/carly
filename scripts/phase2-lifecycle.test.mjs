@@ -178,6 +178,9 @@ test("P2.3 Rider capability token: allowed on verify-handover & settle; rejected
     assert.equal(createRes.status, 201);
     const { order, sellerToken } = await createRes.json();
 
+    const leakedCode = await fetch(`${base}/api/orders/${order.id}/verify-handover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deliveryCode: "CARLY-AAAA-AAAA-AAAA-AAAA" }) });
+    assert.equal(leakedCode.status, 400, "Eligibility endpoint must reject secret-bearing requests");
+
     // Seller issues rider token
     const rlRes = await fetch(`${base}/api/orders/${order.id}/rider-link`, {
       method: "POST",
@@ -282,4 +285,56 @@ test("P3.4 NGN illustrative reference pricing: rounds cleanly and falls back whe
   assert.equal(fallback.ok, false);
   assert.equal(fallback.ngnAmount, null);
   assert.match(fallback.text, /rate unavailable/i);
+});
+
+
+test("deadline sweeper refunds lingering Received holds and preserves paid-race outcome", async () => {
+  const dir = makeTmpDir();
+  try {
+    const fiber = new StubFiber();
+    const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+    const { order } = svc.createOrder({ sellerHandle: "@deadline", itemName: "Overdue", amountCkb: 100, dispatchCost: 10, depositCkb: 10, depositPaymentHash: "0x" + crypto.randomBytes(32).toString("hex") });
+    const secret = generateDeliverySecret({ orderId: order.id, derivationVersion: 2 });
+    await svc.issueHoldInvoice(order.id, secret.paymentHashHex);
+    fiber.setStatus(secret.paymentHashHex, "Received");
+    fiber.setStatus(order.depositPaymentHash, "Received");
+    await svc.syncOrder(order.id);
+    const deadline = Date.parse(svc.getOrder(order.id).lockedAt) + order.deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS;
+    svc.getOrder(order.id).updatedAt = new Date(deadline + 99999999).toISOString();
+    await svc.sweepExpiredOrders({ nowMs: deadline + 1 });
+    assert.equal(svc.getOrder(order.id).status, "CANCELLED");
+    assert.equal(svc.getOrder(order.id).depositStatus, "CANCELLED");
+    const count = svc.events.length;
+    const restarted = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+    await restarted.sweepExpiredOrders({ nowMs: deadline + 2 });
+    assert.equal(restarted.events.length, count);
+
+    const second = svc.createOrder({ sellerHandle: "@deadline", itemName: "Settle race", amountCkb: 10, dispatchCost: 0 }).order;
+    const sec2 = generateDeliverySecret({ orderId: second.id, derivationVersion: 2 });
+    await svc.issueHoldInvoice(second.id, sec2.paymentHashHex);
+    fiber.setStatus(sec2.paymentHashHex, "Received");
+    await svc.syncOrder(second.id);
+    fiber.cancelInvoice = async (hash) => { fiber.setStatus(hash, "Paid"); throw new FiberRpcError("cancel_invoice", { code: -32000, message: "Invoice already paid" }); };
+    await svc.sweepExpiredOrders({ nowMs: deadline + 60000 });
+    assert.equal(svc.getOrder(second.id).status, "SETTLED");
+    assert.equal(svc.getEventsForOrder(second.id).filter((event) => event.type === "GOODS_HOLD_SETTLED").length, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("missing invoice is unresolved, never invented as a successful refund", async () => {
+  const dir = makeTmpDir();
+  try {
+    const fiber = new StubFiber();
+    const service = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+    const { order } = service.createOrder({ sellerHandle: "@missing", itemName: "Unknown", amountCkb: 10, dispatchCost: 0 });
+    const secret = generateDeliverySecret({ orderId: order.id, derivationVersion: 2 });
+    await service.issueHoldInvoice(order.id, secret.paymentHashHex);
+    fiber.setStatus(secret.paymentHashHex, "Received");
+    await service.syncOrder(order.id);
+    fiber.getInvoice = async () => { throw new FiberRpcError("get_invoice", { code: -32000, message: "Invoice not found" }); };
+    const result = await service.sweepExpiredOrders({ nowMs: Date.parse(service.getOrder(order.id).lockedAt) + order.deliveryWindowMs + FNN_RANDOM_EXPIRY_RESERVE_MS + 1 });
+    assert.equal(result.errors, 1);
+    assert.equal(service.getOrder(order.id).status, "LOCKED");
+    assert.equal(service.getEventsForOrder(order.id).filter((event) => /EXPIRED|CANCELLED/.test(event.type)).length, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

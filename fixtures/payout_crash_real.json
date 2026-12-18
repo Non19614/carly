@@ -1,0 +1,12 @@
+{
+  "recordedAt": "2026-12-18T01:55:27.999Z",
+  "mode": "REAL_FNN_AND_CKB_TESTNET",
+  "fault": "SIGKILL after L1 broadcast before response persistence",
+  "pass": true,
+  "signal": "SIGKILL",
+  "orderId": "ord_ea242fe80932e43e1aa50480397a1f84",
+  "txHash": "0x339e03844aad96548dcf98e8fd6ebdfde480a011b3df8d702a79199d24d4f001",
+  "chainStatus": "pending",
+  "replayIdempotent": true,
+  "payoutRecords": 1
+}

@@ -99,6 +99,8 @@ export class WebhookDispatcher {
             "X-Carly-Event": eventType,
           },
           body: bodyStr,
+          signal: AbortSignal.timeout(10000),
+          redirect: "error",
         });
         lastStatus = res.status;
         if (res.ok) {
