@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T07:59:14.546Z",
+  "base": "http://127.0.0.1:4199",
+  "mode": "MOCKED_HUB_HEALTH_REAL_LOCAL_ORDER_API",
+  "pass": true,
+  "testOrderCreated": true,
+  "identitySurvivesReload": true,
+  "optionalBackupDownloads": true,
+  "noBlockingDialogs": true
+}

@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T08:00:05.759Z",
+  "base": "https://carly-five.vercel.app",
+  "mode": "LIVE_PRODUCT_ENTRY",
+  "pass": true,
+  "testOrderCreated": true,
+  "identitySurvivesReload": true,
+  "optionalBackupDownloads": true,
+  "noBlockingDialogs": true
+}

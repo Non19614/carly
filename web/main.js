@@ -346,11 +346,12 @@ async function enrollSellerIdentity() {
     req.onerror = () => reject(req.error);
   });
   if (existing?.privateKey && !existing.privateKey.extractable && existing.backup) return existing;
-  const passphrase = prompt("Choose a seller backup passphrase of at least 12 characters. Keep it somewhere safe. You need it to move your seller identity to another device.");
-  if (!passphrase) throw new Error("Seller backup setup was cancelled.");
+  // Generate recovery material without blocking the first seller task.
+  const passphrase = bytesToHex(crypto.getRandomValues(new Uint8Array(24)));
   const record = existing?.privateKey?.extractable
     ? await protectSellerKey(existing.privateKey, existing.publicKey, passphrase)
     : await createSellerKey(passphrase);
+  record.recoveryPassphrase = passphrase;
   await new Promise((resolve, reject) => {
     const tx = db.transaction(SELLER_IDB_STORE, "readwrite");
     tx.objectStore(SELLER_IDB_STORE).put(record, SELLER_KEY_RECORD_ID);
@@ -1403,6 +1404,7 @@ function renderLandingView() {
           sellerHandle: "@lagos_kicks",
           itemName: "Nike Air Force 1 — Size 43",
           amountCkb: 100,
+          dispatchCost: 10,
           depositCkb: 10,
           depositPaymentHash: h1Hex,
           deliveryWindowMs: 4 * 3600 * 1000,
@@ -1582,8 +1584,8 @@ async function renderCreateView() {
             <span>Seller ID: <code id="seller-id-label">loading...</code></span>
             <span style="display:flex;gap:8px;">
               <a id="seller-profile-link" href="#/verify" style="text-decoration:underline;">Public record</a>
-              <button type="button" id="btn-export-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Export key</button>
-              <button type="button" id="btn-import-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Import key</button>
+              <button type="button" id="btn-export-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Back up seller account</button>
+              <button type="button" id="btn-import-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Restore seller account</button>
             </span>
           </div>
           <input type="file" id="import-seller-key-input" accept=".json,.enc.json,application/json" style="display:none;" />
@@ -1607,12 +1609,26 @@ async function renderCreateView() {
     const btnExpKey = document.getElementById("btn-export-seller-key");
     if (btnExpKey) {
       btnExpKey.onclick = async () => {
-        const pass = prompt("Enter a passphrase to encrypt your Seller Key backup (PBKDF2 + AES-GCM):");
-        if (!pass) return;
         const msg = document.getElementById("seller-key-msg");
         try {
+          const identity = await getOrCreateSellerIdentity();
+          const pass = identity.recoveryPassphrase || prompt("Enter your existing seller backup passphrase:");
+          if (!pass) return;
+          if (identity.recoveryPassphrase) {
+            if (msg) {
+              msg.replaceChildren();
+              const explanation = document.createElement("p");
+              explanation.textContent = "Save this recovery code separately from your backup file. You need both to restore your seller account. Anyone with both can use your account.";
+              const code = document.createElement("input");
+              code.readOnly = true;
+              code.value = pass;
+              code.setAttribute("aria-label", "Seller recovery code");
+              code.onclick = () => code.select();
+              msg.append(explanation, code);
+            }
+          }
           const sid = await exportEncryptedSellerKey(pass);
-          if (msg) msg.textContent = `Exported encrypted backup for Seller ID ${sid.slice(0, 12)}...`;
+          if (msg && !identity.recoveryPassphrase) msg.textContent = `Saved encrypted backup for Seller ID ${sid.slice(0, 12)}...`;
         } catch (err) {
           if (msg) msg.textContent = `Export failed: ${err.message}`;
         }
@@ -1678,7 +1694,7 @@ async function renderCreateView() {
     getFxRate().then((fx) => {
       if (ngnNote) {
         ngnNote.textContent = fx?.ok
-          ? `Illustrative reference: 1 TUSD ≈ NGN ${Math.round(fx.rate).toLocaleString("en-NG")} (${fx.source}; testnet, no real money).`
+          ? `Illustrative reference: 1 TUSD ≈ NGN ${Math.round(fx.rate).toLocaleString("en-NG")} (${fx.source}; ${fx.fetchedAt || "timestamp unavailable"}; testnet, no real money).`
           : "NGN reference rate unavailable (you can still enter test TUSD or test CKB directly).";
       }
       if (ngnInput && fx?.ok) {
