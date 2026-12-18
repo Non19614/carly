@@ -50,6 +50,21 @@ Only real, unedited external test reports are logged here. No synthetic or fabri
 
 ---
 
+## Fee Follow-up — BurnaGadget and Gizmo Stores (reported 2026-12-18)
+
+- **Question:** “Would you pay 0.5%? What deposit level would you set?”
+- **Source:** Builder's account of both vendors' responses; individual verbatim replies were not supplied.
+- **Builder's wording, describing both answers:** “they both said they don't have issues paying 0.5% that it's very ok and affordable”
+- **BurnaGadget:** Reportedly comfortable paying the 0.5% fee and considers it affordable.
+- **Gizmo Stores:** Reportedly comfortable paying the 0.5% fee and considers it affordable.
+- **Evidence limit:** These are stated willingness-to-pay responses, not completed paid transactions or measured repeat usage. The quote above is the builder's report, not a verbatim quote from either vendor.
+- **Delivery-cost follow-up (builder's report):** Both vendors explained that delivery cost depends on distance and product size, and that the delivery rider usually quotes the amount. No single fixed delivery amount was supplied.
+- **Builder's wording on product size and pricing:** “yes but also determine the product how big it is and most times they said it's delivery riders that says the amount for the delivery”
+- **Product implication (interpretation):** Support an order-specific dispatch amount based on the rider's quote. This feedback explains how delivery is priced; it does not establish acceptance of the deposit's refund/retention terms or the current percentage caps.
+- **Current protocol policy:** The dispatch deposit is refundable before dispatch and retained by the seller once dispatched and settled under the disclosed policy. The default is the lower of declared dispatch cost and 20% of the order value; the seller may select a lower 10% cap. Carly takes no fee on this deposit. A rider's quote may exceed the allowed deposit.
+
+---
+
 ## Open Work
 
 - Expanded closed pilot (10–20 Lagos social-commerce vendors) with real-world doorstep rider handovers once Fiber mainnet and a liquid stable asset are live.
