@@ -4,7 +4,7 @@ WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev || npm install
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY packages ./packages
 COPY server ./server

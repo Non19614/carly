@@ -19,3 +19,10 @@ web/dist/
 
 .local-fnn/
 carly/
+
+# Private video source recordings and generated media (may contain unblurred codes)
+video/run-*/
+video/*.mp3
+video/*.wav
+video/*.mp4
+video/*.zip
