@@ -4,11 +4,11 @@
   "main": "server/index.mjs",
   "scripts": {
     "build": "vite build --config web/vite.config.mjs",
-    "lint": "node --check server/index.mjs packages/escrow-core/constants.mjs packages/escrow-core/crypto.mjs packages/escrow-core/escrow-service.mjs packages/escrow-core/fiber-client.mjs packages/escrow-core/payout-service.mjs packages/escrow-core/reconciliation.mjs scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs",
+    "lint": "eslint server packages web/main.js && node --check scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs",
     "start": "node server/index.mjs",
     "test:invariants": "node --test scripts/ci-invariants.mjs",
     "test:safety": "node --test scripts/phase1-financial-safety.test.mjs",
-    "test": "node --test scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs"
+    "test": "node --test scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -21,5 +21,8 @@
     "qrcode": "^1.5.4",
     "vite": "^8.4.3",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0"
   }
 }

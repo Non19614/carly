@@ -133,15 +133,17 @@ class StubFiberNode {
   }
 }
 
-async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, depositRatePct = null, asset = "CKB", payoutAddress = null } = {}) {
+async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, dispatchCost = null, depositRatePct = null, asset = "CKB", payoutAddress = null } = {}) {
   const s1Bytes = crypto.randomBytes(32);
   const s1Hex = "0x" + s1Bytes.toString("hex");
-  const h1Hex = depositCkb > 0 || depositRatePct ? "0x" + crypto.createHash("sha256").update(s1Bytes).digest("hex") : null;
+  const effDispatchCost = dispatchCost !== null ? dispatchCost : depositCkb;
+  const h1Hex = depositCkb > 0 ? "0x" + crypto.createHash("sha256").update(s1Bytes).digest("hex") : null;
   const { order, sellerToken } = svc.createOrder({
     sellerHandle: "@lagos_kicks",
     itemName: "Test Sneakers",
     asset,
     amountCkb,
+    dispatchCost: effDispatchCost,
     depositCkb,
     ...(depositRatePct ? { depositRatePct } : {}),
     amountTusd: asset === "TUSD" ? amountCkb : null,
@@ -149,7 +151,7 @@ async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10,
     depositPaymentHash: h1Hex,
     payoutAddress,
   });
-  const secret = generateDeliverySecret();
+  const secret = generateDeliverySecret({ orderId: order.id, derivationVersion: order.derivationVersion });
   const { buyerToken } = await svc.issueHoldInvoice(order.id, secret.paymentHashHex);
   if (h1Hex) fiber.lockInvoice(h1Hex);
   fiber.lockInvoice(secret.paymentHashHex);
@@ -242,6 +244,7 @@ test("1.2 Prevent expired/cancelled/offline handover: never authorizes handover 
 
   // Case 2: Payment expires BEFORE verification -> valid code MUST NOT authorize handover
   fiber.expireInvoice(ord1.secret.paymentHashHex);
+  svc._syncCache.clear();
   const vExpired = await svc.verifyHandoverEligibility(ord1.orderId, ord1.secret.deliveryCode);
   assert.equal(vExpired.codeValid, true);
   assert.equal(vExpired.fiberStatus, "Expired");
@@ -276,6 +279,7 @@ test("1.2 Prevent expired/cancelled/offline handover: never authorizes handover 
   // Case 5: Hub unavailable -> fails safely with 503 HUB_UNAVAILABLE
   const ordOffline = await createLockedOrder(svc, fiber);
   fiber.offline = true;
+  svc._syncCache.clear();
   await assert.rejects(
     () => svc.verifyHandoverEligibility(ordOffline.orderId, ordOffline.secret.deliveryCode),
     (err) => err.statusCode === 503 && err.code === "HUB_UNAVAILABLE"
@@ -698,81 +702,110 @@ test("1.10 Auto-forward restart recovery: interrupted REQUESTED payout transitio
   assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
 });
 
-test("A1: Seller-selectable commitment deposit tiers (10/20/35/50%): rejects invalid rates and forfeit matches charged hold", async () => {
+test("P1.1 Deposit bounded by dispatch cost: 35%/50% and deposit > dispatchCost rejected, forfeit matches hold", async () => {
   const dir = makeTmpDir();
   const fiber = new StubFiberNode();
   const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
 
-  // Invalid deposit rates must be rejected with HTTP 400 INVALID_DEPOSIT_RATE
-  for (const badRate of [0, 5, 15, 25, 30, 51, 60, 100, -10, 12.5, "abc"]) {
+  // 35%, 50%, and any non-{10,20} cap must be rejected with 400 DEPOSIT_EXCEEDS_DISPATCH_POLICY
+  for (const badRate of [0, 5, 15, 25, 30, 35, 50, 60, 100, -10, 12.5, "abc"]) {
     assert.throws(
       () =>
         svc.createOrder({
           sellerHandle: "@burnagadget",
           itemName: "iPhone 15",
           amountCkb: 100,
+          dispatchCost: 10,
           depositRatePct: badRate,
           depositPaymentHash: "0x" + crypto.randomBytes(32).toString("hex"),
         }),
-      (err) => err.statusCode === 400 && err.code === "INVALID_DEPOSIT_RATE"
+      (err) => err.statusCode === 400 && err.code === "DEPOSIT_EXCEEDS_DISPATCH_POLICY"
     );
   }
 
-  // Allowed rates (10, 20, 35, 50) succeed and exact forfeit amount matches deposit hold invoice charged
-  for (const rate of ALLOWED_DEPOSIT_RATES) {
+  // Missing dispatchCost when deposit > 0 rejected
+  assert.throws(
+    () =>
+      svc.createOrder({
+        sellerHandle: "@burnagadget",
+        itemName: "iPhone 15",
+        amountCkb: 100,
+        depositCkb: 10,
+        depositPaymentHash: "0x" + crypto.randomBytes(32).toString("hex"),
+      }),
+    (err) => err.statusCode === 400 && err.code === "DISPATCH_COST_REQUIRED"
+  );
+
+  // deposit > dispatchCost rejected
+  assert.throws(
+    () =>
+      svc.createOrder({
+        sellerHandle: "@burnagadget",
+        itemName: "iPhone 15",
+        amountCkb: 200,
+        dispatchCost: 5,
+        depositCkb: 15,
+        depositPaymentHash: "0x" + crypto.randomBytes(32).toString("hex"),
+      }),
+    (err) => err.statusCode === 400 && err.code === "DEPOSIT_EXCEEDS_DISPATCH_POLICY"
+  );
+
+  // Allowed caps (10, 20) bounded by min(dispatchCost, cap%)
+  for (const cap of ALLOWED_DEPOSIT_RATES) {
     const h1 = "0x" + crypto.randomBytes(32).toString("hex");
     const { order } = svc.createOrder({
       sellerHandle: "@burnagadget",
-      itemName: `Gadget ${rate}% tier`,
+      itemName: `Gadget ${cap}% cap`,
       amountCkb: 200,
-      depositRatePct: rate,
+      dispatchCost: 50,
+      depositRatePct: cap,
       depositPaymentHash: h1,
     });
-    const expectedDepositCkb = (200 * rate) / 100;
+    const expectedDepositCkb = Math.min(50, (200 * cap) / 100);
     const expectedDepositShannons = (BigInt(expectedDepositCkb) * SHANNONS_PER_CKB).toString();
-    assert.equal(order.depositRatePct, rate);
+    assert.equal(order.depositRatePct, cap);
     assert.equal(order.depositCkb, expectedDepositCkb);
     assert.equal(order.depositShannons, expectedDepositShannons);
     assert.equal(order.forfeitAmountBaseUnits, expectedDepositShannons);
     assert.equal(order.goodsCkb, 200 - expectedDepositCkb);
 
-    // Issue hold invoices and verify the deposit invoice amount charged on Fiber matches forfeitAmountBaseUnits
-    const sec = generateDeliverySecret();
+    const sec = generateDeliverySecret({ orderId: order.id, derivationVersion: order.derivationVersion });
     await svc.issueHoldInvoice(order.id, sec.paymentHashHex);
     const depInv = fiber.invoices.get(h1.toLowerCase());
     assert.equal(BigInt(depInv.amountHex).toString(), order.forfeitAmountBaseUnits);
   }
 });
 
-test("A2 + A3: HANDOVER_ATTEMPT logs timestamp with zero secret material, preserves hash chain, and feeds /verify per-seller aggregates", async () => {
+test("P1.2 + P1.3: Authenticated HANDOVER_ATTEMPT logs zero secrets, preserves hash chain, and feeds protocol-provable aggregates", async () => {
   const dir = makeTmpDir();
   const fiber = new StubFiberNode();
   const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
 
-  // Order 1: Settled cleanly
-  const ord1 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 20 });
-  await svc.verifyHandoverEligibility(ord1.orderId, { codeMatchedLocally: true });
-  await svc.settleWithDeliveryCode(ord1.orderId, ord1.secret.deliveryCode);
+  // Order 1: Settled cleanly (own wallet)
+  const ord1 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 20, dispatchCost: 20 });
+  await svc.verifyHandoverEligibility(ord1.orderId, { codeMatchedLocally: true }, { authorizedRole: "seller", tokenKey: "seller:tok1" });
+  await svc.settleWithDeliveryCode(ord1.orderId, ord1.secret.deliveryCode, { authorizedRole: "seller", tokenKey: "seller:tok1" });
 
-  // Order 2: Wrong-code handover attempt followed by expiry (must count as expiredAfterHandoverAttempt)
-  const ord2 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 35, depositRatePct: 35 });
-  const wrongSec = generateDeliverySecret();
-  await svc.verifyHandoverEligibility(ord2.orderId, { codeMatchedLocally: false });
+  // Order 2: Dispatched then expired (refunded post-dispatch)
+  const ord2 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 10, dispatchCost: 10 });
+  await svc.dispatchWithDepositPreimage(ord2.orderId, ord2.s1Hex);
+  const wrongSec = generateDeliverySecret({ orderId: ord2.orderId, derivationVersion: 2 });
+  await svc.verifyHandoverEligibility(ord2.orderId, { codeMatchedLocally: false }, { authorizedRole: "rider", tokenKey: "rider:tok2" });
   await assert.rejects(
-    () => svc.settleWithDeliveryCode(ord2.orderId, wrongSec.deliveryCode),
+    () => svc.settleWithDeliveryCode(ord2.orderId, wrongSec.deliveryCode, { authorizedRole: "rider", tokenKey: "rider:tok2" }),
     (err) => err instanceof FiberRpcError && err.rpcMessage === "Hash mismatch"
   );
   fiber.expireInvoice(ord2.secret.paymentHashHex);
   await svc.syncOrder(ord2.orderId);
 
-  // Order 3: Cancelled without handover attempt
-  const ord3 = await createLockedOrder(svc, fiber, { amountCkb: 50, depositCkb: 10 });
-  await svc.cancelOrder(ord3.orderId);
+  // Order 3: Cancelled pre-dispatch (refunded pre-dispatch)
+  const ord3 = await createLockedOrder(svc, fiber, { amountCkb: 50, depositCkb: 10, dispatchCost: 10 });
+  await svc.cancelOrder(ord3.orderId, { preDispatchOnly: true, initiatedBy: "buyer" });
 
   // Verify HANDOVER_ATTEMPT events exist, carry timestamps, and NEVER contain any secret material
   const events = svc.getPublicVerifyLog();
   const attempts = events.filter((e) => e.type === "HANDOVER_ATTEMPT");
-  assert.ok(attempts.length >= 3, "Expected HANDOVER_ATTEMPT events for verify and wrong-code settle");
+  assert.ok(attempts.length >= 3, "Expected HANDOVER_ATTEMPT events for authenticated verify and wrong-code settle");
   for (const a of attempts) {
     assert.ok(typeof a.timestamp === "string" && a.timestamp.length > 10);
     const serialized = JSON.stringify(a);
@@ -793,13 +826,14 @@ test("A2 + A3: HANDOVER_ATTEMPT logs timestamp with zero secret material, preser
     prev = entryHash;
   }
 
-  // Verify A3 per-seller aggregates (no buyer identity)
+  // Verify P1.3 protocol-provable aggregates (no buyer identity, no expiredAfterHandoverAttempt)
   const aggs = computeSellerVerifyAggregates(events);
   assert.equal(aggs.length, 1);
   assert.equal(aggs[0].sellerHandle, "@lagos_kicks");
   assert.equal(aggs[0].settled, 1);
-  assert.equal(aggs[0].cancelledOrExpired, 2);
-  assert.equal(aggs[0].expiredAfterHandoverAttempt, 1);
+  assert.equal(aggs[0].refundedBeforeDispatch, 1);
+  assert.equal(aggs[0].refundedAfterDispatch, 1);
+  assert.equal("expiredAfterHandoverAttempt" in aggs[0], false);
   assert.equal("buyerToken" in aggs[0], false);
   assert.equal("buyerId" in aggs[0], false);
 });
