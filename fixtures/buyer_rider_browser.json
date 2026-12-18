@@ -1,0 +1,13 @@
+{
+  "recordedAt": "2026-12-18T06:38:43.047Z",
+  "mode": "REAL_CHROME_AND_LOCAL_FNN_TESTNET",
+  "pass": true,
+  "buyerLockTaps": 1,
+  "wrongRestoreRejectedLocally": true,
+  "typedRestorePreservesCode": true,
+  "offlineFailsClosed": true,
+  "lostSettlementResponseRecovered": true,
+  "singleSettlementRequest": true,
+  "riderConfirmTapsAfterCodeEntry": 1,
+  "singleSettlementEvent": true
+}

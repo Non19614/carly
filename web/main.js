@@ -1,5 +1,6 @@
+import { createSellerKey, protectSellerKey, restoreSellerKey } from "../packages/escrow-core/seller-key.mjs";
 import QRCode from "qrcode";
-import { computeDeposit, computeSellerAggregates, formatIllustrativeNgn } from "../packages/escrow-core/shared.mjs";
+import { computeDeposit, computeSellerAggregates, formatIllustrativeNgn, escapeHtml, csvCell, canonicalSellerCreate } from "../packages/escrow-core/shared.mjs";
 
 let fxRateCache = null;
 async function getFxRate() {
@@ -133,14 +134,17 @@ let coldStartState = {
   timings: {},
 };
 
+const walletMeasurements = [];
+function measureWalletStage(stage, details = {}) {
+  walletMeasurements.push({ stage, atMs: performance.now(), atUtc: new Date().toISOString(), ...details });
+  performance.mark(`carly-wallet:${stage}`);
+}
+Object.defineProperty(window, "__carlyWalletMeasurements", { get: () => globalThis.structuredClone(walletMeasurements) });
+
 function notifyColdStartUi(fullRender = false) {
   if (coldStartState.startedAt && (coldStartState.step === 1 || coldStartState.step === 2)) {
     coldStartState.elapsedSec = Math.max(0, Math.floor((Date.now() - coldStartState.startedAt) / 1000));
-    // Gentle progress creep during L1 confirmation so the bar visibly moves while waiting on blocks
-    if (coldStartState.step === 2 && coldStartState.progressPct >= 68 && coldStartState.progressPct < 95) {
-      const target = Math.min(95, 68 + Math.floor(coldStartState.elapsedSec * 0.28));
-      if (target > coldStartState.progressPct) coldStartState.progressPct = target;
-    }
+
   }
   const fillEl = document.getElementById("wallet-progress-fill");
   const pctEl = document.getElementById("wallet-progress-pct");
@@ -324,7 +328,15 @@ function base64ToBytes(b64) {
   return u8;
 }
 
-async function getOrCreateSellerIdentity() {
+let sellerIdentityEnrollment = null;
+function getOrCreateSellerIdentity() {
+  if (!sellerIdentityEnrollment) {
+    sellerIdentityEnrollment = enrollSellerIdentity().finally(() => { sellerIdentityEnrollment = null; });
+  }
+  return sellerIdentityEnrollment;
+}
+
+async function enrollSellerIdentity() {
   if (!window.crypto?.subtle || typeof indexedDB === "undefined") return null;
   const db = await openSellerKeyDb();
   const existing = await new Promise((resolve, reject) => {
@@ -333,26 +345,12 @@ async function getOrCreateSellerIdentity() {
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
-  if (existing && existing.privateKey && existing.spkiB64 && existing.sellerId) {
-    return existing;
-  }
-  const keyPair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true, // extractable so seller can export encrypted passphrase backup for device change
-    ["sign", "verify"]
-  );
-  const spkiBuf = await crypto.subtle.exportKey("spki", keyPair.publicKey);
-  const spkiBytes = new Uint8Array(spkiBuf);
-  const spkiB64 = bytesToBase64(spkiBytes);
-  const hashBytes = await sha256Bytes(spkiBytes);
-  const sellerId = bytesToHex(hashBytes).slice(0, 32); // 16 bytes hex
-  const record = {
-    sellerId,
-    spkiB64,
-    privateKey: keyPair.privateKey,
-    publicKey: keyPair.publicKey,
-    createdAt: new Date().toISOString(),
-  };
+  if (existing?.privateKey && !existing.privateKey.extractable && existing.backup) return existing;
+  const passphrase = prompt("Choose a seller backup passphrase of at least 12 characters. Keep it somewhere safe. You need it to move your seller identity to another device.");
+  if (!passphrase) throw new Error("Seller backup setup was cancelled.");
+  const record = existing?.privateKey?.extractable
+    ? await protectSellerKey(existing.privateKey, existing.publicKey, passphrase)
+    : await createSellerKey(passphrase);
   await new Promise((resolve, reject) => {
     const tx = db.transaction(SELLER_IDB_STORE, "readwrite");
     tx.objectStore(SELLER_IDB_STORE).put(record, SELLER_KEY_RECORD_ID);
@@ -362,24 +360,17 @@ async function getOrCreateSellerIdentity() {
   return record;
 }
 
-async function signSellerCreateOrderPayload(identity, { sellerHandle, itemName, asset, amountCkb, dispatchCost, deliveryWindowMs }) {
-  if (!identity?.privateKey) return {};
+async function signSellerCreateOrderPayload(identity, fields) {
+  if (!identity?.privateKey) throw new Error("Secure seller identity is required.");
   const sellerSignedAt = new Date().toISOString();
-  const payloadStr = JSON.stringify({
-    sellerHandle: String(sellerHandle || "").trim(),
-    itemName: String(itemName || "").trim(),
-    asset: String(asset || "CKB").toUpperCase(),
-    amountCkb: Number(amountCkb),
-    dispatchCost: dispatchCost == null ? null : Number(dispatchCost),
-    deliveryWindowMs: Number(deliveryWindowMs),
-    sellerSignedAt,
-  });
+  const payloadStr = canonicalSellerCreate({ ...fields, sellerSignedAt });
   const sigBuf = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     identity.privateKey,
     new TextEncoder().encode(payloadStr)
   );
   return {
+    sellerSignatureVersion: 2,
     sellerPubkeySpkiB64: identity.spkiB64,
     sellerSignatureB64: bytesToBase64(new Uint8Array(sigBuf)),
     sellerSignedAt,
@@ -389,29 +380,8 @@ async function signSellerCreateOrderPayload(identity, { sellerHandle, itemName, 
 async function exportEncryptedSellerKey(passphrase) {
   const identity = await getOrCreateSellerIdentity();
   if (!identity) throw new Error("Seller key unavailable in this browser.");
-  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", identity.privateKey));
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
-  const aesKey = await crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
-    keyMat,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt"]
-  );
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, pkcs8));
-  const bundle = {
-    type: "carly-seller-key-v1",
-    sellerId: identity.sellerId,
-    spkiB64: identity.spkiB64,
-    kdf: "PBKDF2-SHA256-100000",
-    cipher: "AES-256-GCM",
-    saltB64: bytesToBase64(salt),
-    ivB64: bytesToBase64(iv),
-    ciphertextB64: bytesToBase64(ciphertext),
-    exportedAt: new Date().toISOString(),
-  };
+  await restoreSellerKey(identity.backup, passphrase);
+  const bundle = identity.backup;
   const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -424,27 +394,22 @@ async function exportEncryptedSellerKey(passphrase) {
 
 async function importEncryptedSellerKey(jsonText, passphrase) {
   const bundle = JSON.parse(jsonText);
-  if (bundle?.type !== "carly-seller-key-v1" || !bundle.ciphertextB64 || !bundle.spkiB64) {
-    throw new Error("Invalid seller key backup file.");
+  let record;
+  if (bundle?.type === "carly-seller-key-v1") {
+    const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+    const aesKey = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: base64ToBytes(bundle.saltB64), iterations: 100000, hash: "SHA-256" }, keyMat, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(bundle.ivB64) }, aesKey, base64ToBytes(bundle.ciphertextB64)));
+    try {
+      const privateKey = await crypto.subtle.importKey("pkcs8", raw, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+      const publicKey = await crypto.subtle.importKey("spki", base64ToBytes(bundle.spkiB64), { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+      const nextPassphrase = passphrase.length >= 12 ? passphrase : prompt("Choose a new backup passphrase of at least 12 characters to upgrade this older backup.");
+      record = await protectSellerKey(privateKey, publicKey, nextPassphrase);
+      await restoreSellerKey(record.backup, nextPassphrase);
+    } finally { raw.fill(0); }
+  } else {
+    record = await restoreSellerKey(bundle, passphrase);
   }
-  const salt = base64ToBytes(bundle.saltB64);
-  const iv = base64ToBytes(bundle.ivB64);
-  const ciphertext = base64ToBytes(bundle.ciphertextB64);
-  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
-  const aesKey = await crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
-    keyMat,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["decrypt"]
-  );
-  const pkcs8Buf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ciphertext);
-  const privateKey = await crypto.subtle.importKey("pkcs8", pkcs8Buf, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
-  const spkiBytes = base64ToBytes(bundle.spkiB64);
-  const publicKey = await crypto.subtle.importKey("spki", spkiBytes, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
-  const sellerId = bytesToHex(await sha256Bytes(spkiBytes)).slice(0, 32);
   const db = await openSellerKeyDb();
-  const record = { sellerId, spkiB64: bundle.spkiB64, privateKey, publicKey, importedAt: new Date().toISOString() };
   await new Promise((resolve, reject) => {
     const tx = db.transaction(SELLER_IDB_STORE, "readwrite");
     tx.objectStore(SELLER_IDB_STORE).put(record, SELLER_KEY_RECORD_ID);
@@ -600,9 +565,9 @@ function renderOrderStepTracker(order, role, payout = null) {
   // Step index: 0 = Lock, 1 = Dispatch, 2 = Handover, 3 = Paid
   const activeStep = isReleased ? 4 : isDispatched ? 2 : isLocked ? 1 : 0;
 
-  let turnTag = "Your turn";
-  let turnClass = "is-your-turn";
-  let turnText = "";
+  let turnTag;
+  let turnClass;
+  let turnText;
 
   if (role === "buyer") {
     if (isReleased) {
@@ -783,9 +748,11 @@ async function bootBrowserWasmNode(onUpdate) {
   wasmBootPromise = (async () => {
     try {
       const t0 = performance.now();
+      measureWalletStage("wasm-import-start");
       const [{ Fiber, randomSecretKey }, { parseDocument }] = await Promise.all([loadFiberJs(), loadYaml()]);
+      measureWalletStage("wasm-import-complete");
       const fiber = new Fiber();
-      const ckbRpcUrl = `${location.origin}/api/ckb-rpc`;
+      const ckbRpcUrl = new URLSearchParams(location.search).has("direct-testnet-rpc") ? "https://testnet.ckbapp.dev/" : `${location.origin}/api/ckb-rpc`;
       const config = parseDocument(fiber.getDefaultConfig("testnet", ckbRpcUrl), {
         schema: "failsafe",
       });
@@ -794,8 +761,11 @@ async function bootBrowserWasmNode(onUpdate) {
       config.setIn(["fiber", "bootnode_addrs"], [hubWs]);
       config.setIn(["fiber", "announce_listening_addr"], "false");
 
+      measureWalletStage("key-generation-start");
       const { fiberKey, ckbKey } = getOrCreateBrowserKeys(randomSecretKey);
+      measureWalletStage("key-generation-complete");
       await fiber.start(config.toString({ lineWidth: 0 }), fiberKey, ckbKey, undefined, "info", "/wasm");
+      measureWalletStage("wasm-boot-complete");
       const info = await fiber.invokeCommand("node_info", []);
       await fiber.invokeCommand("connect_peer", [{ address: hubWs, save: true }]);
       wasmFiber = fiber;
@@ -840,7 +810,7 @@ function mapChannelStateForUi(stateName) {
     case "AwaitingTxSignatures":
       return { pct: 64, buyer: "Signing wallet setup on your device...", tech: `fnn state: ${stateName}` };
     case "AwaitingChannelReady":
-      return { pct: 70, buyer: "Confirming on network (4 blocks, ~1–2 min)...", tech: "fnn state: AwaitingChannelReady (waiting 4 L1 blocks)" };
+      return { pct: 70, buyer: "Waiting for network confirmation...", tech: "fnn state: AwaitingChannelReady" };
     case "ChannelReady":
       return { pct: 100, buyer: "Own wallet ready!", tech: "fnn state: ChannelReady" };
     default:
@@ -862,6 +832,7 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
     try {
       coldStartState.error = "";
       coldStartState.step = 1;
+      measureWalletStage("user-setup-start");
       coldStartState.startedAt = Date.now();
       coldStartState.elapsedSec = 0;
       coldStartState.progressPct = Math.max(coldStartState.progressPct, 12);
@@ -929,7 +900,7 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
       const tOpen0 = Date.now();
       if (!inProgress) {
         coldStartState.progressPct = 28;
-        coldStartState.buyerSubStatus = "Claiming free test funds (~15–25s)...";
+        coldStartState.buyerSubStatus = "Claiming free test funds...";
         coldStartState.techSubStatus = "Step 2/3: Claiming testnet CKB from faucet...";
         coldStartState.message = coldStartState.techSubStatus;
         notifyColdStartUi(true);
@@ -946,7 +917,9 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
         const tFund0 = Date.now();
         let bal = await client.getBalanceSingle(lock);
         if (bal === 0n) {
+          measureWalletStage("faucet-request");
           const fundRes = await api("POST", "/api/faucet", { address: addr });
+          measureWalletStage("faucet-response", { source: fundRes.source });
           coldStartState.channelStrategy = `Funding source: ${fundRes.source || "testnet-faucet"}`;
           coldStartState.progressPct = 34;
           coldStartState.buyerSubStatus = "Test funds requested — waiting for confirmation...";
@@ -963,14 +936,16 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
           }
           coldStartState.timings.faucetConfirmMs = Date.now() - tFund0;
         }
+        measureWalletStage("funds-detected");
         if (bal === 0n) throw new Error("Testnet faucet confirmation timed out. Try again or use Demo Hosted Buyer.");
 
         coldStartState.progressPct = 48;
         coldStartState.buyerSubStatus = "Test funds received — opening your private wallet...";
-        coldStartState.techSubStatus = `Step 2/3: Funded ${(Number(bal) / 1e8).toFixed(0)} CKB! Opening 500 CKB channel to Hub (waiting 4 CKB testnet blocks)...`;
+        coldStartState.techSubStatus = `Step 2/3: Funded ${(Number(bal) / 1e8).toFixed(0)} CKB! Opening 500 CKB channel to Hub (waiting for CKB testnet confirmation)...`;
         coldStartState.message = coldStartState.techSubStatus;
         notifyColdStartUi(true);
 
+        measureWalletStage("channel-open-request");
         await wasmFiber.invokeCommand("open_channel", [
           {
             pubkey: healthCache.hubPubkey,
@@ -995,10 +970,11 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
         if (ready) {
           wasmReadyChannel = ready;
           walletMode = "browser"; // Auto-switch when own browser channel is ready (Item 4)
+          measureWalletStage("channel-ready");
           coldStartState.timings.channelOpenMs = Date.now() - tOpen0;
           coldStartState.step = 3;
           coldStartState.progressPct = 100;
-          coldStartState.buyerSubStatus = "Own wallet ready! Future visits open in ~2 seconds.";
+          coldStartState.buyerSubStatus = "Own wallet ready. This device can reuse it for later orders.";
           coldStartState.techSubStatus = `Step 3/3: Channel Ready! Spendable balance: ${(Number(BigInt(ready.local_balance)) / 1e8).toFixed(2)} CKB.`;
           coldStartState.message = coldStartState.techSubStatus;
           stopColdStartTicker();
@@ -1009,6 +985,7 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
         const stName = active?.state?.state_name || "";
         if (stName && stName !== lastStateName) {
           lastStateName = stName;
+          measureWalletStage("channel-state", { state: stName });
           const mapped = mapChannelStateForUi(stName);
           coldStartState.progressPct = Math.max(coldStartState.progressPct, mapped.pct);
           coldStartState.buyerSubStatus = mapped.buyer;
@@ -1435,7 +1412,7 @@ function renderLandingView() {
         saveLocalOrder(order, sellerToken);
         location.hash = `#/pay/${order.id}`;
       } catch (err) {
-        if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+        if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
         if (clickedBtn) {
           clickedBtn.disabled = false;
           clickedBtn.textContent = "Try a test order";
@@ -1473,7 +1450,7 @@ async function renderCreateView() {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;">
             <div>
               <p class="tabular" style="margin:0;font-size:36px;font-weight:600;line-height:1.05;letter-spacing:-0.035em;">${formatAssetAmount(order)}</p>
-              <p class="muted" style="margin:4px 0 0;font-size:13.5px;">${order.itemName} · ${order.sellerHandle}</p>
+              <p class="muted" style="margin:4px 0 0;font-size:13.5px;">${escapeHtml(order.itemName)} · ${escapeHtml(order.sellerHandle)}</p>
             </div>
             <img src="/art/carly-locked.png" alt="" class="spot-art-sm" style="width:68px;height:54px;" />
           </div>
@@ -1544,7 +1521,7 @@ async function renderCreateView() {
                 <label for="create-asset">Testnet asset</label>
                 <select name="asset" id="create-asset">
                   <option value="CKB" selected>Testnet CKB</option>
-                  <option value="TUSD">test TUSD (testnet xUDT)</option>
+                  <option value="TUSD">test TUSD (test dollars)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:10px;">
@@ -1622,16 +1599,23 @@ async function renderCreateView() {
       const lnk = document.getElementById("seller-profile-link");
       if (lbl && id) lbl.textContent = id.sellerId;
       if (lnk && id) lnk.href = `#/s/${id.sellerId}`;
-    }).catch(() => {});
+    }).catch((err) => {
+      const msg = document.getElementById("seller-key-msg");
+      if (msg) msg.textContent = err.message;
+    });
 
     const btnExpKey = document.getElementById("btn-export-seller-key");
     if (btnExpKey) {
       btnExpKey.onclick = async () => {
         const pass = prompt("Enter a passphrase to encrypt your Seller Key backup (PBKDF2 + AES-GCM):");
         if (!pass) return;
-        const sid = await exportEncryptedSellerKey(pass);
         const msg = document.getElementById("seller-key-msg");
-        if (msg) msg.textContent = `Exported encrypted backup for Seller ID ${sid.slice(0, 12)}...`;
+        try {
+          const sid = await exportEncryptedSellerKey(pass);
+          if (msg) msg.textContent = `Exported encrypted backup for Seller ID ${sid.slice(0, 12)}...`;
+        } catch (err) {
+          if (msg) msg.textContent = `Export failed: ${err.message}`;
+        }
       };
     }
     const btnImpKey = document.getElementById("btn-import-seller-key");
@@ -1672,8 +1656,8 @@ async function renderCreateView() {
       const unit = assetInput?.value === "TUSD" ? "test TUSD" : "test CKB";
       try {
         const split = computeDeposit({ amount: amt, dispatchCost: cost, maxCapPct, decimals });
-        const dep = split.depositAmount;
-        const goods = split.goodsAmount;
+        const dep = split.depositDisplay;
+        const goods = split.goodsDisplay;
         const fee = +((goods * 0.005)).toFixed(6);
         const net = +(amt - fee).toFixed(6);
         if (calcNote) {
@@ -1727,7 +1711,8 @@ async function renderCreateView() {
         }
         const selectedAsset = fd.get("asset") || "CKB";
         if (!sellerIdentity) {
-          sellerIdentity = await getOrCreateSellerIdentity().catch(() => null);
+          sellerIdentity = await getOrCreateSellerIdentity();
+          if (!sellerIdentity) throw new Error("This browser cannot store a secure seller identity.");
         }
         const sigFields = sellerIdentity
           ? await signSellerCreateOrderPayload(sellerIdentity, {
@@ -1736,6 +1721,11 @@ async function renderCreateView() {
               asset: selectedAsset,
               amountCkb: Number(fd.get("amountCkb")),
               dispatchCost,
+              depositCkb,
+              depositTusd: selectedAsset === "TUSD" ? depositCkb : undefined,
+              depositRatePct,
+              depositPaymentHash,
+              payoutAddress: String(fd.get("payoutAddress") || "").trim() || null,
               deliveryWindowMs: Number(fd.get("deliveryWindowMs")),
             })
           : {};
@@ -1765,7 +1755,7 @@ async function renderCreateView() {
         step = "created";
         draw();
       } catch (err) {
-        if (resEl) resEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+        if (resEl) resEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Create Pay-Safely link"; }
       }
     };
@@ -1840,9 +1830,13 @@ async function renderBuyerView(orderId) {
               ? "✂ Share delivery code only after parcel arrives"
               : "Choose wallet & lock slip";
 
-    const walletFootLine = ownWalletReady
-      ? "Paid from your own browser wallet."
-      : "Paid from a demo wallet (testnet funds have no fiat value).";
+    const walletFootLine = isLockedOrDone
+      ? order.buyerMode === "DEMO_HOSTED_BUYER_FALLBACK"
+        ? "Paid from Carly’s demo wallet. Testnet funds have no real-money value."
+        : order.buyerMode === "EXTERNAL_FIBER"
+          ? "Paid through an external Fiber wallet."
+          : "The payment source was not recorded for this older order."
+      : ownWalletReady ? "Your browser wallet is ready to pay." : "The demo wallet uses free testnet funds.";
 
     const secretMatchesOrder =
       !order.paymentHash ||
@@ -1956,7 +1950,7 @@ async function renderBuyerView(orderId) {
             if (fb) fb.innerHTML = `<div class="banner banner-ok" style="margin-top:10px;">Delivery code restored and verified for this order!</div>`;
             setTimeout(() => { buyerStep = "pay"; render(); }, 600);
           } catch (err) {
-            if (fb) fb.innerHTML = `<div class="banner banner-danger" style="margin-top:10px;">${err.message}</div>`;
+            if (fb) fb.innerHTML = `<div class="banner banner-danger" style="margin-top:10px;">${escapeHtml(err.message)}</div>`;
           }
           restoreInput.value = "";
         };
@@ -1972,7 +1966,7 @@ async function renderBuyerView(orderId) {
       const statusText =
         coldStartState.buyerSubStatus ||
         (wasmReadyChannel
-          ? "Own wallet ready! Auto-switched — future visits open in ~2 seconds."
+          ? "Own wallet ready. This device can reuse the saved channel."
           : "Warming up your private wallet...");
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:10px;">
@@ -2075,7 +2069,7 @@ async function renderBuyerView(orderId) {
             buyerStep = "pay";
             render();
           } catch (err) {
-            if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+            if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
             bgDemoBtn.disabled = false;
             bgDemoBtn.textContent = "Keep setting up in background & lock now";
           }
@@ -2098,7 +2092,7 @@ async function renderBuyerView(orderId) {
         <div class="phone-pad" style="padding-top:12px;">
           ${consentBar}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
+            <span class="muted" style="font-size:13px;">${escapeHtml(order.sellerHandle)} · ${escapeHtml(order.itemName)}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
           <div style="font-size:11.5px;margin-bottom:12px;" class="muted">
@@ -2221,7 +2215,7 @@ async function renderBuyerView(orderId) {
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
+            <span class="muted" style="font-size:13px;">${escapeHtml(order.sellerHandle)} · ${escapeHtml(order.itemName)}</span>
             <div style="display:flex;align-items:center;gap:8px;">
               <span class="test-mode-stamp">TEST MODE</span>
               ${stampHtml}
@@ -2257,7 +2251,7 @@ async function renderBuyerView(orderId) {
               : `<div class="banner banner-warn" style="margin-bottom:12px;">
                    <strong>Opened on a different device or cleared browser:</strong> Your delivery code is saved only on the device that locked this order. Restore it from your encrypted backup.
                  </div>
-                 <button class="btn btn-primary btn-full" id="btn-open-recover" type="button">Restore delivery code from backup (.enc.json)</button>`
+                 <button class="btn btn-primary btn-full" id="btn-open-recover" type="button">Restore your delivery code</button>`
           }
           <div id="buyer-action-fb"></div>
 
@@ -2285,7 +2279,7 @@ async function renderBuyerView(orderId) {
               <p class="muted" style="margin:0 0 8px;font-size:12px;">Both buyer and seller can attach timestamped statements anchored to the public verification log. Carly does not arbitrate disputes.</p>
               ${
                 (order.statements || []).length
-                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${s.text}</span></div>`).join("")
+                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${escapeHtml(s.text)}</span></div>`).join("")
                   : `<p class="muted" style="margin:0 0 10px;font-size:0.86rem;">No statements attached yet.</p>`
               }
               ${
@@ -2316,7 +2310,7 @@ async function renderBuyerView(orderId) {
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
+            <span class="muted" style="font-size:13px;">${escapeHtml(order.sellerHandle)} · ${escapeHtml(order.itemName)}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
 
@@ -2363,7 +2357,7 @@ async function renderBuyerView(orderId) {
               <p class="muted" style="margin:0 0 8px;font-size:12px;">Both buyer and seller can attach timestamped statements anchored to the public verification log. Carly does not arbitrate disputes.</p>
               ${
                 (order.statements || []).length
-                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${s.text}</span></div>`).join("")
+                  ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${escapeHtml(s.text)}</span></div>`).join("")
                   : `<p class="muted" style="margin:0 0 10px;font-size:0.86rem;">No statements attached yet.</p>`
               }
               ${
@@ -2417,7 +2411,12 @@ async function renderBuyerView(orderId) {
         render();
         // Pre-boot WASM silently right away so saved wallets recover in ~2.5s and setup feels instant
         if (!wasmReadyChannel && !wasmFiber) {
-          bootBrowserWasmNode(render).catch(() => {});
+          runPasskeyAndPreopenChannel(render).catch((err) => {
+            measureWalletStage("setup-error", { message: err.message });
+            coldStartState.error = "Wallet setup could not complete. Try again or use the demo wallet.";
+            coldStartState.step = 0;
+            render();
+          });
         }
       };
     }
@@ -2434,7 +2433,8 @@ async function renderBuyerView(orderId) {
       btnSetup.onclick = async () => {
         try {
           await runPasskeyAndPreopenChannel(render);
-        } catch {
+        } catch (err) {
+          measureWalletStage("setup-error", { message: err.message });
           coldStartState.error = "Wallet setup could not complete. Try again or use the demo wallet.";
           coldStartState.step = 0;
           render();
@@ -2456,18 +2456,18 @@ async function renderBuyerView(orderId) {
           await wasmFiber.invokeCommand("send_payment", [{ invoice: invOrder.depositInvoiceAddress, tlc_expiry_limit: cappedLimitHex }]);
         }
         await wasmFiber.invokeCommand("send_payment", [{ invoice: invOrder.invoiceAddress, tlc_expiry_limit: cappedLimitHex }]);
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 30; i++) {
           const { order: synced } = await api("GET", `/api/orders/${order.id}`);
           if (synced.status === "LOCKED") {
             Object.assign(order, synced);
             render();
             return;
           }
-          await new Promise((r) => setTimeout(r, 150));
+          await new Promise((r) => setTimeout(r, 1000));
         }
         throw new Error("Payment sent; waiting for lock confirmation.");
       } catch (err) {
-        if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+        if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
         triggerBtn.disabled = false;
       }
     };
@@ -2492,7 +2492,7 @@ async function renderBuyerView(orderId) {
           render();
         } catch (err) {
           logTesterEvent("fail", { path: order.asset === "TUSD" ? "tusd-hosted" : "demo-wallet", failureStep: "demo-lock" });
-          stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          stEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
           btnPayDemo.disabled = false;
         }
       };
@@ -2555,7 +2555,7 @@ async function renderBuyerView(orderId) {
           Object.assign(order, cancelled);
           render();
         } catch (err) {
-          fb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          fb.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
           preCancelBtn.disabled = false;
         }
       };
@@ -2577,7 +2577,7 @@ async function renderBuyerView(orderId) {
           Object.assign(order, updated);
           render();
         } catch (err) {
-          if (sfb) sfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          if (sfb) sfb.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
         }
       };
     }
@@ -2634,7 +2634,7 @@ async function renderSellerListView() {
       ({ item, order, st }) => `
       <div class="kv">
         <span>
-          <strong>${order?.itemName || item.itemName}</strong>
+          <strong>${escapeHtml(order?.itemName || item.itemName)}</strong>
           <br/><span class="muted" style="font-size:12px;">${order ? formatAssetAmount(order) : `${item.amountCkb} test CKB`} · ${st}</span>
         </span>
         <span style="white-space:nowrap;font-size:13px;">
@@ -2712,7 +2712,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
 
     appEl.innerHTML = wrapPhoneShell(`
       ${renderOrderStepTracker(order, "seller", payout)}
-      <article class="waybill" aria-label="Seller dispatch slip for ${order.itemName}">
+      <article class="waybill" aria-label="Seller dispatch slip for ${escapeHtml(order.itemName)}">
         ${isLocked ? `<div class="waybill-staple" aria-hidden="true"></div>` : ""}
         <div class="waybill-body">
           <div class="waybill-top">
@@ -2728,9 +2728,9 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
             <div>
-              <p class="waybill-item">${order.itemName}</p>
+              <p class="waybill-item">${escapeHtml(order.itemName)}</p>
               <p class="waybill-seller">
-                Seller: <strong>${order.sellerHandle}</strong> ·
+                Seller: <strong>${escapeHtml(order.sellerHandle)}</strong> ·
                 ${sellerAuthorized ? "Verified seller link" : "Settle-by-code"}
               </p>
             </div>
@@ -2813,7 +2813,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
                 : `<div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px;margin:10px 0;" id="withdraw-box">
                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
                        <strong style="font-size:13.5px;">Withdraw ${order.asset === "TUSD" ? "test TUSD" : "test CKB"} to my wallet</strong>
-                       <span class="pill pill-neutral">${order.asset === "TUSD" ? "xUDT L1" : "MIN 61 CKB"}</span>
+                       <span class="pill pill-neutral">${order.asset === "TUSD" ? "TEST DOLLAR PAYOUT" : "MIN 61 CKB"}</span>
                      </div>
                      <p class="muted" style="margin:0 0 8px;font-size:12px;">
                        Settled funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong> from a testnet float <code>[DISCLOSED]</code>.
@@ -2823,7 +2823,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
                          ? `<div class="banner banner-warn" style="margin:0 0 8px;"><strong>Auto-forward fallback:</strong> ${order.autoForwardError || "Auto-forward did not complete."} Your settled balance is held safely below until withdrawn.</div>`
                          : ""
                      }
-                     ${payout?.status === "FAILED" && payout?.error && order.autoForwardStatus !== "FAILED_FALLBACK" ? `<div class="banner banner-danger" style="margin:0 0 8px;">${payout.error}</div>` : ""}
+                     ${payout?.status === "FAILED" && payout?.error && order.autoForwardStatus !== "FAILED_FALLBACK" ? `<div class="banner banner-danger" style="margin:0 0 8px;">${escapeHtml(payout.error)}</div>` : ""}
                      <div class="field" style="margin-bottom:8px;">
                        <input id="withdraw-addr-input" class="mono" value="${order.payoutAddress ? order.payoutAddress.replace(/"/g, "&quot;") : ""}" ${order.payoutAddress ? "readonly" : ""} placeholder="ckt1... (CKB testnet address)" aria-label="CKB testnet payout address" />
                      </div>
@@ -2872,12 +2872,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         <div class="settings-body">
           <div class="kv"><span>Order ID</span><span class="mono">${order.id}</span></div>
           <div class="banner banner-warn">
-            <strong>Custody Disclosure [DISCLOSED]:</strong> Buyer locked funds are held by Fiber's hashlock (neither Carly nor the seller can claim without <code>S₂</code>). Settled seller funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong> from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
+            <strong>Custody Disclosure [DISCLOSED]:</strong> The buyer’s goods payment stays locked until the buyer shares their delivery code. Settled seller funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong> from a testnet float. No arbitration by design — expiry, neutral record, and statements only.
           </div>
           <h3 style="margin-top:14px;">Neutral Party Statements</h3>
           ${
             (order.statements || []).length
-              ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${s.text}</span></div>`).join("")
+              ? order.statements.map((s) => `<div class="kv"><span><strong>${s.role.toUpperCase()}</strong> (${s.timestamp.slice(0, 19)}Z)</span><span>${escapeHtml(s.text)}</span></div>`).join("")
               : `<p class="muted" style="margin:0 0 10px;font-size:0.86rem;">No statements attached yet.</p>`
           }
           ${
@@ -2911,7 +2911,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             </div>`;
           }
         } catch (err) {
-          if (box) box.innerHTML = `<div class="banner banner-danger" style="margin-top:8px;">${err.message}</div>`;
+          if (box) box.innerHTML = `<div class="banner banner-danger" style="margin-top:8px;">${escapeHtml(err.message)}</div>`;
         } finally {
           btnRiderLink.disabled = false;
         }
@@ -2924,7 +2924,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         const dfb = document.getElementById("dispatch-feedback");
         const s1Hex = localStorage.getItem(`carly_seller_s1_${order.id}`) || "";
         if (!s1Hex) {
-          dfb.innerHTML = `<div class="banner banner-danger">Seller secret S₁ is stored only in the browser that created this order (server never received S₁ before dispatch).</div>`;
+          dfb.innerHTML = `<div class="banner banner-danger">Use the browser that created this order to confirm dispatch. Its private dispatch key stays on that device until you send the parcel.</div>`;
           return;
         }
         btnDispatch.disabled = true;
@@ -2938,7 +2938,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           Object.assign(order, updated);
           render();
         } catch (err) {
-          dfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          dfb.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
           btnDispatch.disabled = false;
         }
       };
@@ -2960,7 +2960,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           Object.assign(order, updated);
           render();
         } catch (err) {
-          sfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          sfb.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
         }
       };
     }
@@ -3038,7 +3038,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
       } catch (err) {
         if (seq !== verifySeq) return { matched, empty: false, payable: false };
         if (localCheckEl) {
-          localCheckEl.innerHTML = `<div class="banner banner-danger" id="payment-unavailable-banner" style="margin:0 0 10px;"><strong>Payment verification unavailable — DO NOT HAND OVER PARCEL.</strong> ${err.message}</div>`;
+          localCheckEl.innerHTML = `<div class="banner banner-danger" id="payment-unavailable-banner" style="margin:0 0 10px;"><strong>Payment verification unavailable — DO NOT HAND OVER PARCEL.</strong> ${escapeHtml(err.message)}</div>`;
         }
         if (btnSettle) btnSettle.disabled = true;
         return { matched: true, empty: false, payable: false };
@@ -3108,7 +3108,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             }
           } catch {}
           btnSettle.disabled = false;
-          showSellerToast("banner-danger", `<strong>Settlement rejected — DO NOT hand over parcel:</strong> ${err.message}`);
+          showSellerToast("banner-danger", `<strong>Settlement rejected — DO NOT hand over parcel:</strong> ${escapeHtml(err.message)}`);
         }
       };
     }
@@ -3120,7 +3120,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         try {
           await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: fakeCode });
         } catch (err) {
-          showSellerToast("banner-ok", `<strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${err.message}</code>. Funds remain <strong>LOCKED</strong>.`);
+          showSellerToast("banner-ok", `<strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${escapeHtml(err.message)}</code>. Funds remain <strong>LOCKED</strong>.`);
         }
       };
     }
@@ -3175,7 +3175,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           payout = res.payout;
           render();
         } catch (err) {
-          if (wfb) wfb.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          if (wfb) wfb.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
           btnWithdraw.disabled = false;
           btnWithdraw.textContent = "Withdraw to my wallet";
         }
@@ -3384,7 +3384,7 @@ function renderSellerAggregatesCard(events = []) {
       ${
         rows.length === 0
           ? `<p class="muted">No completed or closed seller orders logged yet.</p>`
-          : `<div class="table-wrap">
+          : `<div class="table-wrap" tabindex="0" role="region" aria-label="Order records">
               <table class="data-table">
                 <thead>
                   <tr><th>Seller</th><th>Settled (own wallet)</th><th>Refunded (pre-dispatch)</th><th>Refunded (post-dispatch)</th><th>Demo orders</th></tr>
@@ -3395,8 +3395,8 @@ function renderSellerAggregatesCard(events = []) {
                       <td>
                         ${
                           r.sellerId
-                            ? `<a href="#/s/${r.sellerId}" class="mono" style="text-decoration:underline;">${r.sellerId.slice(0, 12)}…</a> <span class="muted">(${r.sellerHandle || "unnamed"} · self-declared)</span>`
-                            : `<strong>${r.sellerHandle || "unknown"}</strong> <span class="pill pill-neutral" style="font-size:10px;">legacy, unverified</span>`
+                            ? `<a href="#/s/${r.sellerId}" class="mono" style="text-decoration:underline;">${r.sellerId.slice(0, 12)}…</a> <span class="muted">(${escapeHtml(r.sellerHandle || "unnamed")} · self-declared)</span>`
+                            : `<strong>${escapeHtml(r.sellerHandle || "unknown")}</strong> <span class="pill pill-neutral" style="font-size:10px;">legacy, unverified</span>`
                         }
                       </td>
                       <td class="mono">${r.settled}</td>
@@ -3417,7 +3417,7 @@ async function renderSellerPublicProfileView(sellerId) {
   try {
     data = await api("GET", `/api/sellers/${sellerId}/orders`);
   } catch (err) {
-    appEl.innerHTML = `<div class="shell-wide"><div class="card"><div class="banner banner-danger">${err.message}</div><a href="#/verify" class="btn">Back to /verify</a></div></div>`;
+    appEl.innerHTML = `<div class="shell-wide"><div class="card"><div class="banner banner-danger">${escapeHtml(err.message)}</div><a href="#/verify" class="btn">Back to /verify</a></div></div>`;
     return;
   }
   const agg = data.aggregate || {};
@@ -3444,7 +3444,7 @@ async function renderSellerPublicProfileView(sellerId) {
         </div>
         <p class="mono" style="margin:8px 0 4px;font-size:14px;">Seller ID: <strong>${data.sellerId}</strong></p>
         <p class="muted" style="margin:0 0 12px;font-size:13px;">
-          Handle: <strong>${data.sellerHandle || "none"}</strong> <span class="pill pill-neutral" style="font-size:10.5px;">self-declared</span> ·
+          Handle: <strong>${escapeHtml(data.sellerHandle || "none")}</strong> <span class="pill pill-neutral" style="font-size:10.5px;">self-declared</span> ·
           Check this Seller ID matches the Carly link in the seller's Instagram or WhatsApp bio. Carly does not verify Instagram ownership.
         </p>
         <div class="stat-strip" style="margin-bottom:14px;">
@@ -3474,16 +3474,18 @@ async function renderSellerPublicProfileView(sellerId) {
                      <button type="button" class="btn" id="btn-close-receipt" style="padding:4px 10px;font-size:12px;">Close</button>
                    </span>
                  </div>
-                 <div class="kv"><span>Item</span><strong>${receiptOrder.itemName}</strong></div>
+                 <div class="kv"><span>Item</span><strong>${escapeHtml(receiptOrder.itemName)}</strong></div>
                  <div class="kv"><span>Amount / Fee</span><span class="mono">${formatAssetAmount(receiptOrder)} (fee: ${receiptOrder.platformFeeDisplay || 0})</span></div>
                  <div class="kv"><span>Status</span><strong>${receiptOrder.status}</strong></div>
                  <div class="kv"><span>Fiber payment hash</span><code style="word-break:break-all;">${receiptOrder.paymentHash || "—"}</code></div>
                  <div class="kv"><span>Payout status / L1 tx</span><code style="word-break:break-all;">${receiptOrder.payout?.status || receiptOrder.autoForwardStatus || "NONE"}${receiptOrder.payout?.txHash ? ` (${receiptOrder.payout.txHash})` : ""}</code></div>
-                 <div class="kv"><span>Latest L1 anchor tx</span><code style="word-break:break-all;">${latestAnchorCache?.txHash || "See #/verify"}</code></div>
+                 <div class="kv"><span>Event sequence</span><code>${receiptOrder.receiptEventSeq || "Not recorded"}</code></div>
+                 <div class="kv"><span>Event hash</span><code style="word-break:break-all;">${receiptOrder.receiptEventHash || "Not recorded"}</code></div>
+                 <div class="kv"><span>L1 anchor covering this event</span><code style="word-break:break-all;">${receiptOrder.receiptAnchor?.txHash || "Not anchored yet"}</code></div>
                </div>`
             : ""
         }
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Order records">
           <table class="data-table">
             <thead><tr><th>Order</th><th>Item</th><th>Amount</th><th>Status</th><th>Payout</th><th>Created</th><th>Receipt</th></tr></thead>
             <tbody>
@@ -3493,7 +3495,7 @@ async function renderSellerPublicProfileView(sellerId) {
                       .map(
                         (o) => `<tr>
                     <td class="mono">${o.id}</td>
-                    <td>${o.itemName}</td>
+                    <td>${escapeHtml(o.itemName)}</td>
                     <td class="mono">${formatAssetAmount(o)}</td>
                     <td><span class="pill pill-neutral">${o.status}</span></td>
                     <td class="mono">${o.payout?.status || o.autoForwardStatus || "—"}</td>
@@ -3536,7 +3538,7 @@ async function renderSellerPublicProfileView(sellerId) {
             [
               o.id,
               o.createdAt || "",
-              `"${String(o.itemName || "").replace(/"/g, '""')}"`,
+              csvCell(o.itemName),
               o.asset || "CKB",
               o.asset === "TUSD" ? (o.amountTusd ?? o.amountCkb) : o.amountCkb,
               o.asset === "TUSD" ? (o.depositTusd ?? o.depositCkb) : o.depositCkb,
@@ -3596,7 +3598,7 @@ async function renderVerifyView() {
         ${
           anchorCheck.present
             ? `<div class="banner ${anchorCheck.ok ? "banner-ok" : "banner-danger"}" id="anchor-result">
-                 <strong>${anchorCheck.detail}</strong><br/>
+                 <strong>${escapeHtml(anchorCheck.detail)}</strong><br/>
                  CKB Testnet Tx: <a href="${anchor.explorerUrl}" target="_blank" rel="noopener" class="mono">${anchor.txHash}</a>
                </div>`
             : `<div class="banner banner-warn" id="anchor-result">No CKB testnet anchor tx recorded yet.</div>`
@@ -3632,7 +3634,7 @@ async function renderVerifyView() {
         ${
           events.length === 0
             ? `<p class="muted">No protocol events recorded yet.</p>`
-            : `<div class="table-wrap">
+            : `<div class="table-wrap" tabindex="0" role="region" aria-label="Order records">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -3706,7 +3708,7 @@ async function renderBenchmarksView() {
       </div>
       <p class="muted">${b.label} All figures below are from automated CKB Testnet (<code>fnn v0.10.1</code>) benchmark runs, separated from live product orders.</p>
 
-      <div class="table-wrap" style="margin:14px 0;">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Order records" style="margin:14px 0;">
         <table class="data-table">
           <thead>
             <tr>
@@ -3833,7 +3835,7 @@ async function renderHowItWorksView(initialTab = null) {
     const cold10 = bench?.railwayColdStarts10;
     const cap = bench?.tlcExpiryCapTest;
 
-    let tabBody = "";
+    let tabBody;
     if (judgeTab === "overview") {
       tabBody = `
         <div class="card">
@@ -3894,7 +3896,7 @@ async function renderHowItWorksView(initialTab = null) {
           ${
             anchorCheck.present
               ? `<div class="banner ${anchorCheck.ok ? "banner-ok" : "banner-danger"}" id="anchor-result">
-                   <strong>${anchorCheck.detail}</strong><br/>
+                   <strong>${escapeHtml(anchorCheck.detail)}</strong><br/>
                    CKB Testnet Tx: <a href="${anchor.explorerUrl}" target="_blank" rel="noopener" class="mono">${anchor.txHash}</a>
                  </div>`
               : `<div class="banner banner-warn" id="anchor-result">No CKB testnet anchor tx recorded yet.</div>`
@@ -3911,7 +3913,7 @@ async function renderHowItWorksView(initialTab = null) {
           ${
             events.length === 0
               ? `<p class="muted">No protocol events recorded yet.</p>`
-              : `<div class="table-wrap">
+              : `<div class="table-wrap" tabindex="0" role="region" aria-label="Order records">
                   <table class="data-table">
                     <thead>
                       <tr><th>Seq</th><th>Event</th><th>Timestamp (UTC)</th><th>Prev Hash</th><th>Entry Hash</th><th>Preimage Proof</th></tr>
@@ -3946,7 +3948,7 @@ async function renderHowItWorksView(initialTab = null) {
             <span class="pill pill-warn">[BENCHMARK / HARNESS DATA]</span>
           </div>
           <p class="muted" style="margin-top:0;">All benchmark runs are separated from live product orders and backed by raw fixtures in <code>fixtures/</code>.</p>
-          <div class="table-wrap" style="margin:12px 0;">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Order records" style="margin:12px 0;">
             <table class="data-table">
               <thead>
                 <tr><th>Benchmark Path</th><th>n</th><th>Successes</th><th>Wilson 95% CI</th><th>Measured Timings</th></tr>
@@ -3980,7 +3982,7 @@ async function renderHowItWorksView(initialTab = null) {
           <h2>Own Browser Fiber Node (WASM + Passkey)</h2>
           <p class="muted">
             Run a real <code>@nervosnetwork/fiber-js@0.10.1</code> light node inside this tab with IndexedDB persistence (COOP/COEP isolated).
-            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (~1–2 min L1 confirm; return visits recover from IndexedDB in ~2.5s).
+            First-time setup claims testnet CKB from the faucet and opens a 500 CKB 1-hop channel to Carly Hub (waits for network confirmation; return visits reuse the saved channel).
           </p>
           <div class="kv">
             <span>Active Buyer Wallet Mode</span>
@@ -3996,7 +3998,7 @@ async function renderHowItWorksView(initialTab = null) {
                    <div class="wallet-progress-meta">
                      <span class="wallet-progress-status">
                        <span class="live-dot ${wasmReadyChannel || !hiwActiveDot ? "is-ready" : ""}"></span>
-                       <span id="wallet-substatus" data-mode="tech">${coldStartState.techSubStatus || coldStartState.message || "Booting Fiber WASM..."}</span>
+                       <span id="wallet-substatus" data-mode="tech">${escapeHtml(coldStartState.techSubStatus || coldStartState.message || "Booting Fiber WASM...")}</span>
                      </span>
                      <strong class="tabular" id="wallet-progress-pct">${coldStartState.progressPct}%</strong>
                    </div>
@@ -4090,7 +4092,7 @@ async function renderHowItWorksView(initialTab = null) {
           saveLocalOrder(order, sellerToken);
           location.hash = `#/pay/${order.id}`;
         } catch (err) {
-          if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${err.message}</div>`;
+          if (stEl) stEl.innerHTML = `<div class="banner banner-danger">${escapeHtml(err.message)}</div>`;
           btnLaunch.disabled = false;
           btnLaunch.textContent = "Launch live test order →";
         }
@@ -4216,7 +4218,7 @@ async function renderSelfTestView() {
             Median timings: Lock <code>${lastRun.summary.medianLockMs ?? "—"} ms</code> · Settle <code>${lastRun.summary.medianSettleMs ?? "—"} ms</code> · Cancel <code>${lastRun.summary.medianCancelMs ?? "—"} ms</code>
             · Excluded from product stats: <code>${lastRun.excludedFromProductStats}</code>
           </div>
-          <div class="table-wrap" style="margin-top:12px;">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Order records" style="margin-top:12px;">
             <table class="data-table" id="selftest-table">
               <thead>
                 <tr>
@@ -4239,7 +4241,7 @@ async function renderSelfTestView() {
                       <td class="mono">${c.lockMs != null ? c.lockMs + " ms" : "—"}</td>
                       <td class="mono">${c.actionMs != null ? c.actionMs + " ms" : "—"}</td>
                       <td class="mono">${c.totalMs != null ? c.totalMs + " ms" : "—"}</td>
-                      <td>${c.ok ? `<span class="pill pill-ok">PASS</span>` : `<span class="pill pill-danger">FAIL: ${c.error || "error"}</span>`}</td>
+                      <td>${c.ok ? `<span class="pill pill-ok">PASS</span>` : `<span class="pill pill-danger">FAIL: ${escapeHtml(c.error || "error")}</span>`}</td>
                     </tr>`
                   )
                   .join("")}
@@ -4286,6 +4288,13 @@ async function renderSelfTestView() {
 // Can ONLY view delivery details, check code, and settle. No cancel/withdraw.
 // =========================================================================
 async function renderRiderView(orderId, riderToken) {
+  const tokenKey = `carly_rider_token_${orderId}`;
+  if (riderToken) {
+    sessionStorage.setItem(tokenKey, riderToken);
+    history.replaceState(null, "", `#/rider/${orderId}`);
+  } else {
+    riderToken = sessionStorage.getItem(tokenKey) || "";
+  }
   let order;
   let riderAuthorized = false;
   const load = async () => {
@@ -4301,7 +4310,7 @@ async function renderRiderView(orderId, riderToken) {
   try {
     await load();
   } catch (err) {
-    appEl.innerHTML = wrapPhoneShell(`<div class="phone-pad"><div class="banner banner-danger">${err.message}</div></div>`);
+    appEl.innerHTML = wrapPhoneShell(`<div class="phone-pad"><div class="banner banner-danger">${escapeHtml(err.message)}</div></div>`);
     return;
   }
 
@@ -4334,8 +4343,8 @@ async function renderRiderView(orderId, riderToken) {
         </div>
 
         <div style="background:var(--surface);border-radius:var(--radius-card);padding:8px 14px;margin-bottom:14px;font-size:13.5px;">
-          <div class="kv"><span>Item</span><strong>${order.itemName}</strong></div>
-          <div class="kv"><span>Seller</span><span>${order.sellerHandle}</span></div>
+          <div class="kv"><span>Item</span><strong>${escapeHtml(order.itemName)}</strong></div>
+          <div class="kv"><span>Seller</span><span>${escapeHtml(order.sellerHandle)}</span></div>
           <div class="kv"><span>Total locked</span><strong class="tabular">${formatAssetAmount(order)}</strong></div>
         </div>
 
@@ -4392,7 +4401,7 @@ async function renderRiderView(orderId, riderToken) {
           return;
         }
         busy = true;
-        statusBanner = `<div class="banner banner-info">Checking payment on Fiber... Do NOT hand over yet.</div>`;
+        statusBanner = `<div class="banner banner-info">Checking the locked payment... Do NOT hand over yet.</div>`;
         draw();
         try {
           const headers = riderToken ? { "X-Carly-Rider-Token": riderToken } : {};
@@ -4404,6 +4413,13 @@ async function renderRiderView(orderId, riderToken) {
             draw();
             return;
           }
+          if (live.handoverAuthorized && live.order?.status === "SETTLED") {
+            Object.assign(order, live.order);
+            busy = false;
+            statusBanner = "";
+            draw();
+            return;
+          }
           const settled = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val }, headers);
           Object.assign(order, settled.order);
           busy = false;
@@ -4411,7 +4427,7 @@ async function renderRiderView(orderId, riderToken) {
           draw();
         } catch (err) {
           busy = false;
-          statusBanner = `<div class="banner banner-danger"><strong>Network or hub error — DO NOT HAND OVER yet.</strong> ${err.message}<br/>Tap Confirm again once signal returns.</div>`;
+          statusBanner = `<div class="banner banner-danger"><strong>Network or hub error — DO NOT HAND OVER yet.</strong> ${escapeHtml(err.message)}<br/>Tap Confirm again once signal returns.</div>`;
           draw();
         }
       };

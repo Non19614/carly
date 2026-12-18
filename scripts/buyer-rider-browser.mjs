@@ -1,0 +1,65 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+const base = process.env.CARLY_WEB_URL || "http://127.0.0.1:4189";
+const request = async (route, body, headers = {}) => fetch(base + route, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }).then(async (response) => ({ status: response.status, body: await response.json() }));
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const report = { recordedAt: new Date().toISOString(), mode: "REAL_CHROME_AND_LOCAL_FNN_TESTNET", pass: false };
+try {
+  const created = await request("/api/orders", { sellerHandle: "@browser-lifecycle", itemName: "Recovery and rider", amountCkb: 10, dispatchCost: 0, kind: "benchmark" });
+  assert.equal(created.status, 201);
+  const { order, sellerToken } = created.body;
+  const buyer = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  await buyer.goto(`${base}/#/pay/${order.id}`, { waitUntil: "networkidle" });
+  const code = await buyer.evaluate((id) => JSON.parse(localStorage.getItem(`carly_secret_${id}`)).deliveryCode, order.id);
+  await buyer.click("#btn-pay-demo");
+  await buyer.waitForFunction(() => document.body.innerText.includes("LOCKED"), { timeout: 30000 });
+  report.buyerLockTaps = 1;
+  await buyer.evaluate(() => localStorage.clear());
+  await buyer.reload({ waitUntil: "networkidle" });
+  await buyer.click("#btn-open-recover");
+  assert.match(await buyer.locator("body").innerText(), /Your money is safe/);
+  let codePosts = 0;
+  buyer.on("request", (request) => { if (request.method() === "POST") codePosts++; });
+  const wrong = code.slice(0, -1) + (code.endsWith("A") ? "B" : "A");
+  await buyer.fill("#typed-restore-input", wrong);
+  await buyer.click("#btn-restore-typed");
+  await buyer.waitForFunction(() => document.body.innerText.includes("does not match this order"));
+  assert.equal(codePosts, 0);
+  report.wrongRestoreRejectedLocally = true;
+  await buyer.fill("#typed-restore-input", code);
+  await buyer.click("#btn-restore-typed");
+  await buyer.waitForFunction((id) => JSON.parse(localStorage.getItem(`carly_secret_${id}`))?.deliveryCode !== undefined, order.id);
+  assert.equal(await buyer.evaluate((id) => JSON.parse(localStorage.getItem(`carly_secret_${id}`)).deliveryCode, order.id), code);
+  report.typedRestorePreservesCode = true;
+  const issued = await request(`/api/orders/${order.id}/rider-link`, {}, { "X-Carly-Seller-Token": sellerToken });
+  const riderContext = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  const rider = await riderContext.newPage();
+  await rider.goto(`${base}/#/rider/${order.id}#rt=${issued.body.riderToken}`, { waitUntil: "networkidle" });
+  await rider.fill("#rider-code-input", code);
+  await riderContext.setOffline(true);
+  await rider.click("#btn-rider-confirm");
+  await rider.waitForFunction(() => document.body.innerText.includes("Network or hub error"));
+  assert.ok(!(await rider.locator("#rider-big-status").innerText()).includes("SAFE TO HAND OVER"));
+  report.offlineFailsClosed = true;
+  await riderContext.setOffline(false);
+  let settleRequests = 0;
+  await rider.route("**/settle", async (route) => {
+    settleRequests++;
+    await route.fetch();
+    await route.abort("failed"); // Node settled, but the rider loses the response.
+  });
+  await rider.click("#btn-rider-confirm");
+  await rider.waitForFunction(() => document.body.innerText.includes("Network or hub error"));
+  await rider.click("#btn-rider-confirm");
+  await rider.waitForFunction(() => document.querySelector("#rider-big-status")?.innerText.includes("SAFE TO HAND OVER"));
+  assert.equal(settleRequests, 1);
+  report.lostSettlementResponseRecovered = true;
+  report.singleSettlementRequest = true;
+  report.riderConfirmTapsAfterCodeEntry = 1;
+  const events = await fetch(`${base}/api/verify-log`).then((r) => r.json());
+  assert.equal(events.events.filter((event) => event.orderId === order.id && event.type === "GOODS_HOLD_SETTLED").length, 1);
+  report.singleSettlementEvent = true;
+  report.pass = true;
+} catch (error) { report.error = error.stack; process.exitCode = 1; }
+finally { await browser.close(); fs.writeFileSync("fixtures/buyer_rider_browser.json", JSON.stringify(report, null, 2) + "\n"); console.log(JSON.stringify(report)); }

@@ -5,7 +5,6 @@ fixtures/
 docs/
 scripts/
 server/
-packages/
 .env
 .env.*
 *.log

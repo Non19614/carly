@@ -1,0 +1,31 @@
+{
+  "recordedAt": "2026-12-18T06:40:41.942Z",
+  "mode": "REAL_BROWSER_STORED_XSS",
+  "tests": [
+    {
+      "route": "/pay/ord_152c9e187680eba97bc4fe05310b4af1",
+      "injectedElements": 0,
+      "executed": false,
+      "pass": true
+    },
+    {
+      "route": "/seller/ord_152c9e187680eba97bc4fe05310b4af1#capability-redacted",
+      "injectedElements": 0,
+      "executed": false,
+      "pass": true
+    },
+    {
+      "route": "/rider/ord_152c9e187680eba97bc4fe05310b4af1#capability-redacted",
+      "injectedElements": 0,
+      "executed": false,
+      "pass": true
+    },
+    {
+      "route": "/verify",
+      "injectedElements": 0,
+      "executed": false,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

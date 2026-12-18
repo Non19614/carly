@@ -1,0 +1,30 @@
+{
+  "recordedAt": "2026-12-18T06:38:38.498Z",
+  "mode": "REAL_CHROME_AND_FNN_TESTNET_BENCHMARK_ORDERS",
+  "orders": [
+    {
+      "id": "ord_884c5f5e61250a52c5f22b0b9dfb6b1b",
+      "asset": "CKB",
+      "amount": 10,
+      "status": "SETTLED"
+    },
+    {
+      "id": "ord_09b45fc875048790b06911c7284a229e",
+      "asset": "TUSD",
+      "amount": 5,
+      "status": "SETTLED"
+    },
+    {
+      "id": "ord_d8ad20739976a921a8ed79d467ce028b",
+      "asset": "CKB",
+      "amount": 8,
+      "status": "CANCELLED"
+    }
+  ],
+  "pass": true,
+  "sellerId": "19f00acab413b4df433013051187af54",
+  "filtersAndAssetTotals": true,
+  "csvRows": 2,
+  "formulaInjectionNeutralized": true,
+  "receiptIncludesProtocolReferences": true
+}
