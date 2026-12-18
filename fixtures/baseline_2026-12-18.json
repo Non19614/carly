@@ -1,0 +1,177 @@
+{
+  "recordedAt": "2026-12-18T01:06:10.137Z",
+  "gitHead": "4a0c1fb",
+  "liveWeb": "https://carly-five.vercel.app",
+  "liveApi": "https://app-production-cad57e53.up.railway.app",
+  "build": {
+    "exists": true,
+    "jsFileCount": 1,
+    "totalJsRawBytes": 17349782,
+    "totalJsGzipBytes": 7594897,
+    "totalJsRawKB": 16943.15,
+    "totalJsGzipKB": 7416.89,
+    "files": [
+      {
+        "name": "index-B-BcUH8l.css",
+        "rawBytes": 26312,
+        "gzipBytes": 5747,
+        "rawKB": 25.7,
+        "gzipKB": 5.61
+      },
+      {
+        "name": "index-DUFjcaeD.js",
+        "rawBytes": 17349782,
+        "gzipBytes": 7594897,
+        "rawKB": 16943.15,
+        "gzipKB": 7416.89
+      }
+    ]
+  },
+  "quality": {
+    "lintScope": "node --check server/index.mjs packages/escrow-core/constants.mjs packages/escrow-core/crypto.mjs packages/escrow-core/escrow-service.mjs packages/escrow-core/fiber-client.mjs packages/escrow-core/payout-service.mjs packages/escrow-core/reconciliation.mjs scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs",
+    "lintPassed": true,
+    "testTotal": 20,
+    "testPass": 20,
+    "testFail": 0,
+    "testDurationMs": 341.636667
+  },
+  "live": {
+    "health": {
+      "ok": true,
+      "hubOnline": true,
+      "fiberVersion": "0.10.1",
+      "readyChannels": 21,
+      "demoHostedBuyerAvailable": true,
+      "demoBuyerTusdReady": true,
+      "openOrders": 16,
+      "hubVolumeUsage": {
+        "mountPath": "/data",
+        "usedMB": 166.71,
+        "totalMB": 433.25,
+        "availMB": 256.82,
+        "usedPct": 38.48,
+        "checkedAt": "2026-12-18T01:03:57.793Z"
+      }
+    },
+    "stats": {
+      "ok": true,
+      "totalEvents": 263,
+      "productOrders": {
+        "totalOrders": 29,
+        "locked": 5,
+        "settled": 10,
+        "cancelled": 6,
+        "expired": 0,
+        "depositSettled": 11,
+        "depositCancelled": 1,
+        "medianLockMs": 315,
+        "medianDepositSettleMs": 182,
+        "medianSettleMs": 164,
+        "medianCancelMs": 42
+      },
+      "benchmarkOrders": {
+        "totalOrders": 22,
+        "locked": 0,
+        "settled": 12,
+        "cancelled": 7,
+        "expired": 0,
+        "depositSettled": 3,
+        "depositCancelled": 1,
+        "medianLockMs": 179,
+        "medianDepositSettleMs": 174,
+        "medianSettleMs": 156,
+        "medianCancelMs": 37
+      }
+    },
+    "staleLockedCount": 5,
+    "lockedCountInLog": 5,
+    "staleLockedOrders": [
+      {
+        "orderId": "ord_ee4e2b9e84b4cb773a764e824942a539",
+        "lockedAt": "2026-12-16T22:20:24.063Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 1124
+      },
+      {
+        "orderId": "ord_be9c66535f2f9ad13b3de4f9e5373f8c",
+        "lockedAt": "2026-12-16T22:24:01.922Z",
+        "deliveryWindowMs": 43200000,
+        "overdueMinutes": 640
+      },
+      {
+        "orderId": "ord_a9eb4c3d59e630641a96805aa0db21c0",
+        "lockedAt": "2026-12-17T05:13:35.607Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 710
+      },
+      {
+        "orderId": "ord_9765fdc419e0e529b0610bc2b1ff22ca",
+        "lockedAt": "2026-12-17T07:34:53.727Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 569
+      },
+      {
+        "orderId": "ord_5c55a41c1da96d8ddab72a948a63f4b8",
+        "lockedAt": "2026-12-17T07:47:42.266Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 556
+      }
+    ]
+  },
+  "cdpTimings": {
+    "mobile375_home": {
+      "totalLoadMs": 40877,
+      "domContentLoadedMs": 36263,
+      "loadEventMs": 36263,
+      "fcpMs": 2863,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "mobile375_create": {
+      "totalLoadMs": 39355,
+      "domContentLoadedMs": 35967,
+      "loadEventMs": 35967,
+      "fcpMs": 1341,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "mobile375_verify": {
+      "totalLoadMs": 39285,
+      "domContentLoadedMs": 35951,
+      "loadEventMs": 35952,
+      "fcpMs": 1352,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "desktop1440_home": {
+      "overflow1440": false
+    },
+    "desktop1440_create": {
+      "overflow1440": false
+    },
+    "desktop1440_verify": {
+      "overflow1440": false
+    }
+  }
+}
