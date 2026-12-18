@@ -13,6 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  ALLOWED_DEPOSIT_RATES,
   CKB_DECIMALS,
   PLATFORM_FEE_BPS,
   SHANNONS_PER_CKB,
@@ -26,7 +27,7 @@ import { generateDeliverySecret, sha256Hex, hashChainEntry } from "../packages/e
 import { FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { EscrowService } from "../packages/escrow-core/escrow-service.mjs";
 import { PayoutService, computePlatformFeeForOrder } from "../packages/escrow-core/payout-service.mjs";
-import { buildFinancialReconciliation } from "../packages/escrow-core/reconciliation.mjs";
+import { buildFinancialReconciliation, computeSellerVerifyAggregates } from "../packages/escrow-core/reconciliation.mjs";
 
 function makeTmpDir(prefix = "carly-p1-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -132,16 +133,17 @@ class StubFiberNode {
   }
 }
 
-async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, asset = "CKB", payoutAddress = null } = {}) {
+async function createLockedOrder(svc, fiber, { amountCkb = 100, depositCkb = 10, depositRatePct = null, asset = "CKB", payoutAddress = null } = {}) {
   const s1Bytes = crypto.randomBytes(32);
   const s1Hex = "0x" + s1Bytes.toString("hex");
-  const h1Hex = depositCkb > 0 ? "0x" + crypto.createHash("sha256").update(s1Bytes).digest("hex") : null;
+  const h1Hex = depositCkb > 0 || depositRatePct ? "0x" + crypto.createHash("sha256").update(s1Bytes).digest("hex") : null;
   const { order, sellerToken } = svc.createOrder({
     sellerHandle: "@lagos_kicks",
     itemName: "Test Sneakers",
     asset,
     amountCkb,
     depositCkb,
+    ...(depositRatePct ? { depositRatePct } : {}),
     amountTusd: asset === "TUSD" ? amountCkb : null,
     depositTusd: asset === "TUSD" ? depositCkb : 0,
     depositPaymentHash: h1Hex,
@@ -694,4 +696,110 @@ test("1.10 Auto-forward restart recovery: interrupted REQUESTED payout transitio
   const recon = buildFinancialReconciliation({ orders: svc1.orders, payouts: p2.payouts });
   assert.equal(recon.anomalies.length, 0);
   assert.equal(recon.assets.CKB.display.availableSellerLiability, 99.5);
+});
+
+test("A1: Seller-selectable commitment deposit tiers (10/20/35/50%): rejects invalid rates and forfeit matches charged hold", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+
+  // Invalid deposit rates must be rejected with HTTP 400 INVALID_DEPOSIT_RATE
+  for (const badRate of [0, 5, 15, 25, 30, 51, 60, 100, -10, 12.5, "abc"]) {
+    assert.throws(
+      () =>
+        svc.createOrder({
+          sellerHandle: "@burnagadget",
+          itemName: "iPhone 15",
+          amountCkb: 100,
+          depositRatePct: badRate,
+          depositPaymentHash: "0x" + crypto.randomBytes(32).toString("hex"),
+        }),
+      (err) => err.statusCode === 400 && err.code === "INVALID_DEPOSIT_RATE"
+    );
+  }
+
+  // Allowed rates (10, 20, 35, 50) succeed and exact forfeit amount matches deposit hold invoice charged
+  for (const rate of ALLOWED_DEPOSIT_RATES) {
+    const h1 = "0x" + crypto.randomBytes(32).toString("hex");
+    const { order } = svc.createOrder({
+      sellerHandle: "@burnagadget",
+      itemName: `Gadget ${rate}% tier`,
+      amountCkb: 200,
+      depositRatePct: rate,
+      depositPaymentHash: h1,
+    });
+    const expectedDepositCkb = (200 * rate) / 100;
+    const expectedDepositShannons = (BigInt(expectedDepositCkb) * SHANNONS_PER_CKB).toString();
+    assert.equal(order.depositRatePct, rate);
+    assert.equal(order.depositCkb, expectedDepositCkb);
+    assert.equal(order.depositShannons, expectedDepositShannons);
+    assert.equal(order.forfeitAmountBaseUnits, expectedDepositShannons);
+    assert.equal(order.goodsCkb, 200 - expectedDepositCkb);
+
+    // Issue hold invoices and verify the deposit invoice amount charged on Fiber matches forfeitAmountBaseUnits
+    const sec = generateDeliverySecret();
+    await svc.issueHoldInvoice(order.id, sec.paymentHashHex);
+    const depInv = fiber.invoices.get(h1.toLowerCase());
+    assert.equal(BigInt(depInv.amountHex).toString(), order.forfeitAmountBaseUnits);
+  }
+});
+
+test("A2 + A3: HANDOVER_ATTEMPT logs timestamp with zero secret material, preserves hash chain, and feeds /verify per-seller aggregates", async () => {
+  const dir = makeTmpDir();
+  const fiber = new StubFiberNode();
+  const svc = new EscrowService({ sellerFiber: fiber, dataDir: dir });
+
+  // Order 1: Settled cleanly
+  const ord1 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 20 });
+  await svc.verifyHandoverEligibility(ord1.orderId, { codeMatchedLocally: true });
+  await svc.settleWithDeliveryCode(ord1.orderId, ord1.secret.deliveryCode);
+
+  // Order 2: Wrong-code handover attempt followed by expiry (must count as expiredAfterHandoverAttempt)
+  const ord2 = await createLockedOrder(svc, fiber, { amountCkb: 100, depositCkb: 35, depositRatePct: 35 });
+  const wrongSec = generateDeliverySecret();
+  await svc.verifyHandoverEligibility(ord2.orderId, { codeMatchedLocally: false });
+  await assert.rejects(
+    () => svc.settleWithDeliveryCode(ord2.orderId, wrongSec.deliveryCode),
+    (err) => err instanceof FiberRpcError && err.rpcMessage === "Hash mismatch"
+  );
+  fiber.expireInvoice(ord2.secret.paymentHashHex);
+  await svc.syncOrder(ord2.orderId);
+
+  // Order 3: Cancelled without handover attempt
+  const ord3 = await createLockedOrder(svc, fiber, { amountCkb: 50, depositCkb: 10 });
+  await svc.cancelOrder(ord3.orderId);
+
+  // Verify HANDOVER_ATTEMPT events exist, carry timestamps, and NEVER contain any secret material
+  const events = svc.getPublicVerifyLog();
+  const attempts = events.filter((e) => e.type === "HANDOVER_ATTEMPT");
+  assert.ok(attempts.length >= 3, "Expected HANDOVER_ATTEMPT events for verify and wrong-code settle");
+  for (const a of attempts) {
+    assert.ok(typeof a.timestamp === "string" && a.timestamp.length > 10);
+    const serialized = JSON.stringify(a);
+    assert.equal(serialized.includes(ord1.secret.deliveryCode), false);
+    assert.equal(serialized.includes(ord1.secret.preimageHex), false);
+    assert.equal(serialized.includes(ord2.secret.deliveryCode), false);
+    assert.equal(serialized.includes(ord2.secret.preimageHex), false);
+    assert.equal(serialized.includes(wrongSec.deliveryCode), false);
+    assert.equal(serialized.includes(wrongSec.preimageHex), false);
+  }
+
+  // Verify entire SHA-256 hash chain still verifies cleanly
+  let prev = "0x" + "00".repeat(32);
+  for (const ev of events) {
+    assert.equal(ev.prevHash, prev);
+    const { prevHash, entryHash, ...payload } = ev;
+    assert.equal(hashChainEntry(prevHash, payload), entryHash);
+    prev = entryHash;
+  }
+
+  // Verify A3 per-seller aggregates (no buyer identity)
+  const aggs = computeSellerVerifyAggregates(events);
+  assert.equal(aggs.length, 1);
+  assert.equal(aggs[0].sellerHandle, "@lagos_kicks");
+  assert.equal(aggs[0].settled, 1);
+  assert.equal(aggs[0].cancelledOrExpired, 2);
+  assert.equal(aggs[0].expiredAfterHandoverAttempt, 1);
+  assert.equal("buyerToken" in aggs[0], false);
+  assert.equal("buyerId" in aggs[0], false);
 });

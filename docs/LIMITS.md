@@ -140,3 +140,15 @@ Fixtures: [tlc_expiry_cap_test.json](../fixtures/pillar3/tlc_expiry_cap_test.jso
 | 2026-12-15 | HOBBY (Trial=true) | $0.4568 | $5.00 | $4.5432 (9.1% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (initial deploy, 100% watchdog) |
 | 2026-12-16 | HOBBY (Trial=true) | $0.5573 | $5.00 | $4.4427 (11.1% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (`100%` watchdog, `15` ready channels, `/data` `36.3%`) |
 | 2026-12-17 | HOBBY (Trial=true) | $0.8703 | $5.00 | $4.1297 (17.4% used) | OK (stop warning triggers at <= $1.50 remaining) | Hub online (`100%` watchdog, surfaced in `/api/health`) |
+
+---
+
+## 5. Incentive Hardening Attack Pass — Commitment Tiers, `HANDOVER_ATTEMPT` & `/verify` Seller Aggregates (`2026-12-18`, **PASS — Automated Invariant Suite**)
+Suite: `npm test` ([scripts/phase1-financial-safety.test.mjs](../scripts/phase1-financial-safety.test.mjs), tests `A1` and `A2 + A3`)
+
+| Attack ID | Attack Vector / Check | Expected | Measured Result | Status |
+| --- | --- | --- | --- | --- |
+| **A1-RATE** | Submit disallowed `depositRatePct` (`0`, `5`, `15`, `25`, `30`, `51`, `60`, `100`, `-10`, `12.5`, `"abc"`) | Rejected `HTTP 400 INVALID_DEPOSIT_RATE` | All 11 invalid rates rejected `400` | **PASS** |
+| **A1-FORFEIT** | Create orders at `10%`, `20%`, `35%`, `50%` tiers and inspect minted deposit hold invoice | `order.forfeitAmountBaseUnits == depositShannons == BigInt(depInv.amountHex)` | Exact byte/shannon match across all 4 tiers | **PASS** |
+| **A2-LOG** | Submit valid verify, wrong-code verify (`codeMatchedLocally: false`), and wrong-code `/settle` | `HANDOVER_ATTEMPT` written with timestamp and **0** secret material (`S₂` / `deliveryCode` absent); SHA-256 chain stays intact | All `HANDOVER_ATTEMPT` entries verified clean + full SHA-256 chain `MATCH` | **PASS** |
+| **A3-AGG** | Aggregate settled, cancelled/expired, and expired-after-handover-attempt per seller | Accurate counts with zero buyer identity fields | `{ settled: 1, cancelledOrExpired: 2, expiredAfterHandoverAttempt: 1 }`, zero buyer fields | **PASS** |
