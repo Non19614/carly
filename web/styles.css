@@ -263,6 +263,28 @@ code {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.handover-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.handover-tools .btn {
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 4px;
+  font-size: 13px;
+  white-space: normal;
+}
+.handover-tools span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#rider-link-box:not(:empty) {
+  margin-bottom: 14px;
+}
 .inline-actions .danger-link {
   color: var(--stamp);
 }

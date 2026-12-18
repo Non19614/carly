@@ -2717,6 +2717,13 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
 
     appEl.innerHTML = wrapPhoneShell(`
       ${renderOrderStepTracker(order, "seller", payout)}
+      ${isLocked ? `
+        <div class="handover-tools" role="group" aria-label="Handover tools">
+          ${sellerAuthorized ? `<button class="btn" id="btn-rider-link" type="button">Create rider link<span>Handover only</span></button>` : ""}
+          <button class="btn" id="btn-wrong" type="button">Test wrong code<span>Send to Fiber</span></button>
+        </div>
+        <div id="rider-link-box" aria-live="polite"></div>
+      ` : ""}
       <article class="waybill" aria-label="Seller dispatch slip for ${escapeHtml(order.itemName)}">
         ${isLocked ? `<div class="waybill-staple" aria-hidden="true"></div>` : ""}
         <div class="waybill-body">
@@ -2778,21 +2785,17 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             isLocked
               ? `
             <div class="stub-header">
-              <span>Check buyer's delivery code locally</span>
-              <span>Awaiting handover</span>
+              <label for="code-input">Buyer’s delivery code</label>
             </div>
             <div class="field" style="margin-bottom:8px;">
               <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's delivery code" />
             </div>
             <div id="local-code-check"></div>
             <button class="btn btn-primary btn-full" id="btn-settle" type="button">Confirm payment</button>
-            <details class="settings-drawer"><summary>More actions</summary><div class="inline-actions">
-              ${sellerAuthorized ? `<button id="btn-rider-link" type="button">Create rider link (handover only)</button>` : ""}
-              <button id="btn-wrong" type="button">Judge proof: send wrong code to Fiber</button>
+            <div id="seller-feedback" aria-live="polite"></div>
+            ${sellerAuthorized ? `<div class="inline-actions">
               <button id="btn-cancel" class="danger-link" type="button">Void slip &amp; refund</button>
-            </div>
-            </details><div id="rider-link-box"></div>
-            <div id="seller-feedback"></div>
+            </div>` : ""}
           `
               : isReleased
                 ? `
@@ -2972,8 +2975,9 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
 
     const fb = document.getElementById("seller-feedback");
     let toastTimer = null;
-    const showSellerToast = (cls, html) => {
+    const showSellerToast = (cls, html, anchor = document.getElementById("btn-settle")) => {
       if (!fb) return;
+      anchor?.after(fb);
       if (toastTimer) clearTimeout(toastTimer);
       fb.innerHTML = `<div class="banner ${cls}"><span>${html}</span><button type="button" class="toast-close" aria-label="Dismiss">&times;</button></div>`;
       const closeBtn = fb.querySelector(".toast-close");
@@ -3121,11 +3125,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
     if (btnWrong) {
       btnWrong.onclick = async () => {
         const fakeCode = encodeBase32Grouped(crypto.getRandomValues(new Uint8Array(10)));
-        showSellerToast("banner-info", `Testing wrong code <code>${fakeCode}</code>...`);
+        const tools = btnWrong.closest(".handover-tools");
+        showSellerToast("banner-info", `Testing wrong code <code>${fakeCode}</code>...`, tools);
         try {
           await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: fakeCode });
         } catch (err) {
-          showSellerToast("banner-ok", `<strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${escapeHtml(err.message)}</code>. Funds remain <strong>LOCKED</strong>.`);
+          showSellerToast("banner-ok", `<strong>Invariant Held!</strong> Fiber rejected wrong code with <code>${err.payload?.fiberCode ?? "error"}: ${escapeHtml(err.message)}</code>. Funds remain <strong>LOCKED</strong>.`, tools);
         }
       };
     }
