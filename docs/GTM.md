@@ -11,11 +11,12 @@
 
 ---
 
-## 2. Revenue Model — Three Streams (All `[ASSUMPTION]`)
+## 2. Revenue Model — Two Streams (All `[ASSUMPTION]`)
 
 1. **Stream 1 — Fee on settled goods `[ASSUMPTION]`:** **`0.5%` placeholder** on successfully settled goods only (live on testnet today in `escrow-service.mjs` & `payout-service.mjs`), paired with a **minimum fee floor** (e.g., `₦200` / `~$0.15` `[ASSUMPTION]`, **not built**) so small orders still cover operational overhead. Cancelled/expired orders pay `0%`. **The 0.5% rate and minimum floor are untested.**
-2. **Stream 2 — Small share of forfeited deposits `[ASSUMPTION]` (not built):** Taking a small cut (e.g., `10%` `[ASSUMPTION]`) of retained dispatch/commitment deposits when a post-dispatch order is rejected or expires, aligning Carly's revenue with protecting sellers from no-shows.
-3. **Stream 3 — Paid verified-seller tier on `/verify` `[ASSUMPTION]` (not built):** Optional monthly subscription (e.g., `₦5,000–₦10,000/month` `[ASSUMPTION]`) for established IG/WhatsApp vendors wanting an embeddable bio badge, CSV settlement/reconciliation exports, and reusable product links built on top of their public `/verify` record.
+2. **Stream 2 — Paid verified-seller tier on `/verify` `[ASSUMPTION]` (not built):** Optional monthly subscription (e.g., `₦5,000–₦10,000/month` `[ASSUMPTION]`) for established IG/WhatsApp vendors wanting an embeddable bio badge, CSV settlement/reconciliation exports, and reusable product links built on top of their cryptographic `/verify` record.
+
+> **Why we removed any share of forfeited deposits:** Carly must never earn more when deliveries fail. Taking a cut of forfeited dispatch deposits creates a perverse incentive against successful deliveries and hurts both buyer and seller trust. Carly earns `$0` on cancelled, rejected, or expired orders.
 
 ---
 
@@ -55,8 +56,8 @@ In the first 30-day closed pilot (target: **10 Lagos IG/WhatsApp vendors**):
 | Metric to Measure | What We Track | Explicit Kill / Pivot Criterion |
 | :--- | :--- | :--- |
 | **1. Seller willingness to pay** | How many of 10 pilot sellers agree to keep using Carly at `0.5%` (with a `₦200` minimum) after completing 5 test/pilot orders. | **If fewer than 4 of 10 sellers will pay `0.5%`**, we change the pricing model (e.g., flat per-waybill fee or verified-seller subscription). |
-| **2. Settled vs. expired share** | Share of locked orders ending in `SETTLED` vs. `EXPIRED` (and specifically `expiredAfterHandoverAttempt` on `/verify`). | **If > 15% of dispatched orders expire after a handover attempt**, deposit tiers alone are insufficient and we must build timed auto-release + rider attestation before scaling. |
-| **3. Buyer drop-off at deposit screen** | Share of buyers who open a Pay-Safely link and abandon before locking, segmented by `10%`, `20%`, `35%`, and `50%` commitment tiers. | **If > 30% of buyers drop off at the deposit screen**, we cap or lower default tiers and simplify pre-lock copy. |
+| **2. Settled vs. refunded share** | Share of locked orders ending in `SETTLED` vs. `REFUNDED_PRE_DISPATCH` / `REFUNDED_POST_DISPATCH` on `/verify`. | **If > 15% of dispatched orders end in post-dispatch refund**, investigate rider/seller friction before scaling. |
+| **3. Buyer drop-off at deposit screen** | Share of buyers who open a Pay-Safely link and abandon before locking, comparing `min(dispatch cost, 20%)` vs. `10%` lower cap. | **If > 30% of buyers drop off at the deposit screen**, lower default cap and simplify pre-lock copy. |
 | **4. Rider adoption** | Share of deliveries where the rider completes the doorstep QR/code check cleanly on mobile data without bypassing Carly. | **If riders refuse or fail the doorstep scan on > 25% of deliveries**, we simplify rider UX (e.g., WhatsApp bot or SMS/USSD confirmation) before onboarding more vendors. |
 
 ---

@@ -580,7 +580,7 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Order-Kind",
+    "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Rider-Token, X-Carly-Order-Kind",
     ...extraHeaders,
   });
   res.end(body);
@@ -599,7 +599,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Order-Kind",
+      "Access-Control-Allow-Headers": "Content-Type, X-Carly-Seller-Token, X-Carly-Buyer-Token, X-Carly-Rider-Token, X-Carly-Order-Kind",
     });
     return res.end();
   }
@@ -1058,15 +1058,67 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { order, sellerToken });
     }
 
+    const sellerProfileMatch = p.match(/^\/api\/sellers\/([a-f0-9]{16,32})\/orders$/);
+    if (req.method === "GET" && sellerProfileMatch) {
+      const sellerId = sellerProfileMatch[1];
+      const orders = escrowService.listOrdersBySellerId(sellerId);
+      const events = escrowService.getEvents();
+      const { computeSellerAggregates } = await import("../packages/escrow-core/shared.mjs");
+      const allAgg = computeSellerAggregates(events);
+      const aggregate = allAgg.find((a) => a.sellerId === sellerId) || {
+        sellerId,
+        sellerKey: sellerId,
+        sellerHandle: orders[0]?.sellerHandle || null,
+        verifiedIdentity: true,
+        settled: 0,
+        refundedBeforeDispatch: 0,
+        refundedAfterDispatch: 0,
+        demoOrders: 0,
+        totalOrders: orders.length,
+      };
+      return sendJson(res, 200, {
+        sellerId,
+        sellerHandle: aggregate.sellerHandle || orders[0]?.sellerHandle || null,
+        identityNote: "Handle is self-declared. Check this sellerId matches the Carly link in the seller's Instagram or WhatsApp bio.",
+        aggregate,
+        orders: orders.map((o) => ({
+          ...o,
+          payout: payoutService.getPayoutForOrder(o.id),
+        })),
+      });
+    }
+
     const orderMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})$/);
     if (req.method === "GET" && orderMatch) {
-      const synced = await escrowService.syncOrder(orderMatch[1]);
+      const synced = await escrowService.syncOrder(orderMatch[1], { useCache: true });
       const sellerHeader = req.headers["x-carly-seller-token"] || "";
       const buyerHeader = req.headers["x-carly-buyer-token"] || "";
+      const riderHeader = req.headers["x-carly-rider-token"] || "";
       const sellerAuthorized = sellerHeader ? escrowService.verifySellerToken(orderMatch[1], String(sellerHeader)) : false;
       const buyerAuthorized = buyerHeader ? escrowService.verifyBuyerToken(orderMatch[1], String(buyerHeader)) : false;
+      const riderAuthorized = riderHeader ? escrowService.verifyRiderToken(orderMatch[1], String(riderHeader)) : false;
       const payout = payoutService.getPayoutForOrder(orderMatch[1]);
-      return sendJson(res, 200, { order: escrowService.sanitizeOrder(synced), payout, sellerAuthorized, buyerAuthorized });
+      return sendJson(res, 200, {
+        order: escrowService.sanitizeOrder(synced),
+        payout,
+        sellerAuthorized,
+        buyerAuthorized,
+        riderAuthorized,
+      });
+    }
+
+    const riderLinkMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/rider-link$/);
+    if (req.method === "POST" && riderLinkMatch) {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      if (!token) {
+        return sendJson(res, 401, { error: "Seller capability token required (X-Carly-Seller-Token) to issue a rider link." });
+      }
+      if (!escrowService.verifySellerToken(riderLinkMatch[1], token)) {
+        return sendJson(res, 403, { error: "Invalid seller capability token for this order." });
+      }
+      const { riderToken } = escrowService.issueRiderToken(riderLinkMatch[1]);
+      return sendJson(res, 200, { ok: true, orderId: riderLinkMatch[1], riderToken });
     }
 
     const invMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/invoice$/);
@@ -1085,6 +1137,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && dispatchMatch) {
       const body = await readJsonBody(req).catch(() => ({}));
       const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      const riderTok = String(req.headers["x-carly-rider-token"] || body.riderToken || "");
+      if (!token && riderTok) {
+        return sendJson(res, 403, { error: "Rider capability token cannot mark an order dispatched; seller token required." });
+      }
       if (!token) {
         return sendJson(res, 401, { error: "Seller capability token required (X-Carly-Seller-Token) to mark dispatched." });
       }
@@ -1152,11 +1208,25 @@ const server = http.createServer(async (req, res) => {
     const verifyHandoverMatch = p.match(/^\/api\/orders\/(ord_[a-f0-9]{12,32})\/verify-handover$/);
     if (req.method === "POST" && verifyHandoverMatch) {
       const body = await readJsonBody(req);
+      const sellerTok = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      const riderTok = String(req.headers["x-carly-rider-token"] || body.riderToken || "");
+      let authorizedRole = null;
+      let tokenKey = null;
+      if (sellerTok && escrowService.verifySellerToken(verifyHandoverMatch[1], sellerTok)) {
+        authorizedRole = "seller";
+        tokenKey = `seller:${sellerTok.slice(0, 16)}`;
+      } else if (riderTok && escrowService.verifyRiderToken(verifyHandoverMatch[1], riderTok)) {
+        authorizedRole = "rider";
+        tokenKey = `rider:${riderTok.slice(0, 16)}`;
+      }
       const arg =
         typeof body.codeMatchedLocally === "boolean"
           ? { codeMatchedLocally: body.codeMatchedLocally }
           : (body.deliveryCode ?? body.preimageHex);
-      const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], arg);
+      const result = await escrowService.verifyHandoverEligibility(verifyHandoverMatch[1], arg, {
+        authorizedRole,
+        tokenKey,
+      });
       return sendJson(res, 200, result);
     }
 
@@ -1169,8 +1239,19 @@ const server = http.createServer(async (req, res) => {
           code: "TAMPERED_PAYOUT_ADDRESS",
         });
       }
+      const sellerTok = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      const riderTok = String(req.headers["x-carly-rider-token"] || body.riderToken || "");
+      let authorizedRole = null;
+      let tokenKey = null;
+      if (sellerTok && escrowService.verifySellerToken(settleMatch[1], sellerTok)) {
+        authorizedRole = "seller";
+        tokenKey = `seller:${sellerTok.slice(0, 16)}`;
+      } else if (riderTok && escrowService.verifyRiderToken(settleMatch[1], riderTok)) {
+        authorizedRole = "rider";
+        tokenKey = `rider:${riderTok.slice(0, 16)}`;
+      }
       const code = body.deliveryCode ?? body.preimageHex;
-      let order = await escrowService.settleWithDeliveryCode(settleMatch[1], code);
+      let order = await escrowService.settleWithDeliveryCode(settleMatch[1], code, { authorizedRole, tokenKey });
       let autoForward = { attempted: false, ok: false, status: "NONE", payout: null, error: null };
       if (order.payoutAddress) {
         const rawOrder = escrowService.getOrder(settleMatch[1]);
@@ -1193,6 +1274,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && cancelMatch) {
       const body = await readJsonBody(req).catch(() => ({}));
       const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      const riderTok = String(req.headers["x-carly-rider-token"] || body.riderToken || "");
+      if (!token && riderTok) {
+        return sendJson(res, 403, { error: "Rider capability token cannot cancel an escrow; seller token required." });
+      }
       if (!token) {
         return sendJson(res, 401, {
           error: "Seller capability token required (X-Carly-Seller-Token) to cancel an escrow.",
@@ -1211,6 +1296,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && withdrawMatch) {
       const body = await readJsonBody(req).catch(() => ({}));
       const token = String(req.headers["x-carly-seller-token"] || body.sellerToken || "");
+      const riderTok = String(req.headers["x-carly-rider-token"] || body.riderToken || "");
+      if (!token && riderTok) {
+        return sendJson(res, 403, { error: "Rider capability token cannot withdraw seller funds; seller token required." });
+      }
       if (!token) {
         return sendJson(res, 401, {
           error: "Seller capability token required (X-Carly-Seller-Token) to withdraw.",

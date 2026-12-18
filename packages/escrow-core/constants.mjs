@@ -30,10 +30,22 @@ export function parseDecimalToBaseUnits(value, decimals) {
   return BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(paddedFrac || "0");
 }
 
-// Seller-selectable commitment deposit tiers (% of order total).
-// Default remains min(dispatch cost, 20% of order); any explicit depositRatePct must be in this set.
-export const ALLOWED_DEPOSIT_RATES = Object.freeze([10, 20, 35, 50]);
-export const DEFAULT_DEPOSIT_CAP_PCT = 20;
+import {
+  ALLOWED_DEPOSIT_CAP_PCTS,
+  DEFAULT_DEPOSIT_CAP_PCT,
+  computeDeposit,
+  computeSellerAggregates,
+} from "./shared.mjs";
+
+export {
+  ALLOWED_DEPOSIT_CAP_PCTS,
+  DEFAULT_DEPOSIT_CAP_PCT,
+  computeDeposit,
+  computeSellerAggregates,
+};
+
+// Allowed optional lower deposit cap percentages (10% or 20% only; never > declared dispatch cost).
+export const ALLOWED_DEPOSIT_RATES = ALLOWED_DEPOSIT_CAP_PCTS;
 
 // Live Carly platform fee: 0.5% (50 bps) on settled goods hold only.
 // 0% on cancelled/expired orders and 0% on dispatch deposits.

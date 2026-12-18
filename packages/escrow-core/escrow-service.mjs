@@ -14,7 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  ALLOWED_DEPOSIT_RATES,
+  ALLOWED_DEPOSIT_CAP_PCTS,
   CKB_DECIMALS,
   DEFAULT_CHECKOUT_EXPIRY_SECS,
   DEFAULT_DEPOSIT_CAP_PCT,
@@ -24,23 +24,24 @@ import {
   TEST_TUSD_BASE_UNITS,
   TEST_TUSD_DECIMALS,
   TEST_TUSD_UDT_SCRIPT,
+  computeDeposit,
   computePlatformFeeBaseUnits,
   parseDecimalToBaseUnits,
   validateDeliveryWindowMs,
 } from "./constants.mjs";
-import { decodeDeliveryCode, hashChainEntry, verifyPreimage } from "./crypto.mjs";
+import {
+  decodeDeliveryCode,
+  deriveSellerIdFromSpki,
+  hashChainEntry,
+  verifyPreimage,
+  verifySellerSignature,
+} from "./crypto.mjs";
 
 const GENESIS_HASH = "0x" + "00".repeat(32);
-export const MAX_DEPOSIT_RATIO = 0.2; // Hard cap: dispatch deposit <= 20% of total order amount
+export const MAX_DEPOSIT_RATIO = 0.2; // Hard cap: dispatch deposit <= min(dispatchCost, 20% of order)
+export const MAX_HANDOVER_ATTEMPTS_PER_ORDER = 10;
+export const SYNC_CACHE_TTL_MS = 3_000; // 3s per-order syncOrder cache to prevent RPC amplification
 export const FNN_RANDOM_EXPIRY_RESERVE_MS = 14_400_000; // 4h hardcoded reserve in fnn v0.10.1
-
-function sha256Hex(bufOrHex) {
-  const buf =
-    typeof bufOrHex === "string"
-      ? Buffer.from(bufOrHex.replace(/^0x/, ""), "hex")
-      : bufOrHex;
-  return "0x" + crypto.createHash("sha256").update(buf).digest("hex");
-}
 
 function sha256Utf8Hex(str) {
   return crypto.createHash("sha256").update(str, "utf8").digest("hex");
@@ -69,6 +70,8 @@ export class EscrowService {
     this.latestAnchor = this._loadJson(this.anchorFile, null);
     this.testerSessions = this._loadJson(this.testersFile, {});
     this.settleInFlight = new Map(); // orderId -> { preimageHex, promise }
+    this._syncCache = new Map(); // orderId -> { ts, result }
+    this._handoverTokenRate = new Map(); // tokenKey -> number[] timestamps
     this.usedDepositHashes = new Set(
       Object.values(this.orders)
         .map((o) => o.depositPaymentHash?.toLowerCase())
@@ -115,10 +118,11 @@ export class EscrowService {
   sanitizeOrder(order) {
     if (!order) return order;
     const {
-      sellerTokenHash,
-      buyerTokenHash,
-      depositPreimageHex,
-      creatorIp,
+      sellerTokenHash: _sellerTokenHash,
+      buyerTokenHash: _buyerTokenHash,
+      riderTokenHash: _riderTokenHash,
+      depositPreimageHex: _depositPreimageHex,
+      creatorIp: _creatorIp,
       ...pub
     } = order;
     return pub;
@@ -143,12 +147,17 @@ export class EscrowService {
     asset = "CKB",
     amountCkb,
     depositCkb = 0,
+    dispatchCost = null,
     depositRatePct = null,
     amountTusd = null,
     depositTusd = 0,
     udtTypeScript = null,
     depositPaymentHash = null,
     payoutAddress = null,
+    sellerPubkeySpkiB64 = null,
+    sellerSignatureB64 = null,
+    sellerSignedAt = null,
+    derivationVersion = 2,
     deliveryWindowMs = DEFAULT_FINAL_EXPIRY_DELTA_MS,
     checkoutExpirySecs = DEFAULT_CHECKOUT_EXPIRY_SECS,
     creatorIp = null,
@@ -180,50 +189,108 @@ export class EscrowService {
     if (!Number.isFinite(ckbNum) || ckbNum <= 0) {
       throw new Error(isTusd ? "amountTusd must be a positive number" : "amountCkb must be a positive number");
     }
-    let selectedDepositRatePct = null;
-    if (depositRatePct !== null && depositRatePct !== undefined && depositRatePct !== "") {
-      const rateNum = Number(depositRatePct);
-      if (!Number.isInteger(rateNum) || !ALLOWED_DEPOSIT_RATES.includes(rateNum)) {
-        const err = new Error(
-          `INVALID_DEPOSIT_RATE: depositRatePct (${depositRatePct}) must be one of ${ALLOWED_DEPOSIT_RATES.join(", ")}%.`
-        );
-        err.statusCode = 400;
-        err.code = "INVALID_DEPOSIT_RATE";
+    // P1.3: Verify cryptographic seller identity (ECDSA P-256) against canonical order fields; reject forged/tampered with 401
+    let verifiedSellerId = null;
+    if (sellerPubkeySpkiB64 || sellerSignatureB64 || sellerSignedAt) {
+      const canonicalPayloadStr = JSON.stringify({
+        sellerHandle: String(sellerHandle || "").trim(),
+        itemName: String(itemName || "").trim(),
+        asset: normAsset,
+        amountCkb: Number(ckbNum),
+        dispatchCost: dispatchCost === null || dispatchCost === undefined || dispatchCost === "" ? null : Number(dispatchCost),
+        deliveryWindowMs: Number(deliveryWindowMs),
+        sellerSignedAt: String(sellerSignedAt || ""),
+      });
+      if (
+        !sellerPubkeySpkiB64 ||
+        !sellerSignatureB64 ||
+        !sellerSignedAt ||
+        !verifySellerSignature({
+          spkiB64: sellerPubkeySpkiB64,
+          payloadStr: canonicalPayloadStr,
+          signatureB64: sellerSignatureB64,
+        })
+      ) {
+        const err = new Error("INVALID_SELLER_SIGNATURE: Seller key signature verification failed.");
+        err.statusCode = 401;
+        err.code = "INVALID_SELLER_SIGNATURE";
         throw err;
       }
-      selectedDepositRatePct = rateNum;
+      verifiedSellerId = deriveSellerIdFromSpki(sellerPubkeySpkiB64);
     }
 
-    const capPct = selectedDepositRatePct ?? DEFAULT_DEPOSIT_CAP_PCT;
-    const rawDepSupplied = isTusd ? (depositTusd ?? depositCkb) : depositCkb;
-    const depNum =
-      selectedDepositRatePct !== null && (rawDepSupplied === undefined || rawDepSupplied === null || rawDepSupplied === 0)
-        ? +(ckbNum * (selectedDepositRatePct / 100)).toFixed(6)
-        : Number(rawDepSupplied || 0);
-    if (!Number.isFinite(depNum) || depNum < 0) {
-      throw new Error("deposit amount must be >= 0");
-    }
-    const maxDepositCkb = +(ckbNum * (capPct / 100)).toFixed(6);
-    if (depNum > maxDepositCkb + 1e-9) {
-      const err = new Error(
-        `Dispatch deposit (${depNum} ${isTusd ? "test TUSD" : "CKB"}) exceeds ${capPct}% cap (${maxDepositCkb} ${isTusd ? "test TUSD" : "CKB"} max for a ${ckbNum} ${isTusd ? "test TUSD" : "CKB"} order)`
-      );
-      err.statusCode = 400;
-      throw err;
-    }
-    validateDeliveryWindowMs(deliveryWindowMs);
-
-    const goodsCkb = +(ckbNum - depNum).toFixed(8);
-    if (goodsCkb <= 0) {
-      throw new Error("Goods hold amount after deposit must be positive");
+    // P1.1: Deposit strictly bounded by min(declaredDispatchCost, maxCapPct% of order), where maxCapPct in {10, 20}.
+    let selectedCapPct = DEFAULT_DEPOSIT_CAP_PCT;
+    if (depositRatePct !== null && depositRatePct !== undefined && depositRatePct !== "") {
+      const rateNum = Number(depositRatePct);
+      if (!Number.isInteger(rateNum) || !ALLOWED_DEPOSIT_CAP_PCTS.includes(rateNum)) {
+        const err = new Error(
+          `DEPOSIT_EXCEEDS_DISPATCH_POLICY: depositRatePct (${depositRatePct}%) is not allowed. Only 10% or 20% lower caps are permitted; deposit can never exceed declared dispatch cost.`
+        );
+        err.statusCode = 400;
+        err.code = "DEPOSIT_EXCEEDS_DISPATCH_POLICY";
+        throw err;
+      }
+      selectedCapPct = rateNum;
     }
 
     const decimals = isTusd ? TEST_TUSD_DECIMALS : CKB_DECIMALS;
     const rawTotalStr = isTusd ? String(amountTusd ?? amountCkb) : String(amountCkb);
-    const rawDepStr = String(depNum);
-    const totalShannons = parseDecimalToBaseUnits(rawTotalStr, decimals);
-    const depositShannons = parseDecimalToBaseUnits(rawDepStr, decimals);
+    const rawDepSupplied = isTusd ? (depositTusd ?? depositCkb) : depositCkb;
+    const suppliedDepNum = Number(rawDepSupplied || 0);
+    if (!Number.isFinite(suppliedDepNum) || suppliedDepNum < 0) {
+      throw new Error("deposit amount must be >= 0");
+    }
+
+    const hasExplicitDispatchCost = dispatchCost !== null && dispatchCost !== undefined && dispatchCost !== "";
+    if (suppliedDepNum > 0 && !hasExplicitDispatchCost) {
+      const err = new Error("DISPATCH_COST_REQUIRED: Explicit dispatchCost is required when deposit > 0.");
+      err.statusCode = 400;
+      err.code = "DISPATCH_COST_REQUIRED";
+      throw err;
+    }
+    const effectiveDispatchCost = hasExplicitDispatchCost ? Number(dispatchCost) : 0;
+    if (!Number.isFinite(effectiveDispatchCost) || effectiveDispatchCost < 0) {
+      const err = new Error("dispatchCost must be a non-negative number");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const computed = computeDeposit({
+      amount: rawTotalStr,
+      dispatchCost: String(effectiveDispatchCost),
+      maxCapPct: selectedCapPct,
+      decimals,
+    });
+
+    if (suppliedDepNum > 0) {
+      const suppliedBase = parseDecimalToBaseUnits(String(suppliedDepNum), decimals);
+      if (suppliedBase > computed.dispatchCostBaseUnits) {
+        const err = new Error(
+          `DEPOSIT_EXCEEDS_DISPATCH_POLICY: Deposit (${suppliedDepNum}) exceeds declared dispatch cost (${effectiveDispatchCost}).`
+        );
+        err.statusCode = 400;
+        err.code = "DEPOSIT_EXCEEDS_DISPATCH_POLICY";
+        throw err;
+      }
+      if (suppliedBase > computed.depositBaseUnits) {
+        const err = new Error(
+          `DEPOSIT_EXCEEDS_DISPATCH_POLICY: Deposit (${suppliedDepNum}) exceeds ${selectedCapPct}% cap (${computed.depositDisplay}).`
+        );
+        err.statusCode = 400;
+        err.code = "DEPOSIT_EXCEEDS_DISPATCH_POLICY";
+        throw err;
+      }
+    }
+
+    const depositShannons =
+      suppliedDepNum > 0 ? parseDecimalToBaseUnits(String(suppliedDepNum), decimals) : computed.depositBaseUnits;
+    const totalShannons = computed.totalBaseUnits;
     const goodsShannons = totalShannons - depositShannons;
+    const depNum = Number(depositShannons) / (10 ** decimals);
+    const goodsCkb = Number(goodsShannons) / (10 ** decimals);
+
+    validateDeliveryWindowMs(deliveryWindowMs);
     if (goodsShannons <= 0n) {
       throw new Error("Goods hold amount after deposit must be positive");
     }
@@ -268,9 +335,14 @@ export class EscrowService {
       kind: orderKind,
       sellerTokenHash,
       buyerTokenHash: null,
+      riderTokenHash: null,
       creatorIp,
+      sellerId: verifiedSellerId,
+      sellerPubkeySpkiB64: verifiedSellerId ? sellerPubkeySpkiB64 : null,
       sellerHandle: String(sellerHandle).trim(),
       itemName: String(itemName).trim(),
+      derivationVersion: derivationVersion === 1 ? 1 : 2,
+      dispatchCost: effectiveDispatchCost,
       payoutAddress: trimmedPayoutAddr,
       autoForwardStatus: trimmedPayoutAddr ? "CONFIGURED" : "NONE",
       autoForwardError: null,
@@ -279,13 +351,12 @@ export class EscrowService {
       udtTypeScript: isTusd ? { ...TEST_TUSD_UDT_SCRIPT } : null,
       amountCkb: ckbNum,
       depositCkb: depNum,
-      depositRatePct: selectedDepositRatePct,
       goodsCkb,
       amountTusd: isTusd ? ckbNum : null,
       depositTusd: isTusd ? depNum : null,
       goodsTusd: isTusd ? goodsCkb : null,
-      depositCapRatio: capPct / 100,
-      depositRatePct: selectedDepositRatePct,
+      depositCapRatio: selectedCapPct / 100,
+      depositRatePct: selectedCapPct,
       forfeitAmountBaseUnits: depositShannons.toString(),
       amountShannons: totalShannons.toString(),
       amountHex: "0x" + goodsShannons.toString(16), // Goods hold amount in base units
@@ -317,11 +388,13 @@ export class EscrowService {
     this.orders[id] = order;
     this._appendEvent("ORDER_CREATED", id, {
       kind: orderKind,
+      sellerId: verifiedSellerId,
       sellerHandle: order.sellerHandle,
       itemName: order.itemName,
       amountCkb: ckbNum,
+      dispatchCost: effectiveDispatchCost,
       depositCkb: depNum,
-      depositRatePct: selectedDepositRatePct,
+      depositRatePct: selectedCapPct,
       goodsCkb,
       depositPaymentHash: normalizedDepHash,
       hasAutoForwardAddress: Boolean(trimmedPayoutAddr),
@@ -358,6 +431,33 @@ export class EscrowService {
   verifyBuyerToken(orderId, candidateToken) {
     const order = this.getOrder(orderId);
     return timingSafeHashMatch(candidateToken, order.buyerTokenHash);
+  }
+
+  /**
+   * P2.3: Generates a one-time 128-bit rider capability token (stored hashed only).
+   * Rider can view delivery details, verify handover, and settle — NEVER cancel, withdraw, or dispatch.
+   */
+  issueRiderToken(orderId) {
+    const order = this.getOrder(orderId);
+    const riderToken = "rid_" + crypto.randomBytes(16).toString("hex");
+    order.riderTokenHash = sha256Utf8Hex(riderToken);
+    order.updatedAt = new Date().toISOString();
+    this._persist();
+    return { riderToken, order: this.sanitizeOrder(order) };
+  }
+
+  verifyRiderToken(orderId, candidateToken) {
+    const order = this.getOrder(orderId);
+    return timingSafeHashMatch(candidateToken, order.riderTokenHash);
+  }
+
+  listOrdersBySellerId(sellerId) {
+    const sid = String(sellerId || "").trim();
+    if (!sid) return [];
+    return Object.values(this.orders)
+      .filter((o) => o.sellerId === sid)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+      .map((o) => this.sanitizeOrder(o));
   }
 
   getOrder(orderId) {
@@ -427,10 +527,18 @@ export class EscrowService {
 
   /**
    * Sync live status directly from fnn get_invoice (goods hold + deposit hold).
+   * Supports optional 3s per-order cache (useCache=true) to prevent hub RPC amplification (P1.2).
    */
-  async syncOrder(orderId) {
+  async syncOrder(orderId, { useCache = false } = {}) {
     const order = this.getOrder(orderId);
     if (!order.paymentHash) return order;
+
+    if (useCache) {
+      const cached = this._syncCache.get(orderId);
+      if (cached && Date.now() - cached.ts < SYNC_CACHE_TTL_MS) {
+        return cached.result;
+      }
+    }
 
     const map = {
       Open: "INVOICE_OPEN",
@@ -500,7 +608,9 @@ export class EscrowService {
     }
 
     if (changed) this._persist();
-    return { ...order, fiberStatus };
+    const out = { ...order, fiberStatus };
+    this._syncCache.set(orderId, { ts: Date.now(), result: out });
+    return out;
   }
 
   /**
@@ -693,27 +803,48 @@ export class EscrowService {
   }
 
   /**
-   * Logs a neutral HANDOVER_ATTEMPT event in the SHA-256 hash chain whenever the seller/rider
-   * submits a code (including wrong-code attempts). Strictly records timestamp + boolean/status
-   * metadata ONLY — NEVER any secret material (deliveryCode or preimage), preserving Invariant 7.
+   * P1.2: Authenticated, capped HANDOVER_ATTEMPT logger.
+   * Requires authorizedRole ("seller" | "rider"); caps at MAX_HANDOVER_ATTEMPTS_PER_ORDER (10)
+   * and 10/min per token. Strictly records timestamp + actorRole + status ONLY — ZERO secret material.
    */
-  recordHandoverAttempt(orderId, { source = "verify", codeValid = false, orderStatus = null, fiberStatus = null } = {}) {
+  recordHandoverAttempt(
+    orderId,
+    { source = "verify", authorizedRole = null, tokenKey = null, orderStatus = null, fiberStatus = null } = {}
+  ) {
+    if (authorizedRole !== "seller" && authorizedRole !== "rider") {
+      return null; // Unauthenticated callers NEVER write events
+    }
     const order = this.getOrder(orderId);
+    const existingCount = this.events.filter((e) => e.orderId === order.id && e.type === "HANDOVER_ATTEMPT").length;
+    if (existingCount >= MAX_HANDOVER_ATTEMPTS_PER_ORDER) {
+      return null;
+    }
+    if (tokenKey) {
+      const now = Date.now();
+      const recent = (this._handoverTokenRate.get(tokenKey) || []).filter((t) => now - t < 60_000);
+      if (recent.length >= MAX_HANDOVER_ATTEMPTS_PER_ORDER) {
+        return null;
+      }
+      recent.push(now);
+      this._handoverTokenRate.set(tokenKey, recent);
+    }
     return this._appendEvent("HANDOVER_ATTEMPT", order.id, {
+      sellerId: order.sellerId || null,
       sellerHandle: order.sellerHandle,
+      actorRole: authorizedRole,
       source: source === "settle" ? "settle" : "verify",
-      codeValid: Boolean(codeValid),
       orderStatus: orderStatus || order.status,
       fiberStatus: fiberStatus || null,
     });
   }
 
   /**
-   * Live handover eligibility check: verifies live Fiber invoice state and logs HANDOVER_ATTEMPT
-   * with ZERO secret material. Supports client-local hash verification ({ codeMatchedLocally })
-   * so S2 never leaves the browser prior to settlement (Invariant 7).
+   * Live handover eligibility check (P1.2):
+   * - Uses 3s per-order syncOrder cache to prevent hub RPC amplification.
+   * - Unauthenticated callers may query eligibility read-only (writes 0 events).
+   * - Authenticated seller/rider callers log a capped HANDOVER_ATTEMPT (zero secret material).
    */
-  async verifyHandoverEligibility(orderId, codeOrOptions) {
+  async verifyHandoverEligibility(orderId, codeOrOptions, { authorizedRole = null, tokenKey = null } = {}) {
     const order = this.getOrder(orderId);
     if (!order.paymentHash) {
       return {
@@ -732,7 +863,10 @@ export class EscrowService {
     } else {
       const candidate = typeof codeOrOptions === "string" ? codeOrOptions : codeOrOptions?.codeOrPreimageHex;
       try {
-        const preimageHex = decodeDeliveryCode(candidate);
+        const preimageHex = decodeDeliveryCode(candidate, {
+          orderId: order.id,
+          derivationVersion: order.derivationVersion || 1,
+        });
         codeValid = verifyPreimage(preimageHex, order.paymentHash);
       } catch {
         codeValid = false;
@@ -741,14 +875,17 @@ export class EscrowService {
 
     let synced;
     try {
-      synced = await this.syncOrder(orderId);
+      synced = await this.syncOrder(orderId, { useCache: true });
     } catch (err) {
-      this.recordHandoverAttempt(orderId, {
-        source: "verify",
-        codeValid,
-        orderStatus: order.status,
-        fiberStatus: "HUB_UNAVAILABLE",
-      });
+      if (authorizedRole) {
+        this.recordHandoverAttempt(orderId, {
+          source: "verify",
+          authorizedRole,
+          tokenKey,
+          orderStatus: order.status,
+          fiberStatus: "HUB_UNAVAILABLE",
+        });
+      }
       const hubErr = new Error(`Unable to verify live Fiber payment state: ${err.message}`);
       hubErr.statusCode = 503;
       hubErr.code = "HUB_UNAVAILABLE";
@@ -756,15 +893,20 @@ export class EscrowService {
     }
 
     const fiberStatus = synced.fiberStatus || null;
-    this.recordHandoverAttempt(orderId, {
-      source: "verify",
-      codeValid,
-      orderStatus: synced.status,
-      fiberStatus,
-    });
+    const attemptEntry = authorizedRole
+      ? this.recordHandoverAttempt(orderId, {
+          source: "verify",
+          authorizedRole,
+          tokenKey,
+          orderStatus: synced.status,
+          fiberStatus,
+        })
+      : null;
+    const attemptLogged = Boolean(attemptEntry);
     if (fiberStatus === "Paid") {
       return {
         codeValid,
+        attemptLogged,
         orderStatus: synced.status,
         fiberStatus,
         payable: false,
@@ -819,6 +961,7 @@ export class EscrowService {
     }
     return {
       codeValid: true,
+      attemptLogged,
       orderStatus: synced.status,
       fiberStatus,
       payable: true,
@@ -832,7 +975,7 @@ export class EscrowService {
    * Seller/rider submits buyer's delivery code S2 at handover.
    * Enforced directly by fnn settle_invoice(H2, S2) with per-order single-flight concurrency protection.
    */
-  async settleWithDeliveryCode(orderId, codeOrPreimageHex) {
+  async settleWithDeliveryCode(orderId, codeOrPreimageHex, { authorizedRole = null, tokenKey = null } = {}) {
     const order = this.getOrder(orderId);
     if (!order.paymentHash) {
       throw new Error("Order has no hold invoice to settle");
@@ -842,8 +985,10 @@ export class EscrowService {
       err.statusCode = 400;
       throw err;
     }
-    const preimageHex = decodeDeliveryCode(codeOrPreimageHex);
-    const codeMatchesHash = verifyPreimage(preimageHex, order.paymentHash);
+    const preimageHex = decodeDeliveryCode(codeOrPreimageHex, {
+      orderId: order.id,
+      derivationVersion: order.derivationVersion || 1,
+    });
 
     // Single-flight deduplication for concurrent submissions with the same preimage
     const active = this.settleInFlight.get(orderId);
@@ -851,13 +996,16 @@ export class EscrowService {
       return active.promise;
     }
 
-    // Record neutral HANDOVER_ATTEMPT (zero secret material) before calling Fiber settle_invoice
-    this.recordHandoverAttempt(orderId, {
-      source: "settle",
-      codeValid: codeMatchesHash,
-      orderStatus: order.status,
-      fiberStatus: null,
-    });
+    // Record authenticated, capped HANDOVER_ATTEMPT (zero secret material) before calling Fiber settle_invoice
+    if (authorizedRole) {
+      this.recordHandoverAttempt(orderId, {
+        source: "settle",
+        authorizedRole,
+        tokenKey,
+        orderStatus: order.status,
+        fiberStatus: null,
+      });
+    }
 
     const work = (async () => {
       const t0 = Date.now();
@@ -872,6 +1020,7 @@ export class EscrowService {
       for (let i = 0; i < 60; i++) {
         const inv = await this.sellerFiber.getInvoice(order.paymentHash);
         if (inv.status === "Paid") {
+          this._syncCache.delete(orderId);
           this._recordGoodsSettled(order, {
             preimageHex,
             settleMs: Date.now() - t0,
@@ -924,6 +1073,7 @@ export class EscrowService {
     for (let i = 0; i < 60; i++) {
       const inv = await this.sellerFiber.getInvoice(order.paymentHash);
       if (inv.status === "Cancelled") {
+        this._syncCache.delete(orderId);
         order.metrics.cancelMs = Date.now() - t0;
         order.status = "CANCELLED";
         order.platformFeeBps = 0;

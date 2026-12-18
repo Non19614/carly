@@ -29,24 +29,24 @@
 
 My neighbour paid upfront for sneakers on Instagram and received a different pair; I paid upfront for a T-shirt in the wrong size and had to give it away. Once you transfer upfront in DMs, you have zero leverage — and sellers hate Cash on Delivery because ghost buyers waste `₦3,000–₦6,000` in Lagos rider fees. Public data shows the same pattern ([FTC >40% / \$95M+](https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2026/04/reported-losses-scams-social-media-eight-times-higher-2020), [Lloyds 68% Meta](https://www.lloydsbankinggroup.com/media/press-releases/2023/lloyds-banking-group-2023/two-thirds-of-all-online-shopping-scams-now-start-on-facebook-and-instagram.html), [NIBSS Lagos 63.43%](https://nibss-plc.com.ng/digital-payment-fraud-drops-51-to-n25-85b-lagos-accounts-for-63/); full sources in [`docs/DEMAND.md`](docs/DEMAND.md)).
 
-1. **Seller sends a link** in WhatsApp or IG DM, sets dispatch cost (default deposit `min(dispatch cost, 20%)`, or selects a `10%`, `20%`, `35%`, or `50%` commitment tier — validated server-side, refundable until dispatch), and optionally sets an immutable `ckt1...` auto-forward address.
-2. **Buyer locks payment** after seeing the exact forfeit amount. Their browser generates a private QR + 80-bit code (`S₂`) and sends only `H₂ = sha256(S₂)` to Carly.
-3. **Doorstep handover:** The buyer inspects the parcel with the rider present. Submitting a code logs a secret-free `HANDOVER_ATTEMPT` event to `/verify`, verifies live Fiber state (`/api/orders/:id/verify-handover`), settles on Fiber, and only then shows **`Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL.`**
-4. **Refunds & payouts:** If cancelled or unrevealed at expiry, the goods hold refunds (`0%` fee) and the seller keeps the settled deposit. Settled funds are forwarded on L1 if an address was set, otherwise held until withdrawn.
+1. **Seller sends a link** in WhatsApp or IG DM, sets dispatch cost (deposit strictly bounded to `min(dispatch cost, 20%)`, optional `10%` lower cap — validated server-side, refundable until dispatch), signs with their persistent P-256 `sellerId`, and optionally sets an immutable `ckt1...` auto-forward address.
+2. **Buyer locks payment** after seeing the exact forfeit amount and the seller's `sellerId`. Their browser generates a private QR + 80-bit order-bound code (`S₂ = sha256("carly-v2:" + orderId + ":" + code)`) and sends only `H₂ = sha256(S₂)` to Carly.
+3. **Doorstep handover:** The buyer inspects the parcel with the rider present. Only after live Fiber state verification and settlement does the screen show **`Payment confirmed on Fiber — SAFE TO HAND OVER PARCEL.`**
+4. **Refunds & payouts:** If cancelled or unrevealed at expiry, the goods hold refunds (`0%` fee) and the seller keeps the settled dispatch deposit. Settled funds are forwarded on L1 if an address was set, otherwise held until withdrawn.
 
 ---
 
 ## Disputes & residual risk
 
-Carly is a **protocol with a deposit, not an arbitrator**. A determined buyer who takes the parcel before the rider confirms settlement can still keep the goods for the price of the deposit.
+Carly is a **protocol with a deposit, not an arbitrator**. Goods are never at risk if the rider follows the rule **"no handover until `SAFE TO HAND OVER`"** (same as Cash on Delivery). The deposit exists only to pay the wasted dispatch trip (`min(dispatch cost, 20%)`). Buyer's worst-case loss is the declared dispatch cost; seller's worst case is physical theft during inspection (identical to COD).
 
-When **BurnaGadget** (Ikeja, Lagos) walked through our live testnet flow, he asked: ***"what if there is a dispute?"*** Our answer: inspect before handover with the rider present, pick a higher commitment tier (`35%` or `50%`) for high-value gadgets, and rely on `/verify` (which now tracks per-seller settled, cancelled/expired, and **expired-after-handover-attempt** counts with zero buyer identity, plus L1-anchored neutral statements). Full 3-case breakdown (buyer withholds code, wrong item shipped, rider never arrives) is in **[`docs/DISPUTES.md`](docs/DISPUTES.md)**.
+When **BurnaGadget** (Ikeja, Lagos) walked through our live testnet flow, he asked: ***"what if there is a dispute?"*** Our answer: inspect before handover with the rider present, rely on the dispatch deposit to cover wasted trips without exposing buyers to upfront-transfer scams, and check the seller's cryptographic `/verify` record (`#/s/<sellerId>`). Full 3-case breakdown is in **[`docs/DISPUTES.md`](docs/DISPUTES.md)**.
 
 ---
 
 ## Business model & seller unit economics
 
-Three planned revenue streams (all **`[ASSUMPTION]`**; **fee level is untested**): (1) **0.5% fee** on settled goods (live on testnet) with a minimum fee floor (not built), (2) a small share of forfeited deposits (not built), and (3) a paid verified-seller tier on `/verify` (not built).
+Two planned revenue streams (all **`[ASSUMPTION]`**; **fee level is untested**): (1) **0.5% fee** on settled goods (live on testnet) with a minimum fee floor (not built), and (2) a paid verified-seller tier on `/verify` (not built). **We intentionally charge `0%` on forfeited deposits** — Carly must never earn more when deliveries fail.
 
 | Seller Input / Output (`[ASSUMPTION]`) | Figure | Basis |
 | :--- | :---: | :--- |
@@ -69,7 +69,9 @@ Fiber hold invoices lock funds in-flight so neither Carly nor the seller can set
 - **Live `test TUSD` (xUDT) + 0.5% fee L1 payout:** `49.775 test TUSD` committed on CKB Testnet ([`0xfdc74705…33500b72`](https://pudge.explorer.nervos.org/transaction/0xfdc747056f0387bdcee778f173df68fe72ae7b1ea83cb6f5925d404333500b72)).
 - **6/6** independent 3-role E2E scenarios ([`phase2_independent_e2e.json`](fixtures/phase2_independent_e2e.json)) + **20/20** automated invariant & incentive tests (`npm test`).
 
-**What is real vs. demo/mocked:** Escrow lock/settle/cancel, `test TUSD` xUDT, browser WASM node, CKB L1 anchor, and L1 payouts are **real on CKB Testnet**. Default first-order buyer uses a **disclosed hosted demo buyer node** (1-tap switch to own browser WASM node). Settled seller balances without an auto-forward address sit on Carly Hub until withdrawn from a **prefunded testnet float**. There is **no Naira fiat conversion and no mainnet**. Outside testing so far: **2 Ikeja, Lagos gadget vendors** (BurnaGadget & Gizmo Stores), 5 Discord testers, and 1 friend ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
+**Who holds the money:** Before settlement, buyer funds are **locked in the Fiber hold** (neither Carly nor the seller can take them without `S₂`, and they refund automatically at expiry). After settlement, funds sit in the **Carly hub channel** until auto-forwarded on L1 or withdrawn from the prefunded testnet float (**custodial on testnet**; see [`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md) for the non-custodial `v0.11+` path).
+
+**What is real vs. demo/mocked:** Escrow lock/settle/cancel, `test TUSD` xUDT, browser WASM node, CKB L1 anchor, and L1 payouts are **real on CKB Testnet**. Default first-order buyer uses a **disclosed hosted demo buyer node** (1-tap switch to own browser WASM node). There is **no Naira fiat conversion and no mainnet**. Outside testing so far: **2 Ikeja, Lagos gadget vendors** (BurnaGadget & Gizmo Stores), 5 Discord testers, and 1 friend ([`docs/OUTSIDE_TESTERS.md`](docs/OUTSIDE_TESTERS.md)).
 
 ---
 
@@ -86,6 +88,6 @@ npm run lint && npm test && npm run build && npm start
 ## Team, Roadmap (not built) & AI Disclosure
 
 - **Team:** **Emmanuel Olagbemisoye (Odun)** (Developer, Lagos) · **Ajose Joshua** (PM) · **Echo** (PM, Guangzhou).
-- **Roadmap (not built):** 10–20 Lagos vendor pilot · timed release window after rider scan with auto-release unless buyer disputes · rider-signed delivery attestation · minimum fee floor, forfeited-deposit share & verified-seller tier · licensed Naira off-ramp API · Fiber `v0.11+` direct seller settlement/LSP ([`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)).
+- **Roadmap (not built):** 10–20 Lagos vendor pilot · timed release window after rider scan with auto-release unless buyer disputes · rider-signed delivery attestation · minimum fee floor & verified-seller tier · licensed Naira off-ramp API · Fiber `v0.11+` direct seller settlement/LSP ([`docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md`](docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 - **AI disclosure:** Used Antigravity / Gemini (within the \$20 AI tooling allowance) for scaffolding, hardening, tests, and doc audits; every protocol check and on-chain tx was verified directly on live `fnn v0.10.1` and CKB Testnet.
 - **Deeper docs:** [`docs/DISPUTES.md`](docs/DISPUTES.md) · [`docs/GTM.md`](docs/GTM.md) · [`docs/EVIDENCE.md`](docs/EVIDENCE.md) · [`docs/INVARIANTS.md`](docs/INVARIANTS.md) · [`docs/LIMITS.md`](docs/LIMITS.md) · [`docs/FOUNDER_QA.md`](docs/FOUNDER_QA.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md)

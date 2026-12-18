@@ -2,6 +2,7 @@ import { Fiber, randomSecretKey } from "@nervosnetwork/fiber-js";
 import { parseDocument } from "yaml";
 import QRCode from "qrcode";
 import { ccc } from "@ckb-ccc/core";
+import { computeDeposit, computeSellerAggregates } from "../packages/escrow-core/shared.mjs";
 
 const appEl = document.getElementById("app");
 const healthPill = document.getElementById("health-pill");
@@ -207,7 +208,7 @@ function formatAssetAmount(order, field = "amount") {
  * rejected locally WITHOUT calling Fiber, while valid codes show
  * "Valid. Hand over the parcel." before settling.
  */
-async function computeCodeHashBrowser(codeOrHex) {
+async function computeCodeHashBrowser(codeOrHex, { orderId = null, derivationVersion = 1 } = {}) {
   const trimmed = String(codeOrHex || "").trim();
   if (!trimmed) return { validFormat: false, preimageHex: null, hashHex: null };
   if (/^0x[0-9a-fA-F]{64}$/.test(trimmed)) {
@@ -220,7 +221,11 @@ async function computeCodeHashBrowser(codeOrHex) {
   for (const ch of cleaned) {
     if (BASE32.indexOf(ch) === -1) return { validFormat: false, preimageHex: null, hashHex: null };
   }
-  const preBytes = await sha256Bytes(new TextEncoder().encode(`carly-v1:${cleaned}`));
+  const domainInput =
+    Number(derivationVersion) === 2 && orderId
+      ? `carly-v2:${orderId}:${cleaned}`
+      : `carly-v1:${cleaned}`;
+  const preBytes = await sha256Bytes(new TextEncoder().encode(domainInput));
   const preimageHex = "0x" + bytesToHex(preBytes);
   const hashHex = "0x" + bytesToHex(await sha256Bytes(preBytes));
   return { validFormat: true, preimageHex, hashHex };
@@ -228,27 +233,199 @@ async function computeCodeHashBrowser(codeOrHex) {
 
 /**
  * Generates an 80-bit CSPRNG delivery code (CARLY-XXXX-XXXX-XXXX-XXXX) client-side.
- * S = sha256("carly-v1:" + cleanedCode) (32 bytes = Fiber payment_preimage)
+ * v2 (P1.5): S = sha256("carly-v2:" + orderId + ":" + cleanedCode)
+ * v1 (legacy): S = sha256("carly-v1:" + cleanedCode)
  * H = sha256(S) (32 bytes = Fiber payment_hash)
  * S is NEVER sent to any server before delivery reveal.
  */
-async function getOrCreateOrderSecret(orderId) {
+async function getOrCreateOrderSecret(orderId, derivationVersion = 2) {
   const key = `carly_secret_${orderId}`;
   const existing = localStorage.getItem(key);
-  if (existing) return JSON.parse(existing);
+  if (existing) {
+    const parsed = JSON.parse(existing);
+    if (!parsed.derivationVersion || parsed.derivationVersion === Number(derivationVersion)) {
+      return parsed;
+    }
+  }
 
   const raw10 = crypto.getRandomValues(new Uint8Array(10)); // 80 bits CSPRNG
   const deliveryCode = encodeBase32Grouped(raw10);
   const cleaned = deliveryCode.replace(/^CARLY-/, "").replace(/-/g, "");
-  const preimageBytes = await sha256Bytes(new TextEncoder().encode(`carly-v1:${cleaned}`));
+  const ver = Number(derivationVersion) === 2 ? 2 : 1;
+  const domainInput = ver === 2 ? `carly-v2:${orderId}:${cleaned}` : `carly-v1:${cleaned}`;
+  const preimageBytes = await sha256Bytes(new TextEncoder().encode(domainInput));
   const hashBytes = await sha256Bytes(preimageBytes);
   const record = {
     deliveryCode,
     preimageHex: "0x" + bytesToHex(preimageBytes),
     paymentHashHex: "0x" + bytesToHex(hashBytes),
     entropyBits: 80,
+    derivationVersion: ver,
   };
   localStorage.setItem(key, JSON.stringify(record));
+  return record;
+}
+
+// =========================================================================
+// P1.3: Cryptographic Seller Identity (P-256 WebCrypto in IndexedDB)
+// =========================================================================
+const SELLER_IDB_NAME = "carly_seller_keys";
+const SELLER_IDB_STORE = "keys";
+const SELLER_KEY_RECORD_ID = "default_p256";
+
+function openSellerKeyDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(SELLER_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(SELLER_IDB_STORE)) {
+        req.result.createObjectStore(SELLER_IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function bytesToBase64(u8) {
+  let bin = "";
+  for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
+async function getOrCreateSellerIdentity() {
+  if (!window.crypto?.subtle || typeof indexedDB === "undefined") return null;
+  const db = await openSellerKeyDb();
+  const existing = await new Promise((resolve, reject) => {
+    const tx = db.transaction(SELLER_IDB_STORE, "readonly");
+    const req = tx.objectStore(SELLER_IDB_STORE).get(SELLER_KEY_RECORD_ID);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+  if (existing && existing.privateKey && existing.spkiB64 && existing.sellerId) {
+    return existing;
+  }
+  const keyPair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true, // extractable so seller can export encrypted passphrase backup for device change
+    ["sign", "verify"]
+  );
+  const spkiBuf = await crypto.subtle.exportKey("spki", keyPair.publicKey);
+  const spkiBytes = new Uint8Array(spkiBuf);
+  const spkiB64 = bytesToBase64(spkiBytes);
+  const hashBytes = await sha256Bytes(spkiBytes);
+  const sellerId = bytesToHex(hashBytes).slice(0, 32); // 16 bytes hex
+  const record = {
+    sellerId,
+    spkiB64,
+    privateKey: keyPair.privateKey,
+    publicKey: keyPair.publicKey,
+    createdAt: new Date().toISOString(),
+  };
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SELLER_IDB_STORE, "readwrite");
+    tx.objectStore(SELLER_IDB_STORE).put(record, SELLER_KEY_RECORD_ID);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  return record;
+}
+
+async function signSellerCreateOrderPayload(identity, { sellerHandle, itemName, asset, amountCkb, dispatchCost, deliveryWindowMs }) {
+  if (!identity?.privateKey) return {};
+  const sellerSignedAt = new Date().toISOString();
+  const payloadStr = JSON.stringify({
+    sellerHandle: String(sellerHandle || "").trim(),
+    itemName: String(itemName || "").trim(),
+    asset: String(asset || "CKB").toUpperCase(),
+    amountCkb: Number(amountCkb),
+    dispatchCost: dispatchCost == null ? null : Number(dispatchCost),
+    deliveryWindowMs: Number(deliveryWindowMs),
+    sellerSignedAt,
+  });
+  const sigBuf = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    identity.privateKey,
+    new TextEncoder().encode(payloadStr)
+  );
+  return {
+    sellerPubkeySpkiB64: identity.spkiB64,
+    sellerSignatureB64: bytesToBase64(new Uint8Array(sigBuf)),
+    sellerSignedAt,
+  };
+}
+
+async function exportEncryptedSellerKey(passphrase) {
+  const identity = await getOrCreateSellerIdentity();
+  if (!identity) throw new Error("Seller key unavailable in this browser.");
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", identity.privateKey));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    keyMat,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"]
+  );
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, pkcs8));
+  const bundle = {
+    type: "carly-seller-key-v1",
+    sellerId: identity.sellerId,
+    spkiB64: identity.spkiB64,
+    kdf: "PBKDF2-SHA256-100000",
+    cipher: "AES-256-GCM",
+    saltB64: bytesToBase64(salt),
+    ivB64: bytesToBase64(iv),
+    ciphertextB64: bytesToBase64(ciphertext),
+    exportedAt: new Date().toISOString(),
+  };
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `carly-seller-key-${identity.sellerId.slice(0, 8)}.enc.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return identity.sellerId;
+}
+
+async function importEncryptedSellerKey(jsonText, passphrase) {
+  const bundle = JSON.parse(jsonText);
+  if (bundle?.type !== "carly-seller-key-v1" || !bundle.ciphertextB64 || !bundle.spkiB64) {
+    throw new Error("Invalid seller key backup file.");
+  }
+  const salt = base64ToBytes(bundle.saltB64);
+  const iv = base64ToBytes(bundle.ivB64);
+  const ciphertext = base64ToBytes(bundle.ciphertextB64);
+  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    keyMat,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  const pkcs8Buf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ciphertext);
+  const privateKey = await crypto.subtle.importKey("pkcs8", pkcs8Buf, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const spkiBytes = base64ToBytes(bundle.spkiB64);
+  const publicKey = await crypto.subtle.importKey("spki", spkiBytes, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+  const sellerId = bytesToHex(await sha256Bytes(spkiBytes)).slice(0, 32);
+  const db = await openSellerKeyDb();
+  const record = { sellerId, spkiB64: bundle.spkiB64, privateKey, publicKey, importedAt: new Date().toISOString() };
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SELLER_IDB_STORE, "readwrite");
+    tx.objectStore(SELLER_IDB_STORE).put(record, SELLER_KEY_RECORD_ID);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
   return record;
 }
 
@@ -544,7 +721,7 @@ async function refreshHealth() {
     api("GET", "/api/verify-log").then((v) => {
       if (v?.latestAnchor) latestAnchorCache = v.latestAnchor;
     }).catch(() => {});
-  } catch (e) {
+  } catch {
     healthCache = { ok: false, hubOnline: false, replayFallback: true };
     healthPill.textContent = "Offline · Replay";
     healthPill.className = "status-dot-pill pill-danger";
@@ -823,7 +1000,7 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
   return coldStartPromise;
 }
 
-function statusPill(status) {
+function _statusPill(status) {
   const cls =
     status === "SETTLED"
       ? "pill-ok"
@@ -1350,17 +1527,14 @@ async function renderCreateView() {
             </div>
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:6px;">
-                <label>Your dispatch cost</label>
+                <label>Your dispatch cost (required when deposit &gt; 0)</label>
                 <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
               </div>
               <div class="field" style="margin-bottom:6px;">
-                <label>Commitment deposit tier</label>
+                <label>Max deposit cap</label>
                 <select name="depositRatePct" id="create-deposit-rate">
-                  <option value="" selected>Default: min(dispatch cost, 20%)</option>
-                  <option value="10">10% of order</option>
-                  <option value="20">20% of order</option>
-                  <option value="35">35% of order (higher protection)</option>
-                  <option value="50">50% of order (high-value items)</option>
+                  <option value="20" selected>Default: min(dispatch cost, 20%)</option>
+                  <option value="10">Lower cap: min(dispatch cost, 10%)</option>
                 </select>
               </div>
             </div>
@@ -1394,8 +1568,64 @@ async function renderCreateView() {
           <a href="#/seller">My seller slips (${myOrders.length})</a>
           <a href="#/how-it-works">How it works</a>
         </div>
+        <div id="seller-id-box" style="margin-top:12px;padding:10px 12px;background:var(--surface);border-radius:var(--radius-control);font-size:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span>Seller ID: <code id="seller-id-label">loading...</code></span>
+            <span style="display:flex;gap:8px;">
+              <a id="seller-profile-link" href="#/verify" style="text-decoration:underline;">Public record</a>
+              <button type="button" id="btn-export-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Export key</button>
+              <button type="button" id="btn-import-seller-key" class="quiet-link" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;">Import key</button>
+            </span>
+          </div>
+          <input type="file" id="import-seller-key-input" accept=".json,.enc.json,application/json" style="display:none;" />
+          <div id="seller-key-msg" class="muted" style="margin-top:4px;">Put your public record link in your Instagram/WhatsApp bio so buyers can verify your Seller ID.</div>
+        </div>
       </div>
     `);
+
+    let sellerIdentity = null;
+    getOrCreateSellerIdentity().then((id) => {
+      sellerIdentity = id;
+      const lbl = document.getElementById("seller-id-label");
+      const lnk = document.getElementById("seller-profile-link");
+      if (lbl && id) lbl.textContent = id.sellerId;
+      if (lnk && id) lnk.href = `#/s/${id.sellerId}`;
+    }).catch(() => {});
+
+    const btnExpKey = document.getElementById("btn-export-seller-key");
+    if (btnExpKey) {
+      btnExpKey.onclick = async () => {
+        const pass = prompt("Enter a passphrase to encrypt your Seller Key backup (PBKDF2 + AES-GCM):");
+        if (!pass) return;
+        const sid = await exportEncryptedSellerKey(pass);
+        const msg = document.getElementById("seller-key-msg");
+        if (msg) msg.textContent = `Exported encrypted backup for Seller ID ${sid.slice(0, 12)}...`;
+      };
+    }
+    const btnImpKey = document.getElementById("btn-import-seller-key");
+    const impInput = document.getElementById("import-seller-key-input");
+    if (btnImpKey && impInput) {
+      btnImpKey.onclick = () => impInput.click();
+      impInput.onchange = async () => {
+        const file = impInput.files?.[0];
+        if (!file) return;
+        const pass = prompt("Enter the passphrase for this Seller Key backup:");
+        if (!pass) return;
+        try {
+          sellerIdentity = await importEncryptedSellerKey(await file.text(), pass);
+          const lbl = document.getElementById("seller-id-label");
+          const lnk = document.getElementById("seller-profile-link");
+          const msg = document.getElementById("seller-key-msg");
+          if (lbl) lbl.textContent = sellerIdentity.sellerId;
+          if (lnk) lnk.href = `#/s/${sellerIdentity.sellerId}`;
+          if (msg) msg.textContent = `Imported Seller ID ${sellerIdentity.sellerId.slice(0, 12)}...`;
+        } catch (err) {
+          const msg = document.getElementById("seller-key-msg");
+          if (msg) msg.textContent = `Import failed: ${err.message}`;
+        }
+        impInput.value = "";
+      };
+    }
 
     const amtInput = document.getElementById("create-amount");
     const costInput = document.getElementById("create-dispatch-cost");
@@ -1405,21 +1635,23 @@ async function renderCreateView() {
     const calcDeposit = () => {
       const amt = Math.max(0, Number(amtInput?.value || 0));
       const cost = Math.max(0, Number(costInput?.value || 0));
-      const rateVal = rateInput?.value ? Number(rateInput.value) : null;
-      const dep = rateVal
-        ? +(amt * (rateVal / 100)).toFixed(6)
-        : Math.min(cost, Math.floor(amt * 20) / 100);
-      const goods = Math.max(0, +(amt - dep).toFixed(6));
-      const fee = +((goods * 0.005)).toFixed(6);
-      const net = +(amt - fee).toFixed(6);
+      const maxCapPct = rateInput?.value ? Number(rateInput.value) : 20;
+      const decimals = assetInput?.value === "TUSD" ? 6 : 8;
       const unit = assetInput?.value === "TUSD" ? "test TUSD" : "test CKB";
-      const ruleText = rateVal
-        ? `${rateVal}% commitment tier, refundable until dispatch`
-        : "min of dispatch cost & 20% default cap, refundable until dispatch";
-      if (calcNote) {
-        calcNote.innerHTML = `Dispatch deposit (forfeit if rejected after dispatch): <strong>${dep} ${unit}</strong> (${ruleText}).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
+      try {
+        const split = computeDeposit({ amount: amt, dispatchCost: cost, maxCapPct, decimals });
+        const dep = split.depositAmount;
+        const goods = split.goodsAmount;
+        const fee = +((goods * 0.005)).toFixed(6);
+        const net = +(amt - fee).toFixed(6);
+        if (calcNote) {
+          calcNote.innerHTML = `Dispatch deposit: <strong>${dep} ${unit}</strong> (min of your dispatch cost &amp; ${maxCapPct}% cap — refundable until dispatch).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
+        }
+        return { dep, cost, maxCapPct };
+      } catch {
+        if (calcNote) calcNote.textContent = "Enter a valid order amount and dispatch cost.";
+        return { dep: 0, cost, maxCapPct };
       }
-      return { dep, rateVal };
     };
     if (amtInput) amtInput.oninput = calcDeposit;
     if (costInput) costInput.oninput = calcDeposit;
@@ -1434,7 +1666,7 @@ async function renderCreateView() {
       const submitBtn = e.target.querySelector('button[type="submit"]');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Creating link..."; }
       try {
-        const { dep: depositCkb, rateVal: depositRatePct } = calcDeposit();
+        const { dep: depositCkb, cost: dispatchCost, maxCapPct: depositRatePct } = calcDeposit();
         let s1Hex = null;
         let depositPaymentHash = null;
         if (depositCkb > 0) {
@@ -1443,18 +1675,33 @@ async function renderCreateView() {
           depositPaymentHash = "0x" + bytesToHex(await sha256Bytes(rawS1));
         }
         const selectedAsset = fd.get("asset") || "CKB";
+        if (!sellerIdentity) {
+          sellerIdentity = await getOrCreateSellerIdentity().catch(() => null);
+        }
+        const sigFields = sellerIdentity
+          ? await signSellerCreateOrderPayload(sellerIdentity, {
+              sellerHandle: fd.get("sellerHandle"),
+              itemName: fd.get("itemName"),
+              asset: selectedAsset,
+              amountCkb: Number(fd.get("amountCkb")),
+              dispatchCost,
+              deliveryWindowMs: Number(fd.get("deliveryWindowMs")),
+            })
+          : {};
         const { order, sellerToken } = await api("POST", "/api/orders", {
           sellerHandle: fd.get("sellerHandle"),
           itemName: fd.get("itemName"),
           asset: selectedAsset,
           amountCkb: Number(fd.get("amountCkb")),
+          dispatchCost,
           depositCkb,
-          ...(depositRatePct ? { depositRatePct } : {}),
+          depositRatePct,
           amountTusd: selectedAsset === "TUSD" ? Number(fd.get("amountCkb")) : null,
           depositTusd: selectedAsset === "TUSD" ? depositCkb : 0,
           depositPaymentHash,
           payoutAddress: String(fd.get("payoutAddress") || "").trim() || null,
           deliveryWindowMs: Number(fd.get("deliveryWindowMs")),
+          ...sigFields,
         });
         if (s1Hex) {
           localStorage.setItem(`carly_seller_s1_${order.id}`, s1Hex);
@@ -1481,7 +1728,7 @@ async function renderCreateView() {
 // =========================================================================
 async function renderBuyerView(orderId) {
   const { order } = await api("GET", `/api/orders/${orderId}`);
-  let secret = await getOrCreateOrderSecret(orderId);
+  let secret = await getOrCreateOrderSecret(orderId, order.derivationVersion || 1);
   let qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
   let qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
   const refreshSecretQr = async (nextSecret) => {
@@ -1751,9 +1998,16 @@ async function renderBuyerView(orderId) {
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
           ${consentBar}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span class="muted" style="font-size:13px;">${order.sellerHandle} · ${order.itemName}</span>
             <span class="test-mode-stamp">TEST MODE</span>
+          </div>
+          <div style="font-size:11.5px;margin-bottom:12px;" class="muted">
+            ${
+              order.sellerId
+                ? `Seller ID: <a href="#/s/${order.sellerId}" class="mono" style="text-decoration:underline;">${order.sellerId}</a> — Check this matches the Carly link in the seller's Instagram bio.`
+                : `Seller identity: <span>legacy, unverified</span> (self-declared handle only)`
+            }
           </div>
 
           ${renderOrderStepTracker(order, "buyer")}
@@ -2076,7 +2330,7 @@ async function renderBuyerView(orderId) {
       btnSetup.onclick = async () => {
         try {
           await runPasskeyAndPreopenChannel(render);
-        } catch (err) {
+        } catch {
           coldStartState.error = "Wallet setup could not complete. Try again or use the demo wallet.";
           coldStartState.step = 0;
           render();
@@ -2608,7 +2862,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         if (btnSettle) btnSettle.disabled = false;
         return { matched: false, empty: !val, payable: false };
       }
-      const res = await computeCodeHashBrowser(val);
+      const res = await computeCodeHashBrowser(val, { orderId: order.id, derivationVersion: order.derivationVersion || 1 });
       const matched = res.validFormat && res.hashHex === String(order.paymentHash).toLowerCase();
       if (!matched) {
         if (localCheckEl) {
@@ -2624,7 +2878,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
       }
       try {
         // Send ONLY boolean codeMatchedLocally (NEVER S2) so Invariant 7 holds strictly pre-settle
-        const live = await api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: true });
+        const live = await api(
+          "POST",
+          `/api/orders/${order.id}/verify-handover`,
+          { codeMatchedLocally: true },
+          sellerToken ? { "X-Carly-Seller-Token": sellerToken } : {}
+        );
         if (seq !== verifySeq) return { matched, empty: false, payable: false };
         lastLiveVerification = live;
         if (live.order) Object.assign(order, live.order);
@@ -2668,8 +2927,13 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
           : await verifyCodeAndLivePayment(val);
         if (!check.matched) {
           if (!check.empty) {
-            // Log neutral HANDOVER_ATTEMPT (codeValid: false, ZERO secret material) on wrong-code submit
-            api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: false }).catch(() => {});
+            // Log neutral HANDOVER_ATTEMPT (ZERO secret material) on wrong-code submit (requires seller/rider token)
+            api(
+              "POST",
+              `/api/orders/${order.id}/verify-handover`,
+              { codeMatchedLocally: false },
+              sellerToken ? { "X-Carly-Seller-Token": sellerToken } : {}
+            ).catch(() => {});
           }
           showSellerToast(
             "banner-danger",
@@ -2689,7 +2953,12 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         btnSettle.disabled = true;
         showSellerToast("banner-info", "<strong>Settlement pending...</strong> Settling payment on CKB Fiber — do NOT hand over parcel until confirmed.");
         try {
-          const settleRes = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val });
+          const settleRes = await api(
+            "POST",
+            `/api/orders/${order.id}/settle`,
+            { deliveryCode: val },
+            sellerToken ? { "X-Carly-Seller-Token": sellerToken } : {}
+          );
           Object.assign(order, settleRes.order);
           if (settleRes.payout) payout = settleRes.payout;
           if (order.status !== "SETTLED") {
@@ -2971,50 +3240,16 @@ async function verifyPayoutsOnCkb(events) {
   return results;
 }
 
-function computeSellerAggregatesBrowser(events = []) {
-  const orderSeller = new Map();
-  const orderState = new Map();
-  for (const ev of events || []) {
-    if (!ev || !ev.orderId) continue;
-    if (ev.type === "ORDER_CREATED" && ev.sellerHandle) {
-      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
-    } else if (ev.sellerHandle && !orderSeller.has(ev.orderId)) {
-      orderSeller.set(ev.orderId, String(ev.sellerHandle).trim());
-    }
-    const st = orderState.get(ev.orderId) || { settled: false, cancelled: false, expired: false, hasHandoverAttempt: false };
-    if (ev.type === "GOODS_HOLD_SETTLED") st.settled = true;
-    else if (ev.type === "GOODS_HOLD_CANCELLED" || ev.type === "ORDER_CANCELLED") st.cancelled = true;
-    else if (ev.type === "GOODS_HOLD_EXPIRED_UNREVEALED") st.expired = true;
-    else if (ev.type === "HANDOVER_ATTEMPT") st.hasHandoverAttempt = true;
-    orderState.set(ev.orderId, st);
-  }
-  const bySeller = new Map();
-  for (const [orderId, st] of orderState.entries()) {
-    const seller = orderSeller.get(orderId);
-    if (!seller) continue;
-    const agg = bySeller.get(seller) || { sellerHandle: seller, settled: 0, cancelledOrExpired: 0, expiredAfterHandoverAttempt: 0 };
-    if (st.settled) agg.settled += 1;
-    else if (st.expired) {
-      agg.cancelledOrExpired += 1;
-      if (st.hasHandoverAttempt) agg.expiredAfterHandoverAttempt += 1;
-    } else if (st.cancelled) {
-      agg.cancelledOrExpired += 1;
-    }
-    bySeller.set(seller, agg);
-  }
-  return [...bySeller.values()].sort((a, b) => (b.settled + b.cancelledOrExpired) - (a.settled + a.cancelledOrExpired));
-}
-
 function renderSellerAggregatesCard(events = []) {
-  const rows = computeSellerAggregatesBrowser(events);
+  const rows = computeSellerAggregates(events);
   return `
     <div class="card" id="seller-aggregates-card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
         <h2 style="margin:0;">Per-Seller Public Record</h2>
-        <span class="pill pill-neutral">NO BUYER IDENTITY SHOWN</span>
+        <span class="pill pill-neutral">PROTOCOL-PROVABLE OUTCOMES ONLY</span>
       </div>
       <p class="muted" style="margin-top:0;font-size:13px;">
-        Aggregated directly in your browser from the hash-chained log. Counts neutral outcomes only (no fault labels, no buyer identity).
+        Computed directly in your browser using the shared <code>computeSellerAggregates()</code> logic. Excludes benchmark and hosted demo-buyer orders from settled counts (shown separately). No buyer identity is shown.
       </p>
       ${
         rows.length === 0
@@ -3022,15 +3257,22 @@ function renderSellerAggregatesCard(events = []) {
           : `<div class="table-wrap">
               <table class="data-table">
                 <thead>
-                  <tr><th>Seller</th><th>Settled</th><th>Cancelled / Expired</th><th>Expired after handover attempt</th></tr>
+                  <tr><th>Seller</th><th>Settled (own wallet)</th><th>Refunded (pre-dispatch)</th><th>Refunded (post-dispatch)</th><th>Demo orders</th></tr>
                 </thead>
                 <tbody>
                   ${rows.map((r) => `
                     <tr>
-                      <td><strong>${r.sellerHandle}</strong></td>
+                      <td>
+                        ${
+                          r.sellerId
+                            ? `<a href="#/s/${r.sellerId}" class="mono" style="text-decoration:underline;">${r.sellerId.slice(0, 12)}…</a> <span class="muted">(${r.sellerHandle || "unnamed"} · self-declared)</span>`
+                            : `<strong>${r.sellerHandle || "unknown"}</strong> <span class="pill pill-neutral" style="font-size:10px;">legacy, unverified</span>`
+                        }
+                      </td>
                       <td class="mono">${r.settled}</td>
-                      <td class="mono">${r.cancelledOrExpired}</td>
-                      <td class="mono">${r.expiredAfterHandoverAttempt}</td>
+                      <td class="mono">${r.refundedBeforeDispatch}</td>
+                      <td class="mono">${r.refundedAfterDispatch}</td>
+                      <td class="mono">${r.demoOrders}</td>
                     </tr>`).join("")}
                 </tbody>
               </table>
@@ -3038,6 +3280,56 @@ function renderSellerAggregatesCard(events = []) {
       }
     </div>
   `;
+}
+
+async function renderSellerPublicProfileView(sellerId) {
+  let data;
+  try {
+    data = await api("GET", `/api/sellers/${sellerId}/orders`);
+  } catch (err) {
+    appEl.innerHTML = `<div class="shell-wide"><div class="card"><div class="banner banner-danger">${err.message}</div><a href="#/verify" class="btn">Back to /verify</a></div></div>`;
+    return;
+  }
+  const agg = data.aggregate || {};
+  const orders = data.orders || [];
+  appEl.innerHTML = `<div class="shell-wide">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h1 style="margin:0;">Seller Public Record</h1>
+        <span class="pill pill-ok">CRYPTOGRAPHIC SELLER ID</span>
+      </div>
+      <p class="mono" style="margin:8px 0 4px;font-size:14px;">Seller ID: <strong>${data.sellerId}</strong></p>
+      <p class="muted" style="margin:0 0 12px;font-size:13px;">
+        Handle: <strong>${data.sellerHandle || "none"}</strong> <span class="pill pill-neutral" style="font-size:10.5px;">self-declared</span> ·
+        Check this Seller ID matches the Carly link in the seller's Instagram or WhatsApp bio. Carly does not verify Instagram ownership.
+      </p>
+      <div class="stat-strip" style="margin-bottom:16px;">
+        <div class="metric-box"><div class="metric-val">${agg.settled || 0}</div><div class="metric-label">Settled (own wallet)</div></div>
+        <div class="metric-box"><div class="metric-val">${agg.refundedBeforeDispatch || 0}</div><div class="metric-label">Refunded pre-dispatch</div></div>
+        <div class="metric-box"><div class="metric-val">${agg.refundedAfterDispatch || 0}</div><div class="metric-label">Refunded post-dispatch</div></div>
+        <div class="metric-box"><div class="metric-val">${agg.demoOrders || 0}</div><div class="metric-label">Demo orders (excluded)</div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Order</th><th>Item</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody>
+            ${
+              orders.length
+                ? orders.map((o) => `<tr>
+                    <td class="mono">${o.id}</td>
+                    <td>${o.itemName}</td>
+                    <td class="mono">${formatAssetAmount(o)}</td>
+                    <td><span class="pill pill-neutral">${o.status}</span></td>
+                    <td class="mono">${(o.createdAt || "").slice(0, 16).replace("T", " ")}</td>
+                  </tr>`).join("")
+                : `<tr><td colspan="5" class="muted">No orders recorded for this Seller ID yet.</td></tr>`
+            }
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;"><a href="#/verify" class="btn">← Back to /verify</a></div>
+    </div>
+  </div>`;
 }
 
 async function renderVerifyView() {
@@ -3794,6 +4086,11 @@ async function route() {
   }
   if (h === "#/replay" || healthCache?.hubOnline === false) {
     return renderReplayView(healthCache?.hubError ? `Hub error: ${healthCache.hubError}` : "");
+  }
+  const sellerProfileMatch = h.match(/^#\/s\/([a-f0-9]{16,32})$/);
+  if (sellerProfileMatch) {
+    document.body.classList.remove("app-focused");
+    return renderSellerPublicProfileView(sellerProfileMatch[1]);
   }
   const payMatch = h.match(/^#\/pay\/(ord_[a-f0-9]{12,32})$/);
   const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:(?:[#?]|%23)(.+))?$/);
