@@ -54,7 +54,7 @@
     "phase1_green_exit_code": {
       "value": 0,
       "fixture": "fixtures/phase1_red_green.json",
-      "pointer": "/greenAfterPhase1/exitCode"
+      "pointer": "/greenCurrent/exitCode"
     },
     "v011_spike_hold_invoice": {
       "value": true,
@@ -70,6 +70,26 @@
       "value": true,
       "fixture": "fixtures/spike_v011.json",
       "pointer": "/verifiedOnV011Rc2/tlcFeeProportional5000PpmRecognizedByRpc"
+    },
+    "deposit_cap_pct": {
+      "value": 20,
+      "fixture": "fixtures/protocol_config.json",
+      "pointer": "/depositCapPct"
+    },
+    "deposit_lower_cap_pct": {
+      "value": 10,
+      "fixture": "fixtures/protocol_config.json",
+      "pointer": "/lowerDepositCapPct"
+    },
+    "settlement_fee_pct": {
+      "value": 0.5,
+      "fixture": "fixtures/protocol_config.json",
+      "pointer": "/settlementFeePct"
+    },
+    "failure_matrix_mock_cases": {
+      "value": 4,
+      "fixture": "fixtures/failure_matrix.json",
+      "pointer": "/summary/mockedFaultCases"
     }
   }
 }

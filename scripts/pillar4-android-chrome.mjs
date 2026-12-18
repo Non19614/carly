@@ -68,7 +68,7 @@ async function main() {
   console.log(`Emulator booted: ${report.deviceModel} (Android ${report.androidVersion})`);
 
   // Reverse ports so localhost:5173 (Vite) and 127.0.0.1:8238 (hub WS) work inside Android Chrome
-  adb("reverse tcp:5173 tcp:5173");
+  adb(`reverse tcp:5173 tcp:${Number(process.env.CARLY_HARNESS_PORT || 5173)}`);
   adb("reverse tcp:8238 tcp:8238");
 
   // Dismiss Chrome first-run experience & launch Chrome to our harness

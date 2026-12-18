@@ -171,20 +171,23 @@ async function fetchLiveSnapshots() {
       demoBuyerTusdReady: healthRes.demoBuyerTusdReady,
       openOrders: healthRes.openOrders,
       hubVolumeUsage: healthRes.hubVolumeUsage,
+      railwayCredit: healthRes.railwayCredit,
     },
     stats: {
       ok: statsRes.ok,
       totalEvents: statsRes.totalEvents,
       productOrders: statsRes.productOrders,
       benchmarkOrders: statsRes.benchmarkOrders,
+      staleLockedCount: statsRes.staleLockedCount,
     },
+    demoOrderId: events.filter((event) => event.type === "ORDER_CREATED").at(-1)?.orderId || null,
     staleLockedCount: staleLockedOrders.length,
     lockedCountInLog,
     staleLockedOrders,
   };
 }
 
-async function measureColdLoadsAndScreenshots(screenshotDir) {
+async function measureColdLoadsAndScreenshots(screenshotDir, demoOrderId) {
   fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const routes = [
@@ -192,6 +195,7 @@ async function measureColdLoadsAndScreenshots(screenshotDir) {
     { name: "create", hash: "#/create" },
     { name: "verify", hash: "#/verify" },
   ];
+  if (demoOrderId) routes.push({ name: "pay", hash: `#/pay/${demoOrderId}` });
   const timings = {};
 
   try {
@@ -263,7 +267,7 @@ async function main() {
   const build = measureBuildAssets();
   const quality = runTestAndLintSummary();
   const live = await fetchLiveSnapshots();
-  const cdpTimings = await measureColdLoadsAndScreenshots(screenshotDir);
+  const cdpTimings = await measureColdLoadsAndScreenshots(screenshotDir, live.demoOrderId);
 
   const report = {
     recordedAt: new Date().toISOString(),

@@ -1,4 +1,7 @@
+import js from "@eslint/js";
+
 const recommendedRules = {
+  ...js.configs.recommended.rules,
   "constructor-super": "error",
   "for-direction": "error",
   "getter-return": "error",

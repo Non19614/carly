@@ -58,11 +58,19 @@ jobs:
 
       - name: Check secrets and run failure matrix against configured fnn RPC
         env:
+          CARLY_REQUIRE_REAL_FNN: "1"
           CARLY_SELLER_FIBER_RPC: ${{ secrets.CARLY_REAL_FNN_RPC }}
           CARLY_DEMO_BUYER_FIBER_RPC: ${{ secrets.CARLY_REAL_BUYER_FNN_RPC }}
         run: |
-          if [ -z "$CARLY_SELLER_FIBER_RPC" ]; then
-            echo "CARLY_REAL_FNN_RPC secret not configured; skipping live node run (see fixtures/failure_matrix.json for dated local run)."
-            exit 0
+          if [ -z "$CARLY_SELLER_FIBER_RPC" ] || [ -z "$CARLY_DEMO_BUYER_FIBER_RPC" ]; then
+            echo "Both real-node RPC secrets must be configured. See fixtures/failure_matrix.json for the dated local run."
+            exit 1
           fi
           node scripts/e2e-failure-matrix.mjs
+
+      - name: Upload real-node evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-node-failure-matrix
+          path: fixtures/failure_matrix.json

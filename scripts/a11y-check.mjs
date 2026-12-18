@@ -43,7 +43,14 @@ async function main() {
   });
 
   const base = `http://127.0.0.1:${port}`;
+  const created = await fetch(`${base}/api/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sellerHandle: "@axe", itemName: "Accessibility check", amountCkb: 5, dispatchCost: 0, kind: "benchmark" }) }).then((r) => r.json());
+  if (!created.order?.id) throw new Error("Could not create accessibility fixture order");
+  const rider = await fetch(`${base}/api/orders/${created.order.id}/rider-link`, { method: "POST", headers: { "X-Carly-Seller-Token": created.sellerToken } }).then((r) => r.json());
   const routes = [
+    { name: "pay", url: `${base}/#/pay/${created.order.id}` },
+    { name: "seller", url: `${base}/#/seller/${created.order.id}#st=${created.sellerToken}` },
+    { name: "rider", url: `${base}/#/rider/${created.order.id}#rt=${rider.riderToken}` },
+    { name: "selftest", url: `${base}/#/selftest` },
     { name: "home", url: `${base}/` },
     { name: "create", url: `${base}/#/create` },
     { name: "verify", url: `${base}/#/verify` },
@@ -57,6 +64,7 @@ async function main() {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
     for (const r of routes) {
       const page = await context.newPage();
+      page.on("dialog", (dialog) => dialog.accept("accessibility test backup phrase"));
       await page.goto(r.url, { waitUntil: "networkidle", timeout: 20000 });
       await page.waitForTimeout(400);
       await page.addScriptTag({ content: AXE_SOURCE });
@@ -69,7 +77,7 @@ async function main() {
       seriousOrCriticalTotal += seriousOrCritical.length;
       results.push({
         route: r.name,
-        url: r.url.replace(base, ""),
+        url: r.url.replace(base, "").replace(/#(st|rt)=.*/, "#capability-redacted"),
         viewport: "375x812",
         passes: axe.passes.length,
         violationsTotal: axe.violations.length,
@@ -100,6 +108,7 @@ async function main() {
   };
   fs.writeFileSync("fixtures/a11y_report.json", JSON.stringify(report, null, 2));
   console.log("Serious/critical total:", seriousOrCriticalTotal);
+  if (seriousOrCriticalTotal > 0) process.exitCode = 1;
 }
 
 main().catch((err) => {

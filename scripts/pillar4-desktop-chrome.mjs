@@ -74,7 +74,7 @@ async function main() {
     },
   });
 
-  await page.goto("http://localhost:5173/", { waitUntil: "networkidle" });
+  await page.goto((process.env.CARLY_HARNESS_URL || "http://localhost:5173/"), { waitUntil: "networkidle" });
   report.crossOriginIsolated = await page.evaluate(() => window.crossOriginIsolated);
   console.log("crossOriginIsolated:", report.crossOriginIsolated);
 

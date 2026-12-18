@@ -9,6 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_DEPOSIT_CAP_PCT, ALLOWED_DEPOSIT_CAP_PCTS, PLATFORM_FEE_BPS } from "../packages/escrow-core/constants.mjs";
 
 function resolvePointer(obj, pointer) {
   const parts = String(pointer || "")
@@ -16,7 +17,8 @@ function resolvePointer(obj, pointer) {
     .split("/")
     .filter(Boolean);
   let cur = obj;
-  for (const part of parts) {
+  for (const encodedPart of parts) {
+    const part = encodedPart.replace(/~1/g, "/").replace(/~0/g, "~");
     if (cur == null || typeof cur !== "object" || !(part in cur)) {
       throw new Error(`Pointer ${pointer} failed at segment "${part}"`);
     }
@@ -48,6 +50,10 @@ for (const [key, spec] of Object.entries(factsDoc.facts || {})) {
   }
 }
 
+for (const [key, actual] of Object.entries({ deposit_cap_pct: DEFAULT_DEPOSIT_CAP_PCT, deposit_lower_cap_pct: Math.min(...ALLOWED_DEPOSIT_CAP_PCTS), settlement_fee_pct: PLATFORM_FEE_BPS / 100 })) {
+  if (factsDoc.facts[key]?.value !== actual) failures.push(`${key}: fact disagrees with implemented protocol configuration`);
+}
+
 const readme = fs.readFileSync("README.md", "utf8");
 const readmeBytes = Buffer.byteLength(readme, "utf8");
 if (readmeBytes > 7168) {
@@ -62,6 +68,30 @@ const forbiddenPatterns = [
 for (const pat of forbiddenPatterns) {
   if (pat.test(readme)) {
     failures.push(`README.md contains retired/forbidden claim matching ${pat}`);
+  }
+}
+
+// Every displayed numeric claim in the three judge-facing documents needs a fact marker.
+// Ordered-list indices, fenced commands and link destinations are structural syntax.
+for (const file of ["README.md", "docs/JUDGES.md", "docs/SUBMISSION.md"]) {
+  const document = fs.readFileSync(file, "utf8");
+  let fenced = false;
+  for (const [index, rawLine] of document.split("\n").entries()) {
+    if (/^\s*```/.test(rawLine)) { fenced = !fenced; continue; }
+    if (fenced) continue;
+    const marker = rawLine.match(/<!--\s*facts:\s*([^>]+?)\s*-->/);
+    const keys = marker ? marker[1].split(",").map((key) => key.trim()) : [];
+    const line = rawLine.replace(/<!--.*?-->/g, "").replace(/\]\([^)]*\)/g, "]").replace(/^\s*\d+\.\s*/, "");
+    const numbers = line.match(/(?<![\w.])\d+(?:[,.]\d+)*(?![\w.])/g) || [];
+    const allowed = new Set();
+    for (const key of keys) {
+      const fact = factsDoc.facts[key];
+      if (!fact) { failures.push(`${file}:${index + 1}: unknown fact ${key}`); continue; }
+      allowed.add(String(fact.value).replace(/,/g, ""));
+    }
+    for (const number of numbers) {
+      if (!allowed.has(number.replace(/,/g, ""))) failures.push(`${file}:${index + 1}: numeric claim ${number} needs a matching fixture-backed fact marker`);
+    }
   }
 }
 

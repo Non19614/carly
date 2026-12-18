@@ -59,7 +59,7 @@ async function main() {
   const page = await context.newPage();
 
   const tPage0 = Date.now();
-  await page.goto("http://localhost:5173/", { waitUntil: "networkidle" });
+  await page.goto((process.env.CARLY_HARNESS_URL || "http://localhost:5173/"), { waitUntil: "networkidle" });
   report.coldStart.pageLoadMs = Date.now() - tPage0;
 
   // 1. Cold-start WASM boot

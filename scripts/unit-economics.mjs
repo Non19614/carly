@@ -26,22 +26,29 @@ const annualCostOfCapital = getArg("--cost-of-capital", 0.12);
 
 // Measured protocol constants
 const MEASURED_MAX_CONCURRENT_TLCS_PER_CHANNEL = 90; // from fnn v0.10.1 benchmark
-const AVG_HOLD_DURATION_HOURS = 12; // same-day Lagos delivery [ASSUMPTION]
+const AVG_HOLD_DURATION_HOURS = getArg("--hold-hours", 12); // same-day Lagos delivery [ASSUMPTION]
 
 function computeSellerEconomics({ orders, aov, dispatch, failRate, feeRatePct, offrampRatePct }) {
   const settled = orders * (1 - failRate);
   const failed = orders * failRate;
   const lossWithoutCarly = failed * dispatch;
-  const carlyFee = settled * aov * (feeRatePct / 100);
+  const deposit = Math.min(dispatch, aov * 0.20);
+  const goods = aov - deposit;
+  const recoveredDispatch = failed * deposit;
+  const carlyFee = settled * goods * (feeRatePct / 100);
   const offrampCost = settled * aov * (offrampRatePct / 100);
-  const netSavingBeforeOfframp = lossWithoutCarly - carlyFee;
-  const netSavingAfterOfframp = lossWithoutCarly - carlyFee - offrampCost;
-  const totalRate = (feeRatePct + offrampRatePct) / 100;
-  const breakEvenBeforeOfframp = ((feeRatePct / 100) * aov) / (dispatch + (feeRatePct / 100) * aov);
-  const breakEvenAfterOfframp = (totalRate * aov) / (dispatch + totalRate * aov);
+  const netSavingBeforeOfframp = recoveredDispatch - carlyFee;
+  const netSavingAfterOfframp = recoveredDispatch - carlyFee - offrampCost;
+  const goodsFee = goods * feeRatePct / 100;
+  const totalFee = goodsFee + aov * offrampRatePct / 100;
+  const breakEvenBeforeOfframp = goodsFee / (deposit + goodsFee);
+  const breakEvenAfterOfframp = totalFee / (deposit + totalFee);
   return {
     settled,
     failed,
+    deposit,
+    goods,
+    recoveredDispatch,
     lossWithoutCarly,
     carlyFee,
     offrampCost,
@@ -87,12 +94,12 @@ const merchantsScenarios = [20, 100, 500, 1000].map((m) => {
   const monthlyOrders = m * ordersPerMonth;
   const settledOrders = monthlyOrders * (1 - failureRate);
   const settledGmvUsd = settledOrders * aovUsd;
-  const grossRevUsd = settledGmvUsd * (feePct / 100);
+  const grossRevUsd = settledOrders * (aovNgn - Math.min(dispatchNgn, aovNgn * 0.20)) / ngnPerUsd * feePct / 100;
   const concurrentOpenOrders = (monthlyOrders / (30 * 24)) * AVG_HOLD_DURATION_HOURS;
-  const requiredHubChannels = Math.max(1, Math.ceil(concurrentOpenOrders / MEASURED_MAX_CONCURRENT_TLCS_PER_CHANNEL));
+  const requiredHubChannels = Math.max(1, Math.ceil(concurrentOpenOrders * 2 / MEASURED_MAX_CONCURRENT_TLCS_PER_CHANNEL));
   const lockedLiquidityUsd = concurrentOpenOrders * aovUsd * 1.5; // 1.5x peak buffer
   const monthlyCapitalCostUsd = (lockedLiquidityUsd * annualCostOfCapital) / 12;
-  const estInfraUsd = m <= 100 ? 25 : m <= 500 ? 80 : 180; // [ASSUMPTION] Railway/VPS
+  const estInfraUsd = getArg("--infra-usd", m <= 100 ? 25 : m <= 500 ? 80 : 180); // [ASSUMPTION] Railway/VPS
   return {
     merchants: m,
     settledGmvUsd: Math.round(settledGmvUsd),
@@ -138,7 +145,7 @@ ${gridRows.join("\n")}
 
 Using the measured \`fnn v0.10.1\` limit of **${MEASURED_MAX_CONCURRENT_TLCS_PER_CHANNEL} concurrent TLCs per channel direction** and \`12h\` average hold duration (\`[ASSUMPTION]\`):
 
-| Active Merchants | Monthly Settled GMV | Gross Fee Revenue (\`${feePct}%\`) | Avg Concurrent Open Holds | Min Hub Channels Needed | Est. Hub Liquidity Locked (1.5×) | Est. Capital Cost (${(annualCostOfCapital * 100).toFixed(0)}%/yr) | Est. Cloud Infra |
+| Active Merchants | Monthly Settled GMV | Gross Fee Revenue (\`${feePct}%\`) | Avg Concurrent Open Orders | Min Hub Channels Needed (two TLCs/order) | Est. Hub Liquidity Locked (1.5×) | Est. Capital Cost (${(annualCostOfCapital * 100).toFixed(0)}%/yr) | Est. Cloud Infra |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 ${merchantsScenarios
   .map(
@@ -155,3 +162,5 @@ if (process.argv.includes("--write-doc")) {
   fs.writeFileSync("docs/UNIT_ECONOMICS.md", md);
   console.error("Wrote docs/UNIT_ECONOMICS.md");
 }
+
+if (process.argv.includes("--write-doc")) fs.writeFileSync("fixtures/unit_economics.json", JSON.stringify({ mode: "ASSUMPTION_MODEL", inputs: { ordersPerMonth, aovNgn, dispatchNgn, failureRate, feePct, offrampPct, ngnPerUsd, annualCostOfCapital, holdHours: AVG_HOLD_DURATION_HOURS }, base, merchantsScenarios }, null, 2) + "\n");

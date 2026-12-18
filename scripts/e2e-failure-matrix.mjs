@@ -121,6 +121,8 @@ async function main() {
     }
   } catch {}
 
+  if (process.env.CARLY_REQUIRE_REAL_FNN === "1" && !realFnnOnline) throw new Error("Configured real-node verification requires funded reachable hub and buyer nodes.");
+
   const cases = [];
   const runCase = async (id, name, fiberMode, fn) => {
     const t0 = Date.now();
@@ -278,9 +280,17 @@ async function main() {
         codes.push(err.code);
       }
     }
+    let crossOrderRejected = null;
+    if (realFnnOnline) {
+      const other = await lockRealOrder(svc, buyerFiber, { amountCkb: 10, depositCkb: 0, asset: realAsset });
+      try { await svc.settleWithDeliveryCode(other.order.id, sec.deliveryCode); }
+      catch (error) { crossOrderRejected = error instanceof FiberRpcError && error.code === -32000 && /Hash mismatch/i.test(error.rpcMessage); }
+      if (!crossOrderRejected) throw new Error("v2 cross-order code did not fail inside fnn");
+      await svc.settleWithDeliveryCode(other.order.id, other.sec.deliveryCode);
+    }
     const settled = await svc.settleWithDeliveryCode(orderId, sec.deliveryCode);
     if (settled.status !== "SETTLED") throw new Error("Valid code failed after 5 wrong attempts");
-    return { orderId, wrongRejectCodes: codes, finalStatus: settled.status };
+    return { orderId, wrongRejectCodes: codes, crossOrderRejected, finalStatus: settled.status };
   });
 
   // Case 7: Expiry while seller offline -> sweeper marks EXPIRED (MOCKED_FIBER fast clock)

@@ -55,6 +55,10 @@ async function apiReq(method, route, body = null, headers = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
+  if (res.status === 429 && res.headers.get("retry-after")) {
+    await sleep(Math.min(60000, Number(res.headers.get("retry-after")) * 1000 + 50));
+    return apiReq(method, route, body, headers);
+  }
   return { status: res.status, json };
 }
 
@@ -127,13 +131,15 @@ async function createOrderAsSeller(sellerPage, { itemName, amount, deposit, asse
   }
   await sellerPage.goto(`${BASE_URL}/#/create`, { waitUntil: "networkidle" });
   await sellerPage.waitForSelector('input[name="sellerHandle"]', { timeout: 15_000 });
+  await sellerPage.waitForFunction(() => document.querySelector("#seller-id-label")?.textContent?.length === 32);
   await sellerPage.fill('input[name="sellerHandle"]', "@lagos_kicks_e2e");
   await sellerPage.fill('input[name="itemName"]', itemName);
   await sellerPage.selectOption('#create-asset', asset);
   await sellerPage.fill('#create-amount', String(amount));
   await sellerPage.fill('#create-dispatch-cost', String(deposit));
   await sellerPage.click('button[type="submit"]');
-  await sellerPage.waitForSelector('a[href^="#/pay/ord_"]', { timeout: 15_000 });
+  try { await sellerPage.waitForSelector('a[href^="#/pay/ord_"]', { timeout: 15_000 }); }
+  catch (err) { throw new Error(err.message + "\n" + await sellerPage.locator("body").innerText()); }
 
   const payHref = await sellerPage.getAttribute('a[href^="#/pay/ord_"]', "href");
   const orderId = payHref.replace("#/pay/", "").trim();
@@ -161,7 +167,8 @@ async function lockOrderWithBrowserWasm(buyerPage, orderId, isFirstOrder = false
   }
 
   await buyerPage.click("#btn-pay-wasm");
-  await buyerPage.waitForSelector(".code-box", { timeout: 30_000 });
+  try { await buyerPage.waitForSelector(".code-box", { timeout: 30_000 }); }
+  catch (error) { throw new Error(error.message + "\nPayment status: " + await buyerPage.locator("#pay-status").innerText().catch(() => "Unavailable")); }
   const deliveryCode = (await buyerPage.textContent(".code-box")).trim();
   const buyerToken = await buyerPage.evaluate((id) => localStorage.getItem(`carly_buyer_token_${id}`), orderId);
   return { deliveryCode, buyerToken };
@@ -223,6 +230,7 @@ async function main() {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
   });
   const sellerPage = await sellerCtx.newPage();
+  sellerPage.on("dialog", (dialog) => dialog.accept("independent e2e seller backup passphrase"));
   const riderPage = await riderCtx.newPage();
 
   const evidence = {
@@ -410,7 +418,7 @@ async function main() {
     assert(wrongRes.status === 422 && wrongRes.json.error === "Hash mismatch", "Wrong code must be rejected by fnn");
 
     // D2: Cancelled order (ordB) with real S2 cannot authorize handover
-    const vhCancelled = await apiReq("POST", `/api/orders/${ordB.orderId}/verify-handover`, { deliveryCode: buyB.deliveryCode });
+    const vhCancelled = await apiReq("POST", `/api/orders/${ordB.orderId}/verify-handover`, { codeMatchedLocally: true });
     assert(vhCancelled.json.handoverAuthorized === false && vhCancelled.json.payable === false && vhCancelled.json.fiberStatus === "Cancelled", "Cancelled order must block handover");
 
     // D3: Expired invoice (2s unpaid checkout expiry on real fnn) cannot authorize handover
@@ -424,7 +432,7 @@ async function main() {
     const expSec = generateDeliverySecret();
     await apiReq("POST", `/api/orders/${expOrd.id}/invoice`, { paymentHash: expSec.paymentHashHex });
     await sleep(3200);
-    const vhExpired = await apiReq("POST", `/api/orders/${expOrd.id}/verify-handover`, { deliveryCode: expSec.deliveryCode });
+    const vhExpired = await apiReq("POST", `/api/orders/${expOrd.id}/verify-handover`, { codeMatchedLocally: true });
     assert(vhExpired.json.handoverAuthorized === false && vhExpired.json.payable === false && vhExpired.json.fiberStatus === "Expired", `Expected Expired, got ${JSON.stringify(vhExpired.json)}`);
 
     // D4: Settle ordD cleanly, then attempt duplicate release -> rejected by fnn
@@ -464,12 +472,14 @@ async function main() {
 
     // Cut Hub connectivity mid-hold
     proxy.setOnline(false);
-    const vhDown = await apiReq("POST", `/api/orders/${ordE.orderId}/verify-handover`, { deliveryCode: buyE.deliveryCode });
+    // Eligibility is cached briefly. Expire that cache before asserting live outage detection.
+    await sleep(3100);
+    const vhDown = await apiReq("POST", `/api/orders/${ordE.orderId}/verify-handover`, { codeMatchedLocally: true });
     assert(vhDown.status === 503, `Expected 503 during Hub outage, got ${vhDown.status}`);
 
     // Restore Hub connectivity -> verify payment recovers as Received & settles cleanly
     proxy.setOnline(true);
-    const vhUp = await apiReq("POST", `/api/orders/${ordE.orderId}/verify-handover`, { deliveryCode: buyE.deliveryCode });
+    const vhUp = await apiReq("POST", `/api/orders/${ordE.orderId}/verify-handover`, { codeMatchedLocally: true });
     assert(vhUp.status === 200 && vhUp.json.payable === true && vhUp.json.fiberStatus === "Received", "Hold did not recover cleanly");
     const settleE = await apiReq("POST", `/api/orders/${ordE.orderId}/settle`, { deliveryCode: buyE.deliveryCode });
     assert(settleE.status === 200 && settleE.json.order.status === "SETTLED", "Post-recovery settle failed");
@@ -506,12 +516,14 @@ async function main() {
       itemName: "Leather Bag — test TUSD (Scenario F1)",
       asset: "TUSD",
       amountTusd: 50,
+      dispatchCost: 5,
       depositTusd: 5,
       depositPaymentHash: h1F1,
     });
+    assert(cF1.status === 201, `F1 creation failed: ${JSON.stringify(cF1.json)}`);
     const ordF1 = cF1.json.order;
     const tokF1 = cF1.json.sellerToken;
-    const secF1 = generateDeliverySecret();
+    const secF1 = generateDeliverySecret({ orderId: ordF1.id, derivationVersion: 2 });
     const invF1 = (await apiReq("POST", `/api/orders/${ordF1.id}/invoice`, { paymentHash: secF1.paymentHashHex })).json.order;
     const cappedLimit = ordF1.deliveryWindowMs + 14_400_000;
     await tusdBuyerClient.sendPayment(invF1.depositInvoiceAddress, cappedLimit);
@@ -519,7 +531,7 @@ async function main() {
     for (let i = 0; i < 40; i++) {
       const st = (await apiReq("GET", `/api/orders/${ordF1.id}`)).json.order;
       if (st.status === "LOCKED" && st.depositStatus === "LOCKED") break;
-      await sleep(150);
+      await sleep(1000);
     }
     const dispF1 = await apiReq("POST", `/api/orders/${ordF1.id}/dispatch`, { depositPreimage: "0x" + s1F1.toString("hex") }, { "X-Carly-Seller-Token": tokF1 });
     assert(dispF1.status === 200 && dispF1.json.order.depositStatus === "SETTLED", "F1 dispatch failed");
@@ -537,18 +549,20 @@ async function main() {
       itemName: "Cancelled Bag — test TUSD (Scenario F2)",
       asset: "TUSD",
       amountTusd: 30,
+      dispatchCost: 3,
       depositTusd: 3,
       depositPaymentHash: h1F2,
     });
+    assert(cF2.status === 201, `F2 creation failed: ${JSON.stringify(cF2.json)}`);
     const ordF2 = cF2.json.order;
-    const secF2 = generateDeliverySecret();
+    const secF2 = generateDeliverySecret({ orderId: ordF2.id, derivationVersion: 2 });
     const invF2Res = (await apiReq("POST", `/api/orders/${ordF2.id}/invoice`, { paymentHash: secF2.paymentHashHex })).json;
     await tusdBuyerClient.sendPayment(invF2Res.order.depositInvoiceAddress, cappedLimit);
     await tusdBuyerClient.sendPayment(invF2Res.order.invoiceAddress, cappedLimit);
     for (let i = 0; i < 40; i++) {
       const st = (await apiReq("GET", `/api/orders/${ordF2.id}`)).json.order;
       if (st.status === "LOCKED" && st.depositStatus === "LOCKED") break;
-      await sleep(150);
+      await sleep(1000);
     }
     const cancelF2 = await apiReq("POST", `/api/orders/${ordF2.id}/cancel-pre-dispatch`, {}, { "X-Carly-Buyer-Token": invF2Res.buyerToken });
     assert(cancelF2.status === 200 && cancelF2.json.order.status === "CANCELLED" && cancelF2.json.order.depositStatus === "CANCELLED" && cancelF2.json.order.platformFeeDisplay === 0, "F2 refund failed");
@@ -600,6 +614,12 @@ async function main() {
 
     fs.writeFileSync(FIXTURE_OUT, JSON.stringify(evidence, null, 2));
     console.log(`\nALL 6 SCENARIOS (A–F) PASSED! Evidence saved to ${FIXTURE_OUT}`);
+  } catch (error) {
+    evidence.allPassed = false;
+    evidence.error = error.message;
+    evidence.finishedAt = new Date().toISOString();
+    fs.writeFileSync(FIXTURE_OUT, JSON.stringify(evidence, null, 2));
+    throw error;
   } finally {
     await browser.close().catch(() => {});
     serverProc.kill("SIGTERM");
