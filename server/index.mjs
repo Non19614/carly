@@ -453,6 +453,10 @@ async function recordHealthCheck() {
 recordHealthCheck().catch(() => {});
 setInterval(() => recordHealthCheck().catch(() => {}), 60_000).unref();
 
+// P2.1: Background expiry/reconciliation sweeper (60s, unref'd + startup sweep after 5s)
+setTimeout(() => escrowService.sweepExpiredOrders().catch(() => {}), 5_000).unref();
+setInterval(() => escrowService.sweepExpiredOrders().catch(() => {}), 60_000).unref();
+
 // One-time background bootstrap: fund Hub & demo-buyer on L1 if needed and open 1-hop channel to Hub
 async function ensureDemoBuyerChannel() {
   if (!demoBuyerFiber) return;

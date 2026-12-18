@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-12-18T01:19:45.281Z",
+  "realFnnAvailable": true,
+  "hubVersion": "0.10.1",
+  "realAsset": "TUSD",
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "realLocalFnnCases": 5,
+    "mockedFaultCases": 4
+  },
+  "cases": [
+    {
+      "id": "FM-01",
+      "name": "Tab closed & reloaded after lock preserves hold and settles",
+      "fiberMode": "REAL_LOCAL_FNN",
+      "pass": true,
+      "durationMs": 231,
+      "detail": {
+        "orderId": "ord_376275f60d0deda9d90f23cb78a9ec66",
+        "asset": "TUSD",
+        "finalStatus": "SETTLED",
+        "paymentHash": "0x04c3a5ff2001d039bf3f49861a0a35c2e1854bfc8cec99342b9b3af3cbf19823"
+      }
+    },
+    {
+      "id": "FM-02",
+      "name": "Double-click lock / duplicate invoice issuance rejected or idempotent",
+      "fiberMode": "REAL_LOCAL_FNN",
+      "pass": true,
+      "durationMs": 7,
+      "detail": {
+        "orderId": "ord_8fc47ee7cd968f597d9b6e078745fe8a",
+        "invoiceAddress": "fibt100000001pv7vkf8mujrczxzat8almj738rm9p6r2pqcmyp75h4tz5jkec4e93vsuwh6jtny5tlnnty90srehy28hdazymp9fucawj8e88puc3ppsx33ygtqq82zqyy6jt4nsjul9z7v2gfxrrd7dspy5qn76rm5xwzdzt4l49ukm6ft7knx8ae0wn7pvzwqajgdm5q2aa79rwqmzynn8lzzkgx5th22gsq8pvgx0jnn23rcjmc7rrv0j53ay3y5tvt7lervq2fqzu2qvgy235yzjst59ea3p6cam2wmhpg8qg4ull0awz8qy4uh7y2mnu0qxr8nwd35ulnwn926qc9y7fm7gkassuwsxzeug9j5zl3ws9kndsdkv4d0sh6cqswhmcuhykfs5jclm8vz5f28mg25eku9c6ccw4vf04hgsgu89l8laz9e006g4tt750hc40rc0yvsn2q9hhlr6lcc0jk6eckx556uqqvq4gzu85zmn5fv995x0jt978h55mq2ru60dh59ez46dgu22k2vv9rwj0me6u5zympcnn4svzda94scsf3srhc2y8s7lr7m0nq5usrjqq9p2ahr",
+        "idempotent": true
+      }
+    },
+    {
+      "id": "FM-03",
+      "name": "Double settle coalesces into single GOODS_HOLD_SETTLED event",
+      "fiberMode": "REAL_LOCAL_FNN",
+      "pass": true,
+      "durationMs": 220,
+      "detail": {
+        "orderId": "ord_7a52f61122446e0a9c357a82c115b519",
+        "status1": "SETTLED",
+        "status2": "SETTLED",
+        "settleEvents": 1
+      }
+    },
+    {
+      "id": "FM-04",
+      "name": "Settle vs cancel race: exactly one wins, consistent final state",
+      "fiberMode": "MOCKED_FIBER",
+      "pass": true,
+      "durationMs": 3,
+      "detail": {
+        "orderId": "ord_ee70166de536dd875e5d46f563a86343",
+        "settleOutcome": "fulfilled",
+        "cancelOutcome": "rejected",
+        "finalStatus": "SETTLED"
+      }
+    },
+    {
+      "id": "FM-05",
+      "name": "Hub down during settle fails safely, retry succeeds with single event",
+      "fiberMode": "MOCKED_FIBER",
+      "pass": true,
+      "durationMs": 3,
+      "detail": {
+        "orderId": "ord_1359747173a76723bbb56348f00d33bb",
+        "firstErr": "connect ECONNREFUSED (settle_invoice)",
+        "finalStatus": "SETTLED",
+        "settleEvents": 1
+      }
+    },
+    {
+      "id": "FM-06",
+      "name": "Wrong code x5 rejected by fnn (-32000 Hash mismatch), hold remains intact",
+      "fiberMode": "REAL_LOCAL_FNN",
+      "pass": true,
+      "durationMs": 225,
+      "detail": {
+        "orderId": "ord_7b041680c45b7d06c9f00ec25e28948e",
+        "wrongRejectCodes": [
+          -32000,
+          -32000,
+          -32000,
+          -32000,
+          -32000
+        ],
+        "finalStatus": "SETTLED"
+      }
+    },
+    {
+      "id": "FM-07",
+      "name": "Expiry while seller offline transitioned by sweeper to EXPIRED",
+      "fiberMode": "MOCKED_FIBER",
+      "pass": true,
+      "durationMs": 4,
+      "detail": {
+        "orderId": "ord_304efa2cc6b3d1069baa88aa8239dfec",
+        "finalStatus": "EXPIRED",
+        "platformFee": 0
+      }
+    },
+    {
+      "id": "FM-08",
+      "name": "Dispatch then buyer refuses: deposit settles to seller, goods refund with 0% fee",
+      "fiberMode": "REAL_LOCAL_FNN",
+      "pass": true,
+      "durationMs": 234,
+      "detail": {
+        "orderId": "ord_4d2143a1c448f43bf59d39136c792447",
+        "asset": "TUSD",
+        "depositStatus": "SETTLED",
+        "goodsStatus": "CANCELLED",
+        "fee": 0
+      }
+    },
+    {
+      "id": "FM-09",
+      "name": "Transient connectivity loss during handover verification recovers cleanly on retry",
+      "fiberMode": "MOCKED_FIBER",
+      "pass": true,
+      "durationMs": 3,
+      "detail": {
+        "orderId": "ord_b74c02c02d891d9df10b4fd2a17e3c9a",
+        "offlineStatus": 503,
+        "retryPayable": true,
+        "finalStatus": "SETTLED"
+      }
+    }
+  ]
+}

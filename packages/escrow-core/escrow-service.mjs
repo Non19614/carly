@@ -1235,6 +1235,66 @@ export class EscrowService {
   }
 
   /**
+   * P2.1: Periodic expiry & reconciliation sweeper.
+   * Scans LOCKED and INVOICE_OPEN orders whose expiry has passed, syncs them against fnn,
+   * and transitions expired/cancelled orders with events. Idempotent and safe across restarts.
+   */
+  async sweepExpiredOrders({ nowMs = Date.now() } = {}) {
+    const candidates = Object.values(this.orders).filter((o) => {
+      if (o.status !== "LOCKED" && o.status !== "INVOICE_OPEN") return false;
+      if (!o.paymentHash) return false;
+      const baseMs = Date.parse(o.lockedAt || o.updatedAt || o.createdAt || 0);
+      if (!Number.isFinite(baseMs) || baseMs <= 0) return false;
+      if (o.status === "INVOICE_OPEN") {
+        const expMs = baseMs + Number(o.checkoutExpirySecs || 3600) * 1000 + 60_000;
+        return nowMs >= expMs;
+      }
+      const maxWaitMs = Number(o.deliveryWindowMs || 12 * 3600 * 1000) + FNN_RANDOM_EXPIRY_RESERVE_MS;
+      return nowMs >= baseMs + maxWaitMs;
+    });
+
+    const summary = {
+      checkedAt: new Date(nowMs).toISOString(),
+      candidates: candidates.length,
+      transitioned: 0,
+      errors: 0,
+      details: [],
+    };
+
+    for (const o of candidates) {
+      const prevStatus = o.status;
+      try {
+        const synced = await this.syncOrder(o.id, { useCache: false });
+        if (synced.status !== prevStatus) {
+          summary.transitioned += 1;
+          summary.details.push({ orderId: o.id, from: prevStatus, to: synced.status });
+        }
+      } catch (err) {
+        // If fnn has pruned a very old expired invoice ("Invoice not found") well past expiry, mark EXPIRED safely
+        const msg = String(err?.rpcMessage || err?.message || "");
+        if (/invoice not found/i.test(msg)) {
+          o.status = "EXPIRED";
+          o.platformFeeBps = 0;
+          o.platformFeeShannons = "0";
+          o.platformFeeDisplay = 0;
+          o.updatedAt = new Date(nowMs).toISOString();
+          this._syncCache.delete(o.id);
+          this._appendEvent("GOODS_HOLD_EXPIRED_UNREVEALED", o.id, {
+            paymentHash: o.paymentHash,
+            sweeper: true,
+            note: "Invoice pruned on fnn past expiry window",
+          });
+          summary.transitioned += 1;
+          summary.details.push({ orderId: o.id, from: prevStatus, to: "EXPIRED", pruned: true });
+        } else {
+          summary.errors += 1;
+        }
+      }
+    }
+    return summary;
+  }
+
+  /**
    * M7 Public Stats: strictly separates product orders from labelled benchmark/test runs
    * AND from consented outside-tester aggregates.
    */

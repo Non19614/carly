@@ -1798,8 +1798,13 @@ async function renderBuyerView(orderId) {
     const waReleasedMsg = `Parcel received for "${order.itemName}" (${amtLabel}) — payment released on Carly. Public record: ${verifyUrl}`;
     const waSelfCodeMsg = `CARLY DELIVERY CODE (save in your own chat — DO NOT send to seller until parcel arrives): ${secret.deliveryCode} · Order: "${order.itemName}" · Slip: ${buyerPageUrl}`;
 
-    // Show-again & restore code recovery screen (Item 5)
+    // Show-again & restore code recovery screen (P2.2)
     if (buyerStep === "recover") {
+      const autoRefundAt = new Date(
+        Date.parse(order.lockedAt || order.updatedAt || order.createdAt || new Date().toISOString()) +
+          Number(order.deliveryWindowMs || 12 * 3600 * 1000) +
+          14400000
+      ).toLocaleString();
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
@@ -1816,14 +1821,21 @@ async function renderBuyerView(orderId) {
                    <img src="${qrDataUrl}" alt="Delivery QR code" style="width:168px;height:168px;" />
                  </div>
                  <div class="code-box" style="margin-bottom:14px;">${secret.deliveryCode}</div>
-                 <button class="btn btn-primary btn-full" id="btn-backup-secret" type="button">Download encrypted backup (.enc.json)</button>
-                 <a class="btn btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener" style="margin-top:8px;">${WA_ICON_SVG}Send delivery code to myself on WhatsApp</a>`
-              : `<div class="banner banner-warn" style="margin-bottom:14px;">
-                   <strong>Different device or cleared storage:</strong> This browser does not hold the delivery code for this locked order. Restore it from your encrypted <code>.enc.json</code> backup below.
+                 <a class="btn btn-primary btn-full" href="${waShareUrl(waSelfCodeMsg)}" target="_blank" rel="noopener">${WA_ICON_SVG}Send my code to myself on WhatsApp</a>
+                 <button class="btn btn-full" id="btn-print-slip" type="button" style="margin-top:8px;">Print / Save slip with QR</button>
+                 <button class="btn btn-full" id="btn-backup-secret" type="button" style="margin-top:8px;">Download encrypted backup (.enc.json)</button>`
+              : `<div class="banner banner-warn" id="missing-secret-banner" style="margin-bottom:14px;">
+                   <strong>Your money is safe; it refunds automatically at ${autoRefundAt} unless you restore your code.</strong>
+                   <br/>This browser does not hold the delivery code for this locked order. Type your backed-up code below (checked locally before anything is sent) or upload your encrypted backup.
                  </div>`
           }
+          <div class="field" style="margin-top:12px;">
+            <label for="typed-restore-input">Restore by typing your delivery code</label>
+            <input id="typed-restore-input" class="mono" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" />
+          </div>
+          <button class="btn ${secretMatchesOrder ? "" : "btn-primary"} btn-full" id="btn-restore-typed" type="button">Verify &amp; restore typed code</button>
           <input type="file" id="restore-backup-input" accept=".json,.enc.json,application/json" style="display:none;" />
-          <button class="btn ${secretMatchesOrder ? "" : "btn-primary"} btn-full" id="btn-restore-secret" type="button" style="margin-top:8px;">Restore delivery code from backup (.enc.json)</button>
+          <button class="btn btn-full" id="btn-restore-secret" type="button" style="margin-top:8px;">Restore from encrypted backup (.enc.json)</button>
           <div id="recover-feedback"></div>
           <p class="muted" style="margin:10px 0 0;font-size:12px;text-align:center;">
             Warning: send only to your own WhatsApp chat — never to the seller until you check the parcel.
@@ -1831,6 +1843,8 @@ async function renderBuyerView(orderId) {
         </div>
       `);
       document.getElementById("btn-back-recover").onclick = () => { buyerStep = "pay"; render(); };
+      const btnPrint = document.getElementById("btn-print-slip");
+      if (btnPrint) btnPrint.onclick = () => window.print();
       const btnBackup = document.getElementById("btn-backup-secret");
       if (btnBackup) {
         btnBackup.onclick = async () => {
@@ -1838,6 +1852,37 @@ async function renderBuyerView(orderId) {
           if (!pass) return;
           await exportEncryptedSecretBackup(order.id, secret, pass);
           btnBackup.textContent = "Encrypted backup saved";
+        };
+      }
+      const btnRestoreTyped = document.getElementById("btn-restore-typed");
+      const typedInput = document.getElementById("typed-restore-input");
+      if (btnRestoreTyped && typedInput) {
+        btnRestoreTyped.onclick = async () => {
+          const fb = document.getElementById("recover-feedback");
+          const candidate = typedInput.value.trim();
+          const check = await computeCodeHashBrowser(candidate, {
+            orderId: order.id,
+            derivationVersion: order.derivationVersion || 1,
+          });
+          if (!check.validFormat) {
+            if (fb) fb.innerHTML = `<div class="banner banner-danger" style="margin-top:10px;">Invalid code format. Expected CARLY-XXXX-XXXX-XXXX-XXXX.</div>`;
+            return;
+          }
+          if (order.paymentHash && check.hashHex !== String(order.paymentHash).toLowerCase()) {
+            if (fb) fb.innerHTML = `<div class="banner banner-danger" style="margin-top:10px;">Code does not match this order (verified locally — nothing sent to server).</div>`;
+            return;
+          }
+          const restored = {
+            deliveryCode: candidate.toUpperCase(),
+            preimageHex: check.preimageHex,
+            paymentHashHex: check.hashHex,
+            entropyBits: 80,
+            derivationVersion: order.derivationVersion || 1,
+          };
+          localStorage.setItem(`carly_secret_${order.id}`, JSON.stringify(restored));
+          await refreshSecretQr(restored);
+          if (fb) fb.innerHTML = `<div class="banner banner-ok" style="margin-top:10px;">Delivery code verified locally and restored!</div>`;
+          setTimeout(() => { buyerStep = "pay"; render(); }, 500);
         };
       }
       const btnRestore = document.getElementById("btn-restore-secret");
@@ -2678,9 +2723,11 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             <div id="local-code-check"></div>
             <button class="btn btn-primary btn-full" id="btn-settle" type="button">Confirm payment &amp; authorize handover</button>
             <div class="inline-actions">
+              ${sellerAuthorized ? `<button id="btn-rider-link" type="button">Create rider link (handover only)</button>` : ""}
               <button id="btn-wrong" type="button">Judge proof: send wrong code to Fiber</button>
               <button id="btn-cancel" class="danger-link" type="button">Void slip &amp; refund</button>
             </div>
+            <div id="rider-link-box"></div>
             <div id="seller-feedback"></div>
           `
               : isReleased
@@ -2787,6 +2834,30 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         </div>
       </details>
     `);
+
+    const btnRiderLink = document.getElementById("btn-rider-link");
+    if (btnRiderLink) {
+      btnRiderLink.onclick = async () => {
+        const box = document.getElementById("rider-link-box");
+        btnRiderLink.disabled = true;
+        try {
+          const { riderToken } = await api("POST", `/api/orders/${order.id}/rider-link`, {}, { "X-Carly-Seller-Token": sellerToken });
+          const riderUrl = `${location.origin}${location.pathname}#/rider/${order.id}#rt=${riderToken}`;
+          const waRiderMsg = `Carly delivery handover link for "${order.itemName}" (${formatAssetAmount(order)}). Wait for SAFE TO HAND OVER before leaving the parcel: ${riderUrl}`;
+          if (box) {
+            box.innerHTML = `<div class="banner banner-info" style="margin-top:8px;font-size:12.5px;">
+              <strong>Rider handover link (cannot cancel or withdraw):</strong>
+              <div class="mono" style="word-break:break-all;margin:4px 0;">${riderUrl}</div>
+              <a class="btn btn-full" href="${waShareUrl(waRiderMsg)}" target="_blank" rel="noopener" style="margin-top:6px;">${WA_ICON_SVG}Send rider link on WhatsApp</a>
+            </div>`;
+          }
+        } catch (err) {
+          if (box) box.innerHTML = `<div class="banner banner-danger" style="margin-top:8px;">${err.message}</div>`;
+        } finally {
+          btnRiderLink.disabled = false;
+        }
+      };
+    }
 
     const btnDispatch = document.getElementById("btn-dispatch");
     if (btnDispatch) {
@@ -4052,6 +4123,146 @@ async function renderSelfTestView() {
   draw();
 }
 
+// =========================================================================
+// P2.3: Dedicated 360px Rider Handover Screen (#/rider/:orderId#rt=...)
+// Can ONLY view delivery details, check code, and settle. No cancel/withdraw.
+// =========================================================================
+async function renderRiderView(orderId, riderToken) {
+  let order;
+  let riderAuthorized = false;
+  const load = async () => {
+    const res = await api(
+      "GET",
+      `/api/orders/${orderId}`,
+      null,
+      riderToken ? { "X-Carly-Rider-Token": riderToken } : {}
+    );
+    order = res.order;
+    riderAuthorized = Boolean(res.riderAuthorized);
+  };
+  try {
+    await load();
+  } catch (err) {
+    appEl.innerHTML = wrapPhoneShell(`<div class="phone-pad"><div class="banner banner-danger">${err.message}</div></div>`);
+    return;
+  }
+
+  let lastCode = "";
+  let statusBanner = "";
+  let busy = false;
+
+  const draw = () => {
+    const isSettled = order.status === "SETTLED";
+    const isVoid = order.status === "CANCELLED" || order.status === "EXPIRED";
+    const isLocked = order.status === "LOCKED";
+    const bigStatus = isSettled
+      ? "SAFE TO HAND OVER"
+      : isVoid
+        ? "DO NOT HAND OVER — RETURN PARCEL"
+        : isLocked
+          ? "WAIT FOR BUYER CODE"
+          : "NOT LOCKED — DO NOT HAND OVER";
+    const statusCls = isSettled ? "banner-ok" : isVoid ? "banner-danger" : "banner-warn";
+
+    appEl.innerHTML = wrapPhoneShell(`
+      <div class="phone-pad" style="padding-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span class="muted" style="font-size:12.5px;">RIDER HANDOVER VIEW</span>
+          <span class="pill ${riderAuthorized ? "pill-ok" : "pill-warn"}">${riderAuthorized ? "RIDER LINK ACTIVE" : "READ-ONLY"}</span>
+        </div>
+
+        <div class="banner ${statusCls}" id="rider-big-status" style="font-size:16px;text-align:center;padding:14px 12px;margin-bottom:14px;">
+          <strong>${bigStatus}</strong>
+        </div>
+
+        <div style="background:var(--surface);border-radius:var(--radius-card);padding:8px 14px;margin-bottom:14px;font-size:13.5px;">
+          <div class="kv"><span>Item</span><strong>${order.itemName}</strong></div>
+          <div class="kv"><span>Seller</span><span>${order.sellerHandle}</span></div>
+          <div class="kv"><span>Total locked</span><strong class="tabular">${formatAssetAmount(order)}</strong></div>
+        </div>
+
+        ${
+          isLocked
+            ? `
+          <div class="field" style="margin-bottom:10px;">
+            <label for="rider-code-input">Enter buyer's delivery code after inspection</label>
+            <input id="rider-code-input" class="mono" value="${lastCode.replace(/"/g, "&quot;")}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
+          </div>
+          <button class="btn btn-primary btn-full" id="btn-rider-confirm" type="button" ${busy ? "disabled" : ""} style="padding:14px;font-size:15px;">
+            ${busy ? "Confirming payment..." : "Confirm payment & authorize handover"}
+          </button>
+          <div id="rider-status-box" style="margin-top:10px;">${statusBanner}</div>
+        `
+            : `<button class="btn btn-full" id="btn-rider-refresh" type="button">Refresh status</button>`
+        }
+        <p class="muted" style="margin:12px 0 0;font-size:12px;text-align:center;">
+          Rider link can only confirm delivery. It cannot cancel, refund, or withdraw funds.
+        </p>
+      </div>
+    `);
+
+    const btnRefresh = document.getElementById("btn-rider-refresh");
+    if (btnRefresh) {
+      btnRefresh.onclick = async () => {
+        await load();
+        draw();
+      };
+    }
+
+    const btnConfirm = document.getElementById("btn-rider-confirm");
+    const input = document.getElementById("rider-code-input");
+    if (btnConfirm && input) {
+      btnConfirm.onclick = async () => {
+        const val = input.value.trim();
+        lastCode = val;
+        if (!val) {
+          statusBanner = `<div class="banner banner-danger">Ask the buyer for their delivery code first.</div>`;
+          draw();
+          return;
+        }
+        const localCheck = await computeCodeHashBrowser(val, {
+          orderId: order.id,
+          derivationVersion: order.derivationVersion || 1,
+        });
+        const matched = localCheck.validFormat && localCheck.hashHex === String(order.paymentHash || "").toLowerCase();
+        if (!matched) {
+          if (riderAuthorized) {
+            api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: false }, { "X-Carly-Rider-Token": riderToken }).catch(() => {});
+          }
+          statusBanner = `<div class="banner banner-danger"><strong>Invalid code.</strong> Do NOT hand over the parcel.</div>`;
+          draw();
+          return;
+        }
+        busy = true;
+        statusBanner = `<div class="banner banner-info">Checking payment on Fiber... Do NOT hand over yet.</div>`;
+        draw();
+        try {
+          const headers = riderToken ? { "X-Carly-Rider-Token": riderToken } : {};
+          const live = await api("POST", `/api/orders/${order.id}/verify-handover`, { codeMatchedLocally: true }, headers);
+          if (!live.payable && !live.handoverAuthorized) {
+            busy = false;
+            if (live.order) Object.assign(order, live.order);
+            statusBanner = `<div class="banner banner-danger"><strong>Payment unavailable (${live.fiberStatus || live.orderStatus}) — DO NOT HAND OVER.</strong></div>`;
+            draw();
+            return;
+          }
+          const settled = await api("POST", `/api/orders/${order.id}/settle`, { deliveryCode: val }, headers);
+          Object.assign(order, settled.order);
+          busy = false;
+          statusBanner = "";
+          draw();
+        } catch (err) {
+          busy = false;
+          statusBanner = `<div class="banner banner-danger"><strong>Network or hub error — DO NOT HAND OVER yet.</strong> ${err.message}<br/>Tap Confirm again once signal returns.</div>`;
+          draw();
+        }
+      };
+    }
+  };
+
+  draw();
+}
+
 async function route() {
   if (heroCleanup) {
     heroCleanup();
@@ -4091,6 +4302,12 @@ async function route() {
   if (sellerProfileMatch) {
     document.body.classList.remove("app-focused");
     return renderSellerPublicProfileView(sellerProfileMatch[1]);
+  }
+  const riderMatch = h.match(/^#\/rider\/(ord_[a-f0-9]{12,32})(?:(?:[#?]|%23)(.+))?$/);
+  if (riderMatch) {
+    document.body.classList.add("app-focused");
+    const params = new URLSearchParams(riderMatch[2] || "");
+    return renderRiderView(riderMatch[1], params.get("rt") || "");
   }
   const payMatch = h.match(/^#\/pay\/(ord_[a-f0-9]{12,32})$/);
   const sellerMatch = h.match(/^#\/seller\/(ord_[a-f0-9]{12,32})(?:(?:[#?]|%23)(.+))?$/);
