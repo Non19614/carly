@@ -1,0 +1,20 @@
+{
+  "recordedAt": "2026-12-18T07:24:17.268Z",
+  "base": "https://carly-five.vercel.app",
+  "status": 200,
+  "coop": "same-origin",
+  "coep": "require-corp",
+  "assets": [
+    {
+      "path": "/assets/index-nOiGp63P.js",
+      "status": 200,
+      "bytes": 192772
+    }
+  ],
+  "health": {
+    "status": 200,
+    "ok": true,
+    "hubOnline": true,
+    "network": "ckb-testnet"
+  }
+}

@@ -1,0 +1,421 @@
+{
+  "recordedAt": "2026-12-18T02:11:39.514Z",
+  "base": "http://localhost:4189",
+  "mode": "REAL_PRODUCT_BROWSER_WASM_TESTNET",
+  "stages": [
+    {
+      "stage": "user-setup-start",
+      "atMs": 601.4050000011921,
+      "atUtc": "2026-12-18T02:11:40.608Z"
+    },
+    {
+      "stage": "wasm-import-start",
+      "atMs": 602.1299999952316,
+      "atUtc": "2026-12-18T02:11:40.608Z"
+    },
+    {
+      "stage": "wasm-import-complete",
+      "atMs": 673.7800000011921,
+      "atUtc": "2026-12-18T02:11:40.680Z"
+    },
+    {
+      "stage": "key-generation-start",
+      "atMs": 712.619999974966,
+      "atUtc": "2026-12-18T02:11:40.719Z"
+    },
+    {
+      "stage": "key-generation-complete",
+      "atMs": 712.7349999845028,
+      "atUtc": "2026-12-18T02:11:40.719Z"
+    },
+    {
+      "stage": "wasm-boot-complete",
+      "atMs": 2716.3649999797344,
+      "atUtc": "2026-12-18T02:11:42.722Z"
+    },
+    {
+      "stage": "faucet-request",
+      "atMs": 3144.994999974966,
+      "atUtc": "2026-12-18T02:11:43.151Z"
+    },
+    {
+      "stage": "faucet-response",
+      "atMs": 4325.544999986887,
+      "atUtc": "2026-12-18T02:11:44.332Z",
+      "source": "nervos-testnet-faucet"
+    },
+    {
+      "stage": "funds-detected",
+      "atMs": 39678.26999998093,
+      "atUtc": "2026-12-18T02:12:19.684Z"
+    },
+    {
+      "stage": "channel-open-request",
+      "atMs": 39678.989999979734,
+      "atUtc": "2026-12-18T02:12:19.685Z"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 39697.51999998093,
+      "atUtc": "2026-12-18T02:12:19.703Z",
+      "state": "NegotiatingFunding"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 46736.414999991655,
+      "atUtc": "2026-12-18T02:12:26.742Z",
+      "state": "CollaboratingFundingTx"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 55785.89499998093,
+      "atUtc": "2026-12-18T02:12:35.792Z",
+      "state": "AwaitingTxSignatures"
+    },
+    {
+      "stage": "channel-ready",
+      "atMs": 136484.6099999845,
+      "atUtc": "2026-12-18T02:13:56.490Z"
+    }
+  ],
+  "rpcTimings": [
+    {
+      "method": "get_cells",
+      "count": 7,
+      "nullResults": 0,
+      "totalMs": 3078.1299999999997,
+      "errors": []
+    },
+    {
+      "method": "get_cells_capacity",
+      "count": 27,
+      "nullResults": 0,
+      "totalMs": 10681.022,
+      "errors": []
+    },
+    {
+      "method": "get_transaction",
+      "count": 725,
+      "nullResults": 0,
+      "totalMs": 308168.24199999974,
+      "errors": []
+    },
+    {
+      "method": "get_header",
+      "count": 700,
+      "nullResults": 0,
+      "totalMs": 286016.366,
+      "errors": []
+    },
+    {
+      "method": "get_block_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 1852.558,
+      "errors": []
+    },
+    {
+      "method": "get_tip_block_number",
+      "count": 24,
+      "nullResults": 0,
+      "totalMs": 9876.690000000002,
+      "errors": []
+    },
+    {
+      "method": "get_consensus",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 389.762,
+      "errors": []
+    },
+    {
+      "method": "get_tip_header",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 386.579,
+      "errors": []
+    },
+    {
+      "method": "get_epoch_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 385.891,
+      "errors": []
+    },
+    {
+      "method": "get_indexer_tip",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 403.606,
+      "errors": []
+    },
+    {
+      "method": "get_live_cell",
+      "count": 7,
+      "nullResults": 0,
+      "totalMs": 3415.407,
+      "errors": []
+    },
+    {
+      "method": "send_transaction",
+      "count": 2,
+      "nullResults": 0,
+      "totalMs": 944.012,
+      "errors": [
+        "PoolRejectedDuplicatedTransaction: Transaction(Byte32(0xf62679fc12af180537bf050c56f3167f6b042f04fe906b4f2a1a90e697660e76)) already exists in transaction_pool"
+      ]
+    }
+  ],
+  "browserWarnings": [
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:708%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]46) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/channel.rs:5491%c Trying to open a channel to Pubkey([REDACTED_HASH_OR_SECRET]a2) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]46) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/network.rs:1929%c Channel (Hash256([REDACTED_HASH_OR_SECRET])) to peer Pubkey([REDACTED_HASH_OR_SECRET]a2) is now ready color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:708%c Actor; id=\"0.6\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]46) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c Actor; id=\"0.6\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]46) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/network.rs:1929%c Channel (Hash256([REDACTED_HASH_OR_SECRET])) to peer Pubkey([REDACTED_HASH_OR_SECRET]a2) is now ready color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit"
+  ],
+  "rpcSamples": [
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0xf7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f494401f7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b00000000015c0dbf0000000100000000"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x3cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f4944013cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6000000000125bae10000000200000001"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x97d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f49440197d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f0000000000df2a600000000200000000"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x764a60e12006725bdff6f5d71593b0973ec8d518ccd3b9f543a80fa56f2c60d8",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0xab56e19f69ec4b1c5226117eb6ea744aa58a504dba0eb33c5c9e8b9f02f9beb0",
+          "block_number": "0x16319c3",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x4"
+        },
+        "cycles": "0x324ac6",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x82269918d46aaaf16c08823a0ad6f2ccbef7579c04f9739122cf57b09c43d6d0",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0x1be73618f478452844cf86ee5ea973d5a4797dec5c7242afc795aeb53a6ddbb7",
+          "block_number": "0x16319a7",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x4"
+        },
+        "cycles": "0x3229b4",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x92d03850d522b8bd1bc729ed113971768115436d8736104dea9fe5aa6f9ac1b4",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0xfca09a875d32fc2d86c84ace647eb3773ff5ddc00196506e9d9d3096da11db7d",
+          "block_number": "0x16319a0",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0xc"
+        },
+        "cycles": "0x31e51a",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0xab56e19f69ec4b1c5226117eb6ea744aa58a504dba0eb33c5c9e8b9f02f9beb0",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x1be73618f478452844cf86ee5ea973d5a4797dec5c7242afc795aeb53a6ddbb7",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x7298f314d7b80ac6fea70f9591de9e8056e1c839c6692d1843ade9dbf65c8aaa",
+        "0x0"
+      ],
+      "result": {}
+    }
+  ],
+  "directTestnetRpc": false,
+  "elapsedMs": 136647,
+  "fundingTransactionHash": "0xf62679fc12af180537bf050c56f3167f6b042f04fe906b4f2a1a90e697660e76",
+  "broadcastObservedAt": "2026-12-18T02:12:38.730Z",
+  "commitObservedAt": "2026-12-18T02:13:15.507Z",
+  "commitBlockHash": "0x408a072a7c8246dc39d0c41c40809a5b859f8584fa694d0d92085ad3badc177c",
+  "commitBlockNumber": "0x16567fe",
+  "ready": true,
+  "userBlockedMs": 136648,
+  "coldStages": [
+    {
+      "stage": "user-setup-start",
+      "atMs": 601.4050000011921,
+      "atUtc": "2026-12-18T02:11:40.608Z"
+    },
+    {
+      "stage": "wasm-import-start",
+      "atMs": 602.1299999952316,
+      "atUtc": "2026-12-18T02:11:40.608Z"
+    },
+    {
+      "stage": "wasm-import-complete",
+      "atMs": 673.7800000011921,
+      "atUtc": "2026-12-18T02:11:40.680Z"
+    },
+    {
+      "stage": "key-generation-start",
+      "atMs": 712.619999974966,
+      "atUtc": "2026-12-18T02:11:40.719Z"
+    },
+    {
+      "stage": "key-generation-complete",
+      "atMs": 712.7349999845028,
+      "atUtc": "2026-12-18T02:11:40.719Z"
+    },
+    {
+      "stage": "wasm-boot-complete",
+      "atMs": 2716.3649999797344,
+      "atUtc": "2026-12-18T02:11:42.722Z"
+    },
+    {
+      "stage": "faucet-request",
+      "atMs": 3144.994999974966,
+      "atUtc": "2026-12-18T02:11:43.151Z"
+    },
+    {
+      "stage": "faucet-response",
+      "atMs": 4325.544999986887,
+      "atUtc": "2026-12-18T02:11:44.332Z",
+      "source": "nervos-testnet-faucet"
+    },
+    {
+      "stage": "funds-detected",
+      "atMs": 39678.26999998093,
+      "atUtc": "2026-12-18T02:12:19.684Z"
+    },
+    {
+      "stage": "channel-open-request",
+      "atMs": 39678.989999979734,
+      "atUtc": "2026-12-18T02:12:19.685Z"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 39697.51999998093,
+      "atUtc": "2026-12-18T02:12:19.703Z",
+      "state": "NegotiatingFunding"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 46736.414999991655,
+      "atUtc": "2026-12-18T02:12:26.742Z",
+      "state": "CollaboratingFundingTx"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 55785.89499998093,
+      "atUtc": "2026-12-18T02:12:35.792Z",
+      "state": "AwaitingTxSignatures"
+    },
+    {
+      "stage": "channel-ready",
+      "atMs": 136484.6099999845,
+      "atUtc": "2026-12-18T02:13:56.490Z"
+    }
+  ],
+  "warmRecoveryMs": 2887,
+  "warmLockMs": 3213,
+  "realWasmLockAndSettle": true
+}

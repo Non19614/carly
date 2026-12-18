@@ -1,0 +1,340 @@
+{
+  "recordedAt": "2026-12-18T02:09:00.268Z",
+  "base": "http://localhost:4189",
+  "mode": "REAL_PRODUCT_BROWSER_WASM_TESTNET",
+  "stages": [
+    {
+      "stage": "user-setup-start",
+      "atMs": 583.5349999964237,
+      "atUtc": "2026-12-18T02:09:01.350Z"
+    },
+    {
+      "stage": "wasm-import-start",
+      "atMs": 584.0049999952316,
+      "atUtc": "2026-12-18T02:09:01.350Z"
+    },
+    {
+      "stage": "wasm-import-complete",
+      "atMs": 655.0549999773502,
+      "atUtc": "2026-12-18T02:09:01.421Z"
+    },
+    {
+      "stage": "key-generation-start",
+      "atMs": 691.7649999856949,
+      "atUtc": "2026-12-18T02:09:01.458Z"
+    },
+    {
+      "stage": "key-generation-complete",
+      "atMs": 691.8849999904633,
+      "atUtc": "2026-12-18T02:09:01.458Z"
+    },
+    {
+      "stage": "wasm-boot-complete",
+      "atMs": 2677.729999989271,
+      "atUtc": "2026-12-18T02:09:03.444Z"
+    },
+    {
+      "stage": "faucet-request",
+      "atMs": 3096.649999976158,
+      "atUtc": "2026-12-18T02:09:03.863Z"
+    },
+    {
+      "stage": "faucet-response",
+      "atMs": 4258.989999979734,
+      "atUtc": "2026-12-18T02:09:05.025Z",
+      "source": "nervos-testnet-faucet"
+    },
+    {
+      "stage": "funds-detected",
+      "atMs": 27335.919999986887,
+      "atUtc": "2026-12-18T02:09:28.102Z"
+    },
+    {
+      "stage": "channel-open-request",
+      "atMs": 27337.169999986887,
+      "atUtc": "2026-12-18T02:09:28.103Z"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 27358.149999976158,
+      "atUtc": "2026-12-18T02:09:28.124Z",
+      "state": "NegotiatingFunding"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 33395.435000002384,
+      "atUtc": "2026-12-18T02:09:34.161Z",
+      "state": "CollaboratingFundingTx"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 43446.964999973774,
+      "atUtc": "2026-12-18T02:09:44.213Z",
+      "state": "AwaitingTxSignatures"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 118999.78000000119,
+      "atUtc": "2026-12-18T02:10:59.765Z",
+      "state": "AwaitingChannelReady"
+    },
+    {
+      "stage": "channel-ready",
+      "atMs": 120004.78999999166,
+      "atUtc": "2026-12-18T02:11:00.770Z"
+    }
+  ],
+  "rpcTimings": [
+    {
+      "method": "get_cells",
+      "count": 4,
+      "nullResults": 0,
+      "totalMs": 1913.23,
+      "errors": []
+    },
+    {
+      "method": "get_cells_capacity",
+      "count": 18,
+      "nullResults": 0,
+      "totalMs": 7421.976000000001,
+      "errors": []
+    },
+    {
+      "method": "get_transaction",
+      "count": 600,
+      "nullResults": 0,
+      "totalMs": 272118.843,
+      "errors": []
+    },
+    {
+      "method": "get_header",
+      "count": 574,
+      "nullResults": 0,
+      "totalMs": 239497.11299999984,
+      "errors": []
+    },
+    {
+      "method": "get_block_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 1838.194,
+      "errors": []
+    },
+    {
+      "method": "get_tip_block_number",
+      "count": 23,
+      "nullResults": 0,
+      "totalMs": 9264.315999999999,
+      "errors": []
+    },
+    {
+      "method": "get_consensus",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 398.443,
+      "errors": []
+    },
+    {
+      "method": "get_tip_header",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 394.678,
+      "errors": []
+    },
+    {
+      "method": "get_epoch_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 386.748,
+      "errors": []
+    },
+    {
+      "method": "get_indexer_tip",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 396.317,
+      "errors": []
+    },
+    {
+      "method": "get_live_cell",
+      "count": 7,
+      "nullResults": 0,
+      "totalMs": 3172.612,
+      "errors": []
+    },
+    {
+      "method": "send_transaction",
+      "count": 2,
+      "nullResults": 0,
+      "totalMs": 789.9849999999999,
+      "errors": [
+        "PoolRejectedDuplicatedTransaction: Transaction(Byte32(0xe226ee79a7456108b80ea1c827a636755d9d692c96852606b03c9cf8c8976620)) already exists in transaction_pool"
+      ]
+    }
+  ],
+  "browserWarnings": [
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:708%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]75) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/channel.rs:5491%c Trying to open a channel to Pubkey([REDACTED_HASH_OR_SECRET]a2) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]75) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/network.rs:1929%c Channel (Hash256([REDACTED_HASH_OR_SECRET])) to peer Pubkey([REDACTED_HASH_OR_SECRET]a2) is now ready color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit"
+  ],
+  "rpcSamples": [
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0xf7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f494401f7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b00000000015c0dbf0000000100000000"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x3cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f4944013cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6000000000125bae10000000200000001"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x97d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f49440197d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f0000000000df2a600000000200000000"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x92d03850d522b8bd1bc729ed113971768115436d8736104dea9fe5aa6f9ac1b4",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0xfca09a875d32fc2d86c84ace647eb3773ff5ddc00196506e9d9d3096da11db7d",
+          "block_number": "0x16319a0",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0xc"
+        },
+        "cycles": "0x31e51a",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x94649761d6f4697b309f41430ee29e09ba0e115bcdb5724a88285c8a6db0c7bf",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0xdacfd0009a069e3a2776b0ef7d568be9bbab7ec6400c5a5327dd1eda8a601589",
+          "block_number": "0x16319c7",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x8"
+        },
+        "cycles": "0x31bf82",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x8061ff12177049545f06429022ef23cff9872f45ade1780028f0a3d6e5f20ca2",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0x7298f314d7b80ac6fea70f9591de9e8056e1c839c6692d1843ade9dbf65c8aaa",
+          "block_number": "0x1631a00",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x4"
+        },
+        "cycles": "0x3223af",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0xfca09a875d32fc2d86c84ace647eb3773ff5ddc00196506e9d9d3096da11db7d",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0xdacfd0009a069e3a2776b0ef7d568be9bbab7ec6400c5a5327dd1eda8a601589",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x1be73618f478452844cf86ee5ea973d5a4797dec5c7242afc795aeb53a6ddbb7",
+        "0x0"
+      ],
+      "result": {}
+    }
+  ],
+  "directTestnetRpc": false,
+  "elapsedMs": 120567,
+  "ready": true,
+  "userBlockedMs": 120571
+}

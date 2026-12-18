@@ -1,0 +1,57 @@
+{
+  "verifiedAt": "2026-12-17T15:39:05.866Z",
+  "apiUrl": "https://app-production-cad57e53.up.railway.app",
+  "webUrl": "https://carly-five.vercel.app",
+  "checks": {
+    "healthUptimeAndCredit": {
+      "ok": true,
+      "hubOnline": true,
+      "hubUptimeLine": "Hub uptime: 100% (1/1 checks, up 58s) · Railway credit: $4.1297 / $5.00 remaining (17.4% used, 2026-12-17)",
+      "railwayCredit": {
+        "dateUtc": "2026-12-17",
+        "plan": "HOBBY (Trial=true)",
+        "usedUsd": 0.8703,
+        "creditUsd": 5,
+        "remainingUsd": 4.1297,
+        "usedPct": 17.4,
+        "warning": "OK (stop warning triggers at <= $1.50 remaining)"
+      }
+    },
+    "selftest": {
+      "statusOk": true,
+      "runOk": true,
+      "passed": 10,
+      "total": 10,
+      "summary": {
+        "settlePassed": 5,
+        "settleTotal": 5,
+        "cancelPassed": 5,
+        "cancelTotal": 5,
+        "medianLockMs": 186,
+        "medianSettleMs": 160,
+        "medianCancelMs": 41
+      },
+      "excludedFromProductStats": true,
+      "cooldownEnforced429": true,
+      "cooldownMsg": "[SELF-TEST] Per-IP cooldown active (1 run per IP per 10 minutes). Retry in 597s."
+    },
+    "autoForwardLive": {
+      "orderCreatedWithAddress": true,
+      "tamperSettleRejected400": true,
+      "settledOk": true,
+      "autoForwardStatus": "FORWARDED",
+      "autoForwardTxHash": "0xb7dfb25594982ff3d38e6e8ed272fead145db6316bd4782347d4bb894c5c73d8",
+      "autoForwardError": null,
+      "tamperWithdrawRejected409": true
+    },
+    "uiChecks": {
+      "selftestPageOk": true,
+      "buyerDepositRuleOk": true,
+      "buyerDepositRule": {
+        "text": "Dispatch deposit: 10 test CKB — refundable until dispatch; kept by the seller to cover the rider if the parcel is rejected. Remaining goods (90 test CKB) release only when you share your code.",
+        "hasExactRule": true,
+        "isBeforeLockButton": true
+      }
+    }
+  }
+}

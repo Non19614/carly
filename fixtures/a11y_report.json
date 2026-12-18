@@ -1,9 +1,45 @@
 {
-  "generatedAt": "2026-12-18T01:22:12.401Z",
+  "generatedAt": "2026-12-18T06:40:42.419Z",
   "tool": "axe-core",
   "viewport": "375x812",
   "seriousOrCriticalTotal": 0,
   "routes": [
+    {
+      "route": "pay",
+      "url": "/#/pay/ord_8410808567fa30d9abc2872d0e5daf3e",
+      "viewport": "375x812",
+      "passes": 19,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
+    {
+      "route": "seller",
+      "url": "/#/seller/ord_8410808567fa30d9abc2872d0e5daf3e#capability-redacted",
+      "viewport": "375x812",
+      "passes": 21,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
+    {
+      "route": "rider",
+      "url": "/#/rider/ord_8410808567fa30d9abc2872d0e5daf3e#capability-redacted",
+      "viewport": "375x812",
+      "passes": 16,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
+    {
+      "route": "selftest",
+      "url": "/#/selftest",
+      "viewport": "375x812",
+      "passes": 17,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
     {
       "route": "home",
       "url": "/",
@@ -26,7 +62,7 @@
       "route": "verify",
       "url": "/#/verify",
       "viewport": "375x812",
-      "passes": 17,
+      "passes": 23,
       "violationsTotal": 0,
       "seriousOrCriticalCount": 0,
       "violations": []

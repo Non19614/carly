@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 const base = process.env.CARLY_WEB_URL || "http://127.0.0.1:4189";
 const request = async (route, body, headers = {}) => fetch(base + route, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }).then(async (response) => ({ status: response.status, body: await response.json() }));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const report = { recordedAt: new Date().toISOString(), mode: "REAL_CHROME_AND_LOCAL_FNN_TESTNET", pass: false };
+const report = { recordedAt: new Date().toISOString(), base, mode: "REAL_CHROME_AND_FNN_TESTNET", pass: false };
 try {
   const created = await request("/api/orders", { sellerHandle: "@browser-lifecycle", itemName: "Recovery and rider", amountCkb: 10, dispatchCost: 0, kind: "benchmark" });
   assert.equal(created.status, 201);
@@ -62,4 +62,4 @@ try {
   report.singleSettlementEvent = true;
   report.pass = true;
 } catch (error) { report.error = error.stack; process.exitCode = 1; }
-finally { await browser.close(); fs.writeFileSync("fixtures/buyer_rider_browser.json", JSON.stringify(report, null, 2) + "\n"); console.log(JSON.stringify(report)); }
+finally { await browser.close(); fs.writeFileSync(process.env.CARLY_BROWSER_OUT || "fixtures/buyer_rider_browser.json", JSON.stringify(report, null, 2) + "\n"); console.log(JSON.stringify(report)); }

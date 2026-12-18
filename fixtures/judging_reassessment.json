@@ -1,0 +1,108 @@
+{
+  "assessedAt": "2026-12-18",
+  "method": "Internal equal-weight evidence review; subjective scores, not official judging weights or win probabilities. Same implementation agent performed this review; not an independent external audit.",
+  "rubricSource": "https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371",
+  "overall": 87.8,
+  "criteria": [
+    {
+      "criterion": "Functional completeness",
+      "score": 92,
+      "strength": "The deployed seller, buyer and rider loop works, including real settlement and recovery. Failure, crash and payout tests cover important boundaries.",
+      "deduction": "Fresh own-wallet setup remains slow and funding-sensitive; direct seller settlement is isolated rather than production-integrated.",
+      "evidence": [
+        "fixtures/product_browser_live.json",
+        "fixtures/buyer_rider_browser_live.json",
+        "fixtures/failure_matrix.json"
+      ]
+    },
+    {
+      "criterion": "User flow and experience",
+      "score": 89,
+      "strength": "Core routes avoid Fiber downloads; live desktop/mobile checks and buyer/rider interaction tests pass.",
+      "deduction": "Fresh wallet setup took 136.6 seconds in one successful local trial. No controlled successful cold-start speedup or representative latency distribution is established.",
+      "evidence": [
+        "fixtures/product_browser_live.json",
+        "fixtures/browser_before_after.json",
+        "fixtures/product_coldstart_full.json"
+      ]
+    },
+    {
+      "criterion": "Relevance to Fiber Network and CKB",
+      "score": 98,
+      "strength": "Conditional holds, independent browser payment, settlement, cancellation, xUDT and CKB payout evidence make Fiber central to the product.",
+      "deduction": "The v0.11 forwarding experiment uses native nodes; it is not the deployed seller path.",
+      "evidence": [
+        "fixtures/spike_v011_funded.json",
+        "fixtures/phase2_independent_e2e.json",
+        "fixtures/payout_crash_real.json"
+      ]
+    },
+    {
+      "criterion": "Technical soundness",
+      "score": 91,
+      "strength": "Forty tests pass; key export rejection, order binding, concurrency, crash recovery and live fail-closed handover have evidence.",
+      "deduction": "No independent external security audit. Same-origin malicious code can request signatures; enrollment temporarily handles exportable key material. Custodial seller liabilities and a separate payout float add operational risk.",
+      "evidence": [
+        "fixtures/completion_verification.json",
+        "fixtures/final_adversarial.json",
+        "docs/SELLER_KEY_SECURITY.md"
+      ]
+    },
+    {
+      "criterion": "User friendliness",
+      "score": 87,
+      "strength": "Plain-language roles, recovery, mobile layouts and accessibility checks support a usable testnet flow.",
+      "deduction": "Physical WhatsApp handoff and target-user comprehension are not freshly verified. Vendor feedback identifies rider education as necessary.",
+      "evidence": [
+        "fixtures/a11y_report.json",
+        "fixtures/buyer_rider_browser_live.json",
+        "docs/OUTSIDE_TESTERS.md"
+      ]
+    },
+    {
+      "criterion": "Market viability",
+      "score": 70,
+      "strength": "A specific Lagos gadget-shop segment, two reported vendor walkthroughs, acquisition plan and explicit unit economics exist.",
+      "deduction": "Walkthrough notes are team-reported, not independently authenticated research. No paid orders, retention, fee acceptance or signed commitments. Revenue assumptions are modest and support/compliance costs unvalidated.",
+      "evidence": [
+        "docs/OUTSIDE_TESTERS.md",
+        "docs/GTM.md",
+        "fixtures/unit_economics.json"
+      ]
+    },
+    {
+      "criterion": "Documentation quality",
+      "score": 88,
+      "strength": "Concise README, claims gate, API specification, threats and individual acceptance ledger provide substantial reproducibility.",
+      "deduction": "Some older documents remain stale, including the quest response test count. Remote publication/fresh remote clone and judge access are not established. The completion ledger still includes partial requirements.",
+      "evidence": [
+        "README.md",
+        "fixtures/claims_gate_adversarial.json",
+        "fixtures/clean_checkout.json",
+        "docs/COMPLETION_MATRIX.md"
+      ]
+    },
+    {
+      "criterion": "Practical usefulness",
+      "score": 82,
+      "strength": "Payment links, rider authorization, seller order book, CSV/receipts and recovery implement a concrete commerce workflow.",
+      "deduction": "Only testnet commerce is established. No fiat off-ramp or physical doorstep pilot. Inspection, code-sharing behavior and disputes can defeat the intended real-world benefit.",
+      "evidence": [
+        "fixtures/seller_book_browser.json",
+        "fixtures/buyer_rider_browser_live.json",
+        "docs/DISPUTES.md"
+      ]
+    },
+    {
+      "criterion": "Potential for further development",
+      "score": 93,
+      "strength": "The funded forwarding experiment, durable webhooks, merchant API and measured capacity give credible next steps.",
+      "deduction": "Mainnet asset liquidity, regulated partners, independent merchant configuration and sustained operations remain dependencies or future work.",
+      "evidence": [
+        "fixtures/spike_v011_funded.json",
+        "docs/API.md",
+        "docs/CAPACITY.md"
+      ]
+    }
+  ]
+}

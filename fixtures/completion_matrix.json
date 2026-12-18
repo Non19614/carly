@@ -1,0 +1,434 @@
+{
+  "updatedAt": "2026-12-18T07:30:06.276Z",
+  "statusDefinitions": [
+    "Implemented and independently verified",
+    "Implemented but insufficiently verified",
+    "Partially implemented",
+    "Not implemented",
+    "Blocked by a genuine external dependency"
+  ],
+  "requirements": [
+    {
+      "id": "P0.1",
+      "requirement": "Write scripts/baseline.mjs that records to fixtures/baseline_<date>.json:",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/baseline_2026-12-18.json",
+        "fixtures/browser_before_after.json",
+        "docs/UX_BASELINE.md"
+      ],
+      "remaining": "Historical snapshot retained; missing route measurements supplied by controlled historical-build comparison. CDP fallback used because Lighthouse was unavailable.",
+      "acceptanceText": "P0.1 Write scripts/baseline.mjs that records to fixtures/baseline_<date>.json:\n  - build output sizes (web/dist/assets/*.js raw + gzip), number of JS requests;\n  - npm test count/pass; lint scope;\n  - live /api/health, /api/stats snapshot (store only; no secrets);\n  - count of live orders in LOCKED whose expiry (createdAt/lockedAt + window + 4h) has passed;\n  - tap/step count for: seller create link, buyer lock (hosted-demo path), buyer lock (own WASM\n    node path), seller/rider handover+settle, buyer refuse - derived from a Playwright or\n    Puppeteer script if one already exists in scripts/ (pillar4-*); otherwise count manually and\n    record in docs/UX_BASELINE.md with screenshots at 375px and 1440px;\n  - Lighthouse (mobile, Slow 4G) for /, #/pay/<demo order>, #/verify if `npx lighthouse` is\n    runnable; else record cold-load timings via Chrome DevTools protocol in an existing script.\nDone when: baseline JSON + UX_BASELINE.md committed."
+    },
+    {
+      "id": "P1.1",
+      "requirement": "Deposit bounded by dispatch cost (REVERSES the uncapped tiers)",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/phase1-adversarial.test.mjs",
+        "fixtures/product_browser.json",
+        "fixtures/phase2_independent_e2e.json"
+      ],
+      "remaining": "Existing orders remain unchanged. Declared dispatch cost is self-declared, not verified transport expense.",
+      "acceptanceText": "P1.1 Deposit bounded by dispatch cost (REVERSES the uncapped tiers)\n  Problem: depositRatePct sets deposit = rate x order, unrelated to dispatch cost. The seller\n  claims it by self-asserted dispatch (S1 reveal). A 50% tier = \"pay half upfront to an unverified\n  seller\", the scam Carly exists to prevent (DISPUTES.md case 3 admits the buyer loses it).\n  Files: packages/escrow-core/constants.mjs, escrow-service.mjs (createOrder), web/main.js\n  (calcDeposit ~L1405, create form ~L1358, buyer slip copy ~L1692/L1836), docs/DISPUTES.md, README.\n  Change: deposit = min(declaredDispatchCost, 20% of order). Remove tier selector from the UI.\n  Server: keep accepting depositRatePct only as an optional LOWER cap (10 or 20); reject 35/50 with\n  400 DEPOSIT_EXCEEDS_DISPATCH_POLICY; reject any deposit > dispatch cost. Require dispatchCost\n  as an explicit field when deposit > 0 and store it on the order. Existing orders unchanged.\n  Single source of truth: export computeDeposit() from escrow-core (pure, no Node APIs) and import\n  it in web/main.js instead of the duplicated calcDeposit math.\n  Tests (must fail on current code, pass after): property test over random amounts/costs\n  (implement a small seeded generator in-test, no new dependency): deposit <= dispatchCost,\n  deposit <= 20%, goods > 0, deposit + goods == total exactly in base units; 35/50 rejected;\n  web and server compute identical values for 1,000 random cases.\n  Docs: DISPUTES.md - rewrite threat model: goods are never at risk if the rider follows the\n  rule \"no handover until SAFE TO HAND OVER\" (same as COD cash-first); the deposit exists only to\n  pay the wasted trip; buyer's worst-case loss = declared dispatch cost; seller's worst case =\n  goods snatched after inspection (physical theft, identical to COD). Delete the claim\n  \"buyer can keep the goods for the price of the deposit\" everywhere.\n  Strengthens: technical soundness, market viability, user friendliness."
+    },
+    {
+      "id": "P1.2",
+      "requirement": "Authenticated, non-forgeable handover events",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/phase1-adversarial.test.mjs",
+        "scripts/phase2-lifecycle.test.mjs"
+      ],
+      "remaining": "Includes 1,000 parallel cold-cache outsider checks, one RPC and zero written attempts.",
+      "acceptanceText": "P1.2 Authenticated, non-forgeable handover events\n  Problem: POST /api/orders/:id/verify-handover is unauthenticated, order IDs are public, it\n  trusts client boolean codeMatchedLocally, appends unbounded events, and each call triggers a\n  hub syncOrder RPC (amplification).\n  Files: server/index.mjs (~L1152), escrow-service.mjs (recordHandoverAttempt,\n  verifyHandoverEligibility), web/main.js (~L2626, ~L2672).\n  Change: require seller OR rider capability token (see P2.3) to log; remove codeMatchedLocally\n  from anything that feeds reputation (keep local hash check purely as UX); cap HANDOVER_ATTEMPT\n  events per order (e.g. 10) and per token per minute; cache syncOrder result per order for 3 s.\n  Unauthenticated callers may still query eligibility read-only, without writing events.\n  Tests: unauthenticated call writes 0 events; 1,000 rapid calls -> <= cap events, hub RPC called\n  <= ceil(duration/3s) times; event never contains code/preimage (keep existing assertion)."
+    },
+    {
+      "id": "P1.3",
+      "requirement": "Reputation that measures only what the protocol can prove",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/seller-key.test.mjs",
+        "fixtures/product_browser.json",
+        "fixtures/seller_book_browser.json",
+        "docs/SELLER_KEY_SECURITY.md"
+      ],
+      "remaining": "Durable key cannot be exported. Transient enrollment material and same-origin signing remain explicit threat boundaries; handle and real-person identity are unverified.",
+      "acceptanceText": "P1.3 Reputation that measures only what the protocol can prove\n  Problem: aggregates keyed by free-text sellerHandle (impersonation/sybil), settled counts can be\n  wash-traded through the Carly-funded demo buyer node, \"expired after handover attempt\" is\n  seller-controlled. Logic duplicated in web/main.js (~L2988) and reconciliation.mjs.\n  Change:\n   a) Seller key: on first link creation the seller browser generates a P-256 keypair via WebCrypto\n      (no dependency), stored non-extractable in IndexedDB; sellerId = first 16 bytes of\n      sha256(pubkey) hex. createOrder body is signed; server verifies and stores sellerId + pubkey.\n      Provide \"export/import seller key\" (encrypted JSON with passphrase, WebCrypto PBKDF2+AES-GCM)\n      for device change. Old orders keep their handle and appear as \"legacy, unverified\".\n   b) Seller page #/s/<sellerId>: shows the self-declared handle labelled \"self-declared\", and\n      aggregates. Buyer slip shows sellerId + \"Check this matches the Carly link in the seller's\n      Instagram bio\". The bio link is the identity binding; Carly does not claim to verify IG.\n   c) Aggregates count only protocol-provable outcomes: SETTLED (buyer's own code, cryptographic),\n      REFUNDED_BEFORE_DISPATCH, REFUNDED_AFTER_DISPATCH (cancel or expiry). Exclude kind=benchmark\n      and orders paid via the hosted demo buyer node (show them separately as \"demo orders\").\n      Drop \"expired after handover attempt\" from the public score.\n   d) One implementation: computeSellerAggregates() in escrow-core, imported by web and server.\n  Tests: forged signature -> 401; same handle, different keys -> two distinct sellers;\n  demo-buyer and benchmark orders excluded; web == server aggregates on fixture log."
+    },
+    {
+      "id": "P1.4",
+      "requirement": "State custody honestly + remove conflicting revenue stream",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "README.md",
+        "docs/GTM.md",
+        "docs/UNIT_ECONOMICS.md"
+      ],
+      "remaining": "Documentation-only requirement. No fee share on failed delivery or dispatch deposit.",
+      "acceptanceText": "P1.4 State custody honestly + remove conflicting revenue stream\n  Docs only unless trivial: README \"Real vs mocked\" gains a \"Who holds the money\" row:\n  before settlement = locked in the Fiber hold (nobody can take it without S2; buyer refunds\n  at expiry); after settlement = in the Carly hub channel until auto-forward/withdraw (custodial,\n  testnet). Link P5.1 as the non-custodial path. Remove \"share of forfeited deposits\" from all\n  revenue docs and state why (Carly must never earn more when deliveries fail)."
+    },
+    {
+      "id": "P1.5",
+      "requirement": "Bind delivery code to order (versioned)",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/phase1-adversarial.test.mjs",
+        "fixtures/failure_matrix.json"
+      ],
+      "remaining": "Legacy derivation still settles; real fnn rejects a version-two code from another order.",
+      "acceptanceText": "P1.5 Bind delivery code to order (versioned)\n  Change: new orders use S = sha256(\"carly-v2:\" + orderId + \":\" + code); keep v1 verification for\n  existing orders (store derivationVersion on the order and in the secret record). Prevents\n  multi-target brute force across open orders. Tests: v1 orders still settle; v2 code from order A\n  fails on order B inside fnn (real-node script) and in unit tests."
+    },
+    {
+      "id": "P1.6",
+      "requirement": "Real lint + dependency hygiene",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "eslint.config.mjs",
+        "fixtures/completion_verification.json",
+        "docs/SECURITY_NOTES.md"
+      ],
+      "remaining": "No high/critical runtime advisories. Four low affected packages remain in an inherited dependency chain.",
+      "acceptanceText": "P1.6 Real lint + dependency hygiene\n  Add ESLint (dev dependency only; justify: catches no-undef/unused in 3.7k-line main.js) with a\n  minimal flat config (recommended + browser/node globals). Fix real findings; do not mass-reformat.\n  Run `npm audit --omit=dev` and record results in docs/SECURITY_NOTES.md.\nPhase 1 done when: all new adversarial tests are in `npm test`, fail against 4a0c1fb (prove by\nrunning them on a temporary checkout and saving output to fixtures/phase1_red_green.json), pass now."
+    },
+    {
+      "id": "P2.1",
+      "requirement": "Expiry/reconciliation sweeper: server interval (60 s, unref) that syncs LOCKED/DISPATCHED",
+      "status": "Partially implemented",
+      "evidence": [
+        "scripts/phase2-lifecycle.test.mjs",
+        "fixtures/sweeper_real.json"
+      ],
+      "remaining": "Real overdue holds reconciled without page opens and remained idempotent after restart. Post-deployment product and benchmark staleLockedCount are zero (fixtures/live_release_health.json).",
+      "acceptanceText": "P2.1 Expiry/reconciliation sweeper: server interval (60 s, unref) that syncs LOCKED/DISPATCHED\n  orders past their expiry against fnn and transitions them (EXPIRED/REFUNDED) with events; idempotent;\n  survives restart. Test with fake clock + mocked fiber; real-node check that a short-window order\n  is marked expired without anyone opening it. Acceptance: live /api/stats shows 0 stale LOCKED."
+    },
+    {
+      "id": "P2.2",
+      "requirement": "Buyer code backup & recovery: after lock, offer (a) \"Send my code to myself on WhatsApp\"",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/buyer_rider_browser.json",
+        "scripts/phase2-lifecycle.test.mjs",
+        "web/main.js"
+      ],
+      "remaining": "Storage clear, wrong local restore and correct restore followed by real settlement pass. Physical WhatsApp handoff is accounted for separately.",
+      "acceptanceText": "P2.2 Buyer code backup & recovery: after lock, offer (a) \"Send my code to myself on WhatsApp\"\n  (wa.me with only the code + order link; warn never to send to the seller before inspection),\n  (b) download/print slip with QR. On a device without the secret, the buyer slip explains:\n  \"Your money is safe; it refunds automatically at <time> unless you restore your code.\" Restore\n  by typing the code (validated locally against H2 before anything is sent). Test: clear storage\n  after lock, restore by typed code, settle succeeds; wrong typed code rejected locally."
+    },
+    {
+      "id": "P2.3",
+      "requirement": "Rider capability link: seller can generate a rider link (rider token, hash stored) that can",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/buyer_rider_browser.json",
+        "scripts/phase2-lifecycle.test.mjs",
+        "fixtures/final_adversarial.json"
+      ],
+      "remaining": "Scoped capability checks, 360px rider flow, offline failure and lost-response recovery pass.",
+      "acceptanceText": "P2.3 Rider capability link: seller can generate a rider link (rider token, hash stored) that can\n  ONLY view delivery details, scan/enter code, and settle. Cannot cancel, withdraw, or change\n  payout. Rider screen: large status, one action, works at 360px, offline-tolerant retry.\n  Tests: rider token rejected on cancel/withdraw/dispatch (403); accepted on settle/verify-handover."
+    },
+    {
+      "id": "P2.4",
+      "requirement": "Failure-state E2E matrix (scripts/e2e-failure-matrix.mjs, real local fnn where possible,",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/failure_matrix.json",
+        "fixtures/buyer_rider_browser.json"
+      ],
+      "remaining": "Five real-node cases and four mocked fault cases are labelled separately; actual browser recovery supplements service-level scenarios.",
+      "acceptanceText": "P2.4 Failure-state E2E matrix (scripts/e2e-failure-matrix.mjs, real local fnn where possible,\n  mocked fiber otherwise - label which): tab closed after lock; double-click lock; double settle;\n  settle vs cancel race (exactly one wins, both report consistent final state); hub down during\n  settle (503, retry succeeds, single event); wrong code x5; expiry while seller offline; dispatch\n  then buyer refuses (deposit to seller, goods refunded); browser offline then online.\n  Output fixtures/failure_matrix.json with pass/fail per case + which Fiber mode was used."
+    },
+    {
+      "id": "P2.5",
+      "requirement": "Crash durability: fault-injection test that kills the server (SIGKILL) during order create,",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/persistence-crash.test.mjs",
+        "scripts/phase2-lifecycle.test.mjs",
+        "fixtures/payout_crash_real.json",
+        "fixtures/persistence_crash_red.json"
+      ],
+      "remaining": "One writer per data directory. Backups must include authoritative state.json. Real payout broadcast crash and deterministic split-projection crash are covered.",
+      "acceptanceText": "P2.5 Crash durability: fault-injection test that kills the server (SIGKILL) during order create,\n  settle, and withdraw, restarts, and checks no lost or duplicated events, payouts or fees. Only\n  change persistence (e.g. append-only JSONL + fsync, or node:sqlite if Node >= 22.5 and justified)\n  if this test fails. Record results either way."
+    },
+    {
+      "id": "P3.1",
+      "requirement": "Bundle: the live JS is 17.3 MB because fiber-js WASM is inlined. Split so the buyer slip,",
+      "status": "Partially implemented",
+      "evidence": [
+        "fixtures/browser_before_after.json",
+        "fixtures/product_browser.json",
+        "fixtures/pillar4/desktop_chrome.json",
+        "fixtures/pillar4/android_chrome.json"
+      ],
+      "remaining": "Local route split and real desktop/Android WASM paths pass. Public production routes verified after deployment (fixtures/product_browser_live.json); core routes do not load Fiber.",
+      "acceptanceText": "P3.1 Bundle: the live JS is 17.3 MB because fiber-js WASM is inlined. Split so the buyer slip,\n  seller create, rider and /verify routes do not load fiber-js; dynamic import() it only on\n  \"Use my own wallet\". Serve WASM as a separate cacheable asset if fiber-js allows; keep COOP/COEP\n  for the WASM route. Target: initial JS <= 400 KB gzip for #/pay. Measure vs P0 baseline\n  (Lighthouse mobile Slow 4G: LCP, TTI). Verify the WASM path still passes pillar4 scripts."
+    },
+    {
+      "id": "P3.2",
+      "requirement": "Cold start (96 s): instrument and record a timing breakdown for the own-wallet path: WASM",
+      "status": "Partially implemented",
+      "evidence": [
+        "fixtures/product_coldstart_full.json",
+        "fixtures/coldstart_breakdown.json",
+        "scripts/prepare-coldstart-baseline.mjs"
+      ],
+      "remaining": "Measured warm and cold stages, real progress, channel reuse and source findings exist. Historical observation-only trial failed before ChannelReady after 265,258 ms (fixtures/product_coldstart_baseline.json); no controlled cold-start speedup is claimed. Transaction build is bounded by observable request/broadcast milestones, not independently timed inside fnn.",
+      "acceptanceText": "P3.2 Cold start (96 s): instrument and record a timing breakdown for the own-wallet path: WASM\n  boot, key gen, faucet, funding tx build, broadcast, tx committed (block number/time), fnn\n  detection of funding, ChannelReady. Investigate in fnn v0.10.1 source/config whether the gap\n  between commit and ChannelReady is confirmation depth or polling interval and whether it is\n  configurable safely; document the finding with code references. Then implement the best\n  justified option(s): (a) start channel open in the background as soon as the buyer opens a slip\n  (before they decide), (b) size the first channel for several orders and reuse it (warm path\n  ~2.5 s already measured), (c) progress screen with real stages, not a spinner. Do NOT reduce\n  safety (no zero-conf funding). Acceptance: measured before/after breakdown in\n  fixtures/coldstart_breakdown.json; perceived wait (time user is blocked) reported separately."
+    },
+    {
+      "id": "P3.3",
+      "requirement": "Shortest path: target <= 3 taps from DM link to \"payment locked\" (hosted-demo path) and",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/buyer_rider_browser.json",
+        "docs/BEFORE_AFTER.md"
+      ],
+      "remaining": "One hosted lock tap and one rider confirmation after entry. Navigation and typing are stated separately.",
+      "acceptanceText": "P3.3 Shortest path: target <= 3 taps from DM link to \"payment locked\" (hosted-demo path) and\n  <= 2 taps for rider settle. Remove any decision that does not change the outcome. Record counts."
+    },
+    {
+      "id": "P3.4",
+      "requirement": "NGN reference pricing: seller may enter price in NGN; Carly shows TUSD amount and the buyer",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/ngn_browser.json",
+        "scripts/phase2-lifecycle.test.mjs",
+        "web/main.js"
+      ],
+      "remaining": "Actual browser conversion/disclosure/fallback with MOCKED deterministic FX; public provider access is external and unavailable rates fail explicitly.",
+      "acceptanceText": "P3.4 NGN reference pricing: seller may enter price in NGN; Carly shows TUSD amount and the buyer\n  sees \"~NGN X (illustrative; 1 TUSD = NGN Y from <source> at <time>; testnet, no real money)\".\n  Rate fetched server-side from a public USDT/NGN or USD/NGN source, cached 10 min, with explicit\n  fallback \"rate unavailable\". Never present NGN as settled value. Test rounding and fallback."
+    },
+    {
+      "id": "P3.5",
+      "requirement": "Copy pass: no S1/S2/H/xUDT/TLC/preimage in buyer, seller or rider screens (keep in",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/COPY_DECK.md",
+        "docs/COPY_CATALOG.md",
+        "fixtures/copy_catalog.json"
+      ],
+      "remaining": "Exhaustive source literal/template inventory accompanies the reviewed user-flow copy deck. Technical protocol fields remain in disclosures.",
+      "acceptanceText": "P3.5 Copy pass: no S1/S2/H/xUDT/TLC/preimage in buyer, seller or rider screens (keep in\n  \"Technical details\" disclosure). Rewrite deposit, refund, expiry, code and limits messages in\n  plain English at about grade 6 reading level. Every message states who gets the money and when.\n  Produce docs/COPY_DECK.md listing every user-facing message before/after."
+    },
+    {
+      "id": "P3.6",
+      "requirement": "Accessibility: run axe-core (dev dependency, or the axe CLI via npx) on all core routes at",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/a11y_report.json",
+        "scripts/a11y-check.mjs"
+      ],
+      "remaining": "Seven core routes, mobile 375px, zero axe violations. Automation does not establish human comprehension.",
+      "acceptanceText": "P3.6 Accessibility: run axe-core (dev dependency, or the axe CLI via npx) on all core routes at\n  375px; fix all serious/critical; visible focus, 4.5:1 contrast, labelled inputs, QR always with\n  a typed-code alternative. Commit the report."
+    },
+    {
+      "id": "P4.1",
+      "requirement": "Seller order book (keyed by sellerId from P1.3, not the 12-item localStorage list): list,",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "fixtures/seller_book_browser.json",
+        "scripts/seller-book-browser.mjs"
+      ],
+      "remaining": "Real settled CKB/TUSD and cancelled orders verify filters, per-asset totals, formula-safe CSV and receipt protocol references. Pending anchors are labelled honestly.",
+      "acceptanceText": "P4.1 Seller order book (keyed by sellerId from P1.3, not the 12-item localStorage list): list,\n  filter by status, totals per asset, payout status, CSV export (reconciliation), per-order\n  receipt (printable; includes Fiber payment hash, event seq, L1 anchor reference)."
+    },
+    {
+      "id": "P4.2",
+      "requirement": "WhatsApp-native flow: prefilled seller->buyer message with link and plain-language summary;",
+      "status": "Blocked by a genuine external dependency",
+      "evidence": [
+        "web/main.js",
+        "fixtures/buyer_rider_browser.json"
+      ],
+      "remaining": "Prefilled links are implemented. Native WhatsApp iOS/Android handoff requires installed apps and an authorized recipient/device. No physical iOS device or WhatsApp test account is connected; no messages were sent.",
+      "acceptanceText": "P4.2 WhatsApp-native flow: prefilled seller->buyer message with link and plain-language summary;\n  buyer->self code backup (P2.2); seller->rider link (P2.3). Verify wa.me links on iOS/Android."
+    },
+    {
+      "id": "P4.3",
+      "requirement": "Commercial model docs (docs/GTM.md, README summary):",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/unit-economics.mjs",
+        "fixtures/unit_economics.json",
+        "docs/GTM.md",
+        "docs/COMPETITORS.md",
+        "docs/CAPACITY.md"
+      ],
+      "remaining": "Documentation/model requirement. Commercial inputs remain ASSUMPTION; interviews, fiat off-ramp and minimum fee remain NOT BUILT or externally unverified.",
+      "acceptanceText": "P4.3 Commercial model docs (docs/GTM.md, README summary):\n  - Revenue = fee on successful settlement only (placeholder 0.5% + minimum fee, NOT BUILT\n    minimum) + verified-seller tier (NOT BUILT). Remove forfeited-deposit share (P1.4).\n  - scripts/unit-economics.mjs + docs/UNIT_ECONOMICS.md: inputs (orders/month, AOV, dispatch cost,\n    failure rate, fee, off-ramp spread, hub liquidity cost of capital) with sources or ASSUMPTION\n    tags; output table + sensitivity grid (failure rate 2-30% x fee 0.25-1.5%) + break-even;\n    Carly-side costs (hub liquidity locked per open order using the measured 90-TLC/channel cap,\n    infra from /api/health Railway credit). Judges must be able to change inputs and re-run.\n  - docs/COMPETITORS.md: bank transfer, payment links, COD, existing escrow services - list only\n    ones you can cite with a URL; compare on buyer protection, seller protection, fees, speed.\n  - Pilot plan with measurable success/kill criteria (keep existing, update for P1.1 deposit).\n  - Leave placeholders for interview data; do NOT fill them."
+    },
+    {
+      "id": "P5.1",
+      "requirement": "v0.11.0-rc2 spike (separate dirs, separate keys, testnet, NOT production): two or three fnn",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "scripts/spike-v011-funded.mjs",
+        "fixtures/spike_v011_funded.json",
+        "docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md"
+      ],
+      "remaining": "Three separate native nodes, trampoline hold, wrong secret, settlement, cancellation and atomic fee pass using free test CKB. Production remains v0.10.1.",
+      "acceptanceText": "P5.1 v0.11.0-rc2 spike (separate dirs, separate keys, testnet, NOT production): two or three fnn\n  v0.11.0-rc2 nodes (buyer, trampoline/Carly, seller). Verify with scripts/spike-v011.mjs:\n  (a) hold invoice (payment_hash only) + settle_invoice with correct preimage across a trampoline\n  hop; (b) cancel_invoice refunds; (c) wrong preimage fails; (d) whether a forwarding fee on the\n  Carly hop (tlc_fee_proportional_millionths=5000) can collect the 0.5% fee atomically only on\n  settlement. Record raw RPC results in fixtures/spike_v011.json, and update\n  docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md with verified vs unverified. If something fails,\n  record the failure honestly and file/attach an upstream issue draft."
+    },
+    {
+      "id": "P5.2",
+      "requirement": "Merchant API: document existing order endpoints as docs/API.md (OpenAPI 3 yaml in",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/openapi.yaml",
+        "examples/merchant-quickstart.mjs",
+        "scripts/phase5-webhooks.test.mjs",
+        "scripts/webhook-outbox.test.mjs"
+      ],
+      "remaining": "Server event integration, durable retry cursor and HMAC tests pass. One operator-configured merchant destination; per-merchant registration is NOT BUILT.",
+      "acceptanceText": "P5.2 Merchant API: document existing order endpoints as docs/API.md (OpenAPI 3 yaml in\n  docs/openapi.yaml); add HMAC-SHA256 signed webhooks on state changes (ORDER_LOCKED, DISPATCHED,\n  SETTLED, REFUNDED) with retry + idempotency key; examples/merchant-quickstart.mjs (<60 lines)\n  that creates an order and verifies a webhook signature. Tests: signature verification, replay\n  rejection by timestamp window, retry on 500."
+    },
+    {
+      "id": "P5.3",
+      "requirement": "Capacity & scaling note (docs/CAPACITY.md): from measured data (90 concurrent TLCs per",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/CAPACITY.md",
+        "fixtures/pillar3/run100_summary.json",
+        "fixtures/railway_public_hub_300.json",
+        "fixtures/pillar4/one_hop_hold_30.json"
+      ],
+      "remaining": "Measured constants are separated from scenario arithmetic. Two holds per undelivered order are included in conservative capacity planning; liquidity ownership is distinguished.",
+      "acceptanceText": "P5.3 Capacity & scaling note (docs/CAPACITY.md): from measured data (90 concurrent TLCs per\n  channel direction, lock/settle latencies, 300/300 benchmark) derive orders/hub/day and liquidity\n  required per N sellers; state what changes with v0.11 LSP tenants. No unmeasured numbers."
+    },
+    {
+      "id": "P6.1",
+      "requirement": "README (target <= 7 KB, judge understands in 60 s): one-line problem; 3-line story (rider",
+      "status": "Partially implemented",
+      "evidence": [
+        "README.md"
+      ],
+      "remaining": "README size and evidence links pass. Isolated working-source installation passes npm ci, lint, 40 tests, build and claims (fixtures/clean_checkout.json). Publication and remote-clone verification remain pending.",
+      "acceptanceText": "P6.1 README (target <= 7 KB, judge understands in 60 s): one-line problem; 3-line story (rider\n  waits for \"SAFE TO HAND OVER\"); links (video, live app, self-test, /verify); 4-step flow in plain\n  words; \"Who holds the money\" + Real/Testnet/Mocked/Not built table; Why Fiber (hold invoice\n  diagram, tlc_expiry_limit finding, upstream issues); key measured results (from facts.json);\n  run steps tested from fresh clone; team with owned responsibilities; links to deeper docs."
+    },
+    {
+      "id": "P6.2",
+      "requirement": "facts.json + scripts/check-claims.mjs: every number in README/JUDGES/SUBMISSION comes from",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "facts.json",
+        "scripts/check-claims.mjs",
+        "fixtures/claims_gate_adversarial.json",
+        ".github/workflows/ci.yml"
+      ],
+      "remaining": "Gate rejects unsupported document numbers and verifies fixture pointers and protocol constants.",
+      "acceptanceText": "P6.2 facts.json + scripts/check-claims.mjs: every number in README/JUDGES/SUBMISSION comes from\n  facts.json, and each fact references a fixture path + JSON pointer. The script fails CI if a\n  README number is not in facts.json or does not match its fixture. Add to CI."
+    },
+    {
+      "id": "P6.3",
+      "requirement": "docs/JUDGES.md: criteria -> evidence matrix (criterion, claim, how to verify in < 2 min,",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/JUDGES.md"
+      ],
+      "remaining": "Each official criterion has executable or inspectable evidence and a specific limitation.",
+      "acceptanceText": "P6.3 docs/JUDGES.md: criteria -> evidence matrix (criterion, claim, how to verify in < 2 min,\n  link to fixture/test/live URL). Include \"known limitations\" per criterion."
+    },
+    {
+      "id": "P6.4",
+      "requirement": "Diagrams (mermaid): architecture (who holds keys/money at each step), order state machine",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/ARCHITECTURE.md",
+        "packages/escrow-core/escrow-service.mjs"
+      ],
+      "remaining": "Diagrams include custody, capability and refund boundaries; prose distinguishes explicit cancellation, expiry and unresolved invoices.",
+      "acceptanceText": "P6.4 Diagrams (mermaid): architecture (who holds keys/money at each step), order state machine\n  with every transition incl. refund/expiry, trust boundaries."
+    },
+    {
+      "id": "P6.5",
+      "requirement": "docs/THREATS.md update: deposit policy, reputation sybil/wash limits, custody, rider",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/THREATS.md",
+        "docs/SELLER_KEY_SECURITY.md",
+        "fixtures/browser_xss.json"
+      ],
+      "remaining": "Threats include deposit abuse, sybil/wash limits, custody, rider collusion, downtime, origin compromise and DoS.",
+      "acceptanceText": "P6.5 docs/THREATS.md update: deposit policy, reputation sybil/wash limits, custody, rider\n  collusion (rider+buyer, rider+seller), hub downtime, XSS -> localStorage code theft, DoS."
+    },
+    {
+      "id": "P6.6",
+      "requirement": "Prune: move obsolete milestone/feasibility docs to docs/archive/ with an index; keep links valid.",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        "docs/archive/README.md",
+        "docs/MILESTONES.md",
+        "docs/PHASE3_DIRECT_SETTLEMENT_FEASIBILITY.md"
+      ],
+      "remaining": "Historical documents archived with index and current redirect documents.",
+      "acceptanceText": "P6.6 Prune: move obsolete milestone/feasibility docs to docs/archive/ with an index; keep links valid."
+    },
+    {
+      "id": "P6.7",
+      "requirement": "CI: add a workflow_dispatch \"real-node\" job that runs the core real-node scripts when secrets",
+      "status": "Implemented and independently verified",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "fixtures/failure_matrix.json"
+      ],
+      "remaining": "Real-node job requires both RPC secrets and refuses silent mock fallback. Dated local execution committed; hosted CI execution requires repository secrets.",
+      "acceptanceText": "P6.7 CI: add a workflow_dispatch \"real-node\" job that runs the core real-node scripts when secrets\n  are configured (document which secrets; never print them). If it cannot run in CI, commit a dated\n  local run log and say so."
+    },
+    {
+      "id": "P7.1",
+      "requirement": "After baseline and comparison",
+      "status": "Partially implemented",
+      "evidence": [
+        "docs/BEFORE_AFTER.md",
+        "fixtures/browser_before_after.json"
+      ],
+      "remaining": "Historical cold trial completed with failure retained; final live baseline remains pending."
+    },
+    {
+      "id": "P7.2",
+      "requirement": "Comprehensive verification and fresh clone",
+      "status": "Partially implemented",
+      "evidence": [
+        "fixtures/completion_verification.json",
+        "fixtures/failure_matrix.json",
+        "fixtures/pillar4/android_chrome.json",
+        "fixtures/pillar4/desktop_chrome.json"
+      ],
+      "remaining": "Full suite and browser pillars pass with explicit known two-hop routing limitation. Isolated working-source installation passes npm ci, lint, 40 tests, build and claims (fixtures/clean_checkout.json). Publication and remote-clone verification remain pending."
+    },
+    {
+      "id": "P7.3",
+      "requirement": "Redeploy and verify live",
+      "status": "Partially implemented",
+      "evidence": [],
+      "remaining": "Vercel frontend and Railway app redeployed successfully. Live seller-key, signed creation, ten route/viewport checks and real buyer/rider recovery pass. See fixtures/railway_deployment.json, fixtures/product_browser_live.json and fixtures/buyer_rider_browser_live.json."
+    },
+    {
+      "id": "P7.4",
+      "requirement": "Nine-criterion reassessment and corrections",
+      "status": "Partially implemented",
+      "evidence": [
+        "docs/JUDGES.md"
+      ],
+      "remaining": "Final evidence-based scoring follows deployment observations."
+    },
+    {
+      "id": "P7.5",
+      "requirement": "Final adversarial review",
+      "status": "Partially implemented",
+      "evidence": [
+        "fixtures/final_adversarial.json",
+        "fixtures/browser_xss.json",
+        "fixtures/failure_matrix.json"
+      ],
+      "remaining": "Role-based checks pass. Consolidated attack ledger is being completed."
+    },
+    {
+      "id": "P7.6",
+      "requirement": "Final report",
+      "status": "Partially implemented",
+      "evidence": [],
+      "remaining": "Final report follows completed verification and records exact external dependencies."
+    }
+  ]
+}

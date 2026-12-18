@@ -1,17 +1,17 @@
 {
-  "date": "2026-12-15T12:15:24.702Z",
+  "date": "2026-12-18T02:36:18.231Z",
   "design": "Primary: Hub-hosted seller (1-hop browser WASM -> hub)",
   "coldStart": {
-    "pageLoadMs": 748,
-    "wasmBootMs": 2961,
-    "buyerTestnetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqgj73vkw89kzqlp0lkl5y8jm5rsuu06rhg2g206y",
+    "pageLoadMs": 1581,
+    "wasmBootMs": 2869,
+    "buyerTestnetAddress": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqt7c7jkdn0nkqw0hperxz0ppcdt9qdu4pq8e37e9",
     "fundingMechanism": "L1 CKB cells owned by browser WASM ckbKey (or external JoyID/CCC signer via openChannelWithExternalFunding)",
-    "l1FundingConfirmMs": 26452,
+    "l1FundingConfirmMs": 22552,
     "fundedCkb": 10000,
-    "channelOpenConfirmMs": 92361,
-    "channelId": "0xf588cdad4c178693bb6c6181759ff27a58351c5a0c05a206943a55ec97c9014b",
-    "totalColdStartFromFundedWalletMs": 96070,
-    "totalColdStartIncludingFaucetMs": 122522
+    "channelOpenConfirmMs": 84192,
+    "channelId": "0x6c38255cda3815ed9ff95932efb5fbf04541684a2bbe076b625bc475d9e61fad",
+    "totalColdStartFromFundedWalletMs": 88642,
+    "totalColdStartIncludingFaucetMs": 111194
   },
   "wrongPreimageAttack": {
     "wrongPreimageRejected": true,
@@ -20,7 +20,7 @@
       "message": "Hash mismatch"
     },
     "realPreimageSucceeded": true,
-    "realSettleMs": 157
+    "realSettleMs": 156
   },
   "holdSettle30": {
     "n": 30,
@@ -32,18 +32,18 @@
       "high": 100
     },
     "lockMs": {
-      "min": 183,
-      "p50": 188,
-      "p95": 190,
-      "max": 195,
-      "mean": 187.4
+      "min": 184,
+      "p50": 190,
+      "p95": 207,
+      "max": 214,
+      "mean": 192.3
     },
     "settleMs": {
-      "min": 104,
+      "min": 103,
       "p50": 105,
-      "p95": 124,
-      "max": 143,
-      "mean": 107.5
+      "p95": 130,
+      "max": 244,
+      "mean": 110.3
     },
     "failureDetails": [],
     "trials": [
@@ -51,148 +51,148 @@
         "i": 1,
         "ok": true,
         "status": "Success",
-        "lockMs": 195,
+        "lockMs": 202,
         "settleMs": 106
       },
       {
         "i": 2,
         "ok": true,
         "status": "Success",
-        "lockMs": 185,
-        "settleMs": 105
+        "lockMs": 192,
+        "settleMs": 106
       },
       {
         "i": 3,
         "ok": true,
         "status": "Success",
-        "lockMs": 190,
-        "settleMs": 105
+        "lockMs": 192,
+        "settleMs": 106
       },
       {
         "i": 4,
         "ok": true,
         "status": "Success",
-        "lockMs": 186,
-        "settleMs": 105
+        "lockMs": 187,
+        "settleMs": 104
       },
       {
         "i": 5,
         "ok": true,
         "status": "Success",
-        "lockMs": 187,
-        "settleMs": 106
+        "lockMs": 195,
+        "settleMs": 105
       },
       {
         "i": 6,
         "ok": true,
         "status": "Success",
-        "lockMs": 189,
-        "settleMs": 105
+        "lockMs": 194,
+        "settleMs": 106
       },
       {
         "i": 7,
         "ok": true,
         "status": "Success",
-        "lockMs": 186,
-        "settleMs": 105
+        "lockMs": 184,
+        "settleMs": 104
       },
       {
         "i": 8,
         "ok": true,
         "status": "Success",
         "lockMs": 187,
-        "settleMs": 143
+        "settleMs": 104
       },
       {
         "i": 9,
         "ok": true,
         "status": "Success",
-        "lockMs": 183,
+        "lockMs": 199,
         "settleMs": 105
       },
       {
         "i": 10,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
-        "settleMs": 107
+        "lockMs": 189,
+        "settleMs": 244
       },
       {
         "i": 11,
         "ok": true,
         "status": "Success",
-        "lockMs": 189,
-        "settleMs": 105
+        "lockMs": 200,
+        "settleMs": 106
       },
       {
         "i": 12,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
-        "settleMs": 105
+        "lockMs": 187,
+        "settleMs": 130
       },
       {
         "i": 13,
         "ok": true,
         "status": "Success",
-        "lockMs": 186,
+        "lockMs": 214,
         "settleMs": 105
       },
       {
         "i": 14,
         "ok": true,
         "status": "Success",
-        "lockMs": 184,
-        "settleMs": 115
+        "lockMs": 189,
+        "settleMs": 105
       },
       {
         "i": 15,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
+        "lockMs": 190,
         "settleMs": 104
       },
       {
         "i": 16,
         "ok": true,
         "status": "Success",
-        "lockMs": 186,
-        "settleMs": 124
+        "lockMs": 193,
+        "settleMs": 105
       },
       {
         "i": 17,
         "ok": true,
         "status": "Success",
-        "lockMs": 184,
-        "settleMs": 105
+        "lockMs": 207,
+        "settleMs": 104
       },
       {
         "i": 18,
         "ok": true,
         "status": "Success",
-        "lockMs": 187,
-        "settleMs": 104
+        "lockMs": 190,
+        "settleMs": 103
       },
       {
         "i": 19,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
+        "lockMs": 186,
         "settleMs": 105
       },
       {
         "i": 20,
         "ok": true,
         "status": "Success",
-        "lockMs": 186,
+        "lockMs": 189,
         "settleMs": 105
       },
       {
         "i": 21,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
-        "settleMs": 105
+        "lockMs": 189,
+        "settleMs": 104
       },
       {
         "i": 22,
@@ -205,36 +205,36 @@
         "i": 23,
         "ok": true,
         "status": "Success",
-        "lockMs": 189,
-        "settleMs": 106
+        "lockMs": 199,
+        "settleMs": 105
       },
       {
         "i": 24,
         "ok": true,
         "status": "Success",
-        "lockMs": 189,
+        "lockMs": 192,
         "settleMs": 105
       },
       {
         "i": 25,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
-        "settleMs": 105
+        "lockMs": 191,
+        "settleMs": 104
       },
       {
         "i": 26,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
-        "settleMs": 108
+        "lockMs": 187,
+        "settleMs": 104
       },
       {
         "i": 27,
         "ok": true,
         "status": "Success",
-        "lockMs": 185,
-        "settleMs": 105
+        "lockMs": 189,
+        "settleMs": 104
       },
       {
         "i": 28,
@@ -247,15 +247,15 @@
         "i": 29,
         "ok": true,
         "status": "Success",
-        "lockMs": 188,
+        "lockMs": 186,
         "settleMs": 105
       },
       {
         "i": 30,
         "ok": true,
         "status": "Success",
-        "lockMs": 190,
-        "settleMs": 106
+        "lockMs": 194,
+        "settleMs": 105
       }
     ]
   }

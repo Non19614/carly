@@ -19,7 +19,7 @@ Recorded on **2026-12-18** at commit `4a0c1fb` via [`scripts/baseline.mjs`](../s
 | :--- | :---: | :--- |
 | **Seller create link (`#/create`)** | **4 steps** | Open `#/create` → fill/accept defaults → tap **Create Pay-Safely link** → tap **Copy buyer link** (or WhatsApp share) |
 | **Buyer lock — hosted demo path (`#/pay/:id`)** | **2 taps** | Open link → tap **Lock X test CKB** (optional consent bar dismissal adds 1 tap) |
-| **Buyer lock — own WASM node path (`#/pay/:id`)** | **4 taps (+ ~96s wait)** | Open link → tap **Own browser wallet** tab → tap **Continue with Passkey** → wait for 4-block channel open → tap **Lock X test CKB (Own wallet)** |
+| **Buyer lock — own WASM node path (`#/pay/:id`)** | **4 steps (historical wait claim unverified)** | Open link → tap **Own browser wallet** tab → tap **Continue with Passkey** → wait for 4-block channel open → tap **Lock X test CKB (Own wallet)** |
 | **Seller/rider handover + settle (`#/seller/:id`)** | **3 steps** | Open seller/rider slip → scan QR or paste `CARLY-...` code → tap **Confirm payment & authorize handover** |
 | **Buyer refuse wrong item** | **1–2 steps** | Keep code private & return parcel to rider (0 taps on buyer phone; seller taps **Void slip & refund** or wait for expiry) |
 
@@ -27,3 +27,5 @@ Recorded on **2026-12-18** at commit `4a0c1fb` via [`scripts/baseline.mjs`](../s
 
 - Mobile 375px: [`mobile-375-home.png`](screenshots/baseline/mobile-375-home.png) · [`mobile-375-create.png`](screenshots/baseline/mobile-375-create.png) · [`mobile-375-verify.png`](screenshots/baseline/mobile-375-verify.png)
 - Desktop 1440px: [`desktop-1440-home.png`](screenshots/baseline/desktop-1440-home.png) · [`desktop-1440-create.png`](screenshots/baseline/desktop-1440-create.png) · [`desktop-1440-verify.png`](screenshots/baseline/desktop-1440-verify.png)
+
+The historical tap table counts opening the link as a step. Current automated measurements count interactions after link navigation. See [BEFORE_AFTER.md](BEFORE_AFTER.md) and the buyer/rider fixture for that definition. The inherited 96-second estimate has no stage-level evidence and is not a verified baseline.

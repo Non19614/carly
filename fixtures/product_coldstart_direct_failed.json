@@ -1,0 +1,95 @@
+{
+  "recordedAt": "2026-12-18T02:02:30.591Z",
+  "base": "http://127.0.0.1:4187",
+  "mode": "REAL_PRODUCT_BROWSER_WASM_TESTNET",
+  "stages": [
+    {
+      "stage": "user-setup-start",
+      "atMs": 1433.2649999856949,
+      "atUtc": "2026-12-18T02:02:32.498Z"
+    },
+    {
+      "stage": "wasm-import-start",
+      "atMs": 1433.949999988079,
+      "atUtc": "2026-12-18T02:02:32.499Z"
+    },
+    {
+      "stage": "wasm-import-complete",
+      "atMs": 1507.8649999797344,
+      "atUtc": "2026-12-18T02:02:32.573Z"
+    },
+    {
+      "stage": "key-generation-start",
+      "atMs": 1545.3299999833107,
+      "atUtc": "2026-12-18T02:02:32.610Z"
+    },
+    {
+      "stage": "key-generation-complete",
+      "atMs": 1545.4449999928474,
+      "atUtc": "2026-12-18T02:02:32.611Z"
+    },
+    {
+      "stage": "wasm-boot-complete",
+      "atMs": 4088.2899999916553,
+      "atUtc": "2026-12-18T02:02:35.153Z"
+    },
+    {
+      "stage": "faucet-request",
+      "atMs": 4824.560000002384,
+      "atUtc": "2026-12-18T02:02:35.890Z"
+    },
+    {
+      "stage": "faucet-response",
+      "atMs": 5970.104999989271,
+      "atUtc": "2026-12-18T02:02:37.035Z",
+      "source": "nervos-testnet-faucet"
+    },
+    {
+      "stage": "funds-detected",
+      "atMs": 30194.359999984503,
+      "atUtc": "2026-12-18T02:03:01.259Z"
+    },
+    {
+      "stage": "channel-open-request",
+      "atMs": 30195.085000008345,
+      "atUtc": "2026-12-18T02:03:01.260Z"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 30213.139999985695,
+      "atUtc": "2026-12-18T02:03:01.278Z",
+      "state": "NegotiatingFunding"
+    },
+    {
+      "stage": "channel-state",
+      "atMs": 37248.90000000596,
+      "atUtc": "2026-12-18T02:03:08.314Z",
+      "state": "CollaboratingFundingTx"
+    },
+    {
+      "stage": "setup-error",
+      "atMs": 271803.9249999821,
+      "atUtc": "2026-12-18T02:07:02.868Z",
+      "message": "Timed out waiting for ChannelReady on CKB Testnet."
+    }
+  ],
+  "rpcTimings": [
+    {
+      "method": "get_cells_capacity",
+      "count": 19,
+      "nullResults": 0,
+      "totalMs": 7873.621,
+      "errors": []
+    }
+  ],
+  "browserWarnings": [
+    "Passkey optional notice: SecurityError: This is an invalid domain.",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:708%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]ee) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/channel.rs:5491%c Trying to open a channel to Pubkey([REDACTED_HASH_OR_SECRET]a2) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]ee) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit"
+  ],
+  "rpcSamples": [],
+  "directTestnetRpc": true,
+  "elapsedMs": 271212,
+  "error": "Product wallet setup failed"
+}

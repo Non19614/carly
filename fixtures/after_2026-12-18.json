@@ -1,0 +1,198 @@
+{
+  "recordedAt": "2026-12-18T01:34:27.256Z",
+  "gitHead": "030ed13",
+  "liveWeb": "https://carly-five.vercel.app",
+  "liveApi": "https://app-production-cad57e53.up.railway.app",
+  "build": {
+    "exists": true,
+    "jsFileCount": 4,
+    "totalJsRawBytes": 17387226,
+    "totalJsGzipBytes": 7605772,
+    "totalJsRawKB": 16979.71,
+    "totalJsGzipKB": 7427.51,
+    "files": [
+      {
+        "name": "browser-D1G4-8Mt.js",
+        "rawBytes": 102872,
+        "gzipBytes": 31411,
+        "rawKB": 100.46,
+        "gzipKB": 30.67
+      },
+      {
+        "name": "dist-BmgMmII1.js",
+        "rawBytes": 16608284,
+        "gzipBytes": 7367420,
+        "rawKB": 16219.03,
+        "gzipKB": 7194.75
+      },
+      {
+        "name": "dist-DADYDbqq.js",
+        "rawBytes": 488114,
+        "gzipBytes": 154858,
+        "rawKB": 476.67,
+        "gzipKB": 151.23
+      },
+      {
+        "name": "index-9_jZ1et0.js",
+        "rawBytes": 187956,
+        "gzipBytes": 52083,
+        "rawKB": 183.55,
+        "gzipKB": 50.86
+      },
+      {
+        "name": "index-B-BcUH8l.css",
+        "rawBytes": 26312,
+        "gzipBytes": 5747,
+        "rawKB": 25.7,
+        "gzipKB": 5.61
+      }
+    ]
+  },
+  "quality": {
+    "lintScope": "eslint server packages web/main.js && node --check scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs scripts/phase2-lifecycle.test.mjs scripts/e2e-failure-matrix.mjs scripts/phase5-webhooks.test.mjs scripts/check-claims.mjs",
+    "lintPassed": true,
+    "testTotal": 31,
+    "testPass": 31,
+    "testFail": 0,
+    "testDurationMs": 303.055709
+  },
+  "live": {
+    "health": {
+      "ok": true,
+      "hubOnline": true,
+      "fiberVersion": "0.10.1",
+      "readyChannels": 21,
+      "demoHostedBuyerAvailable": true,
+      "demoBuyerTusdReady": true,
+      "openOrders": 16,
+      "hubVolumeUsage": {
+        "mountPath": "/data",
+        "usedMB": 166.33,
+        "totalMB": 433.25,
+        "availMB": 257.2,
+        "usedPct": 38.39,
+        "checkedAt": "2026-12-18T01:32:20.690Z"
+      }
+    },
+    "stats": {
+      "ok": true,
+      "totalEvents": 263,
+      "productOrders": {
+        "totalOrders": 29,
+        "locked": 5,
+        "settled": 10,
+        "cancelled": 6,
+        "expired": 0,
+        "depositSettled": 11,
+        "depositCancelled": 1,
+        "medianLockMs": 315,
+        "medianDepositSettleMs": 182,
+        "medianSettleMs": 164,
+        "medianCancelMs": 42
+      },
+      "benchmarkOrders": {
+        "totalOrders": 22,
+        "locked": 0,
+        "settled": 12,
+        "cancelled": 7,
+        "expired": 0,
+        "depositSettled": 3,
+        "depositCancelled": 1,
+        "medianLockMs": 179,
+        "medianDepositSettleMs": 174,
+        "medianSettleMs": 156,
+        "medianCancelMs": 37
+      }
+    },
+    "staleLockedCount": 5,
+    "lockedCountInLog": 5,
+    "staleLockedOrders": [
+      {
+        "orderId": "ord_ee4e2b9e84b4cb773a764e824942a539",
+        "lockedAt": "2026-12-16T22:20:24.063Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 1152
+      },
+      {
+        "orderId": "ord_be9c66535f2f9ad13b3de4f9e5373f8c",
+        "lockedAt": "2026-12-16T22:24:01.922Z",
+        "deliveryWindowMs": 43200000,
+        "overdueMinutes": 668
+      },
+      {
+        "orderId": "ord_a9eb4c3d59e630641a96805aa0db21c0",
+        "lockedAt": "2026-12-17T05:13:35.607Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 739
+      },
+      {
+        "orderId": "ord_9765fdc419e0e529b0610bc2b1ff22ca",
+        "lockedAt": "2026-12-17T07:34:53.727Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 597
+      },
+      {
+        "orderId": "ord_5c55a41c1da96d8ddab72a948a63f4b8",
+        "lockedAt": "2026-12-17T07:47:42.266Z",
+        "deliveryWindowMs": 14400000,
+        "overdueMinutes": 585
+      }
+    ]
+  },
+  "cdpTimings": {
+    "mobile375_home": {
+      "totalLoadMs": 40577,
+      "domContentLoadedMs": 35967,
+      "loadEventMs": 35967,
+      "fcpMs": 1357,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "mobile375_create": {
+      "totalLoadMs": 39189,
+      "domContentLoadedMs": 35840,
+      "loadEventMs": 35840,
+      "fcpMs": 1219,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "mobile375_verify": {
+      "totalLoadMs": 39164,
+      "domContentLoadedMs": 35941,
+      "loadEventMs": 35941,
+      "fcpMs": 1347,
+      "overflow375": false,
+      "jsRequestCount": 1,
+      "jsRequests": [
+        {
+          "url": "index-DUFjcaeD.js",
+          "status": 200,
+          "contentLength": 0
+        }
+      ]
+    },
+    "desktop1440_home": {
+      "overflow1440": false
+    },
+    "desktop1440_create": {
+      "overflow1440": false
+    },
+    "desktop1440_verify": {
+      "overflow1440": false
+    }
+  }
+}

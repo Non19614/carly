@@ -25,3 +25,11 @@ State transitions map to four merchant webhook events:
 ### Verification & Retries
 - Verify with `verifyWebhookSignature()` from `packages/escrow-core/webhooks.mjs` (constant-time compare + `±300s` replay window).
 - Deliveries retry up to 3 times with linear backoff on HTTP `5xx` / `429` or network failure.
+
+## Server delivery configuration
+
+Set `CARLY_WEBHOOK_URL` and `CARLY_WEBHOOK_SECRET` on the API service. The destination is operator-configured. Public requests cannot set arbitrary webhook targets. This deployment supports one merchant destination. Independent per-merchant registration is not built.
+
+The persisted event log is the delivery outbox. The server polls it and stores an acknowledgement cursor in its data directory. Failed delivery pauses the cursor and retries later, including after restart. Delivery is at least once. The receiver must store `X-Carly-Idempotency-Key` and return success for an already processed ID. A fresh timestamp signature alone does not prevent replay within its acceptance window.
+
+Payload data includes the public event hash, asset, payment hash and deposit state. It excludes delivery codes, preimages and capability tokens. Historical events are delivered when a destination is configured with no existing cursor. Configure a dedicated data directory or retain the cursor to control replay.

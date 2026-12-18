@@ -1,0 +1,6 @@
+{
+  "mode": "IMPLEMENTED_PROTOCOL_CONFIG",
+  "depositCapPct": 20,
+  "lowerDepositCapPct": 10,
+  "settlementFeePct": 0.5
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T01:19:45.281Z",
+  "generatedAt": "2026-12-18T06:46:42.905Z",
   "realFnnAvailable": true,
   "hubVersion": "0.10.1",
   "realAsset": "TUSD",
@@ -16,12 +16,12 @@
       "name": "Tab closed & reloaded after lock preserves hold and settles",
       "fiberMode": "REAL_LOCAL_FNN",
       "pass": true,
-      "durationMs": 231,
+      "durationMs": 365,
       "detail": {
-        "orderId": "ord_376275f60d0deda9d90f23cb78a9ec66",
+        "orderId": "ord_845ccba62c5e9456873b96794c372fff",
         "asset": "TUSD",
         "finalStatus": "SETTLED",
-        "paymentHash": "0x04c3a5ff2001d039bf3f49861a0a35c2e1854bfc8cec99342b9b3af3cbf19823"
+        "paymentHash": "0x8491ceadddc4f78a193b8b28daa666e417f854c90d306fab885c7eb789abe5f6"
       }
     },
     {
@@ -29,10 +29,10 @@
       "name": "Double-click lock / duplicate invoice issuance rejected or idempotent",
       "fiberMode": "REAL_LOCAL_FNN",
       "pass": true,
-      "durationMs": 7,
+      "durationMs": 128,
       "detail": {
-        "orderId": "ord_8fc47ee7cd968f597d9b6e078745fe8a",
-        "invoiceAddress": "fibt100000001pv7vkf8mujrczxzat8almj738rm9p6r2pqcmyp75h4tz5jkec4e93vsuwh6jtny5tlnnty90srehy28hdazymp9fucawj8e88puc3ppsx33ygtqq82zqyy6jt4nsjul9z7v2gfxrrd7dspy5qn76rm5xwzdzt4l49ukm6ft7knx8ae0wn7pvzwqajgdm5q2aa79rwqmzynn8lzzkgx5th22gsq8pvgx0jnn23rcjmc7rrv0j53ay3y5tvt7lervq2fqzu2qvgy235yzjst59ea3p6cam2wmhpg8qg4ull0awz8qy4uh7y2mnu0qxr8nwd35ulnwn926qc9y7fm7gkassuwsxzeug9j5zl3ws9kndsdkv4d0sh6cqswhmcuhykfs5jclm8vz5f28mg25eku9c6ccw4vf04hgsgu89l8laz9e006g4tt750hc40rc0yvsn2q9hhlr6lcc0jk6eckx556uqqvq4gzu85zmn5fv995x0jt978h55mq2ru60dh59ez46dgu22k2vv9rwj0me6u5zympcnn4svzda94scsf3srhc2y8s7lr7m0nq5usrjqq9p2ahr",
+        "orderId": "ord_ba2a71630873978c9f95b043b4f7584d",
+        "invoiceAddress": "fibt100000001pv7vkf8mujrczxzat8almjeq3jx703e3cec2s97je2puv8vymlvxh6t3j6p4rfna33yldu7xsysp83ecejac06ye3hhvgu66f4yxe8jqqejhdmyw7smqhphx7h8amj4hd8avjw25vulnn35q2guhw8glqnaune54tmqfu65uswy5hzg838wjw8dwnl3w4dl7ultttue36zjr6tc52mr6kuvwt67lk2qhh02g7r99yh843reektm4hnvyt9lawgznanehepjr30grdnk26jv2gq48rvsecu0zepaqccj69d7ehkskdcrp0jnz7yqw4vk26uczz8a2da7ecem96djnqljssp2epfnv39e76esmavu7l8ug9v5cjnkene4c9kdfse78dfdaqyv3zv6ck5wpj3w55pkruxeksyc0fcak7zdyedunpr6u5tqencym9p903x5pcpe533qm2pkpdmmu7qaq0cchnsxcaqy8kl3hwj7x58pu5pusq805czmcmujpcxaa60z6j93tx4kaljs4lccrwtjl5svj0dhr6mx6m45xvl9p3yx9su8kyxz0hadujcpsy3m6z",
         "idempotent": true
       }
     },
@@ -41,9 +41,9 @@
       "name": "Double settle coalesces into single GOODS_HOLD_SETTLED event",
       "fiberMode": "REAL_LOCAL_FNN",
       "pass": true,
-      "durationMs": 220,
+      "durationMs": 376,
       "detail": {
-        "orderId": "ord_7a52f61122446e0a9c357a82c115b519",
+        "orderId": "ord_6ae0f7d4b08a895b430c6b7d8f1fefb4",
         "status1": "SETTLED",
         "status2": "SETTLED",
         "settleEvents": 1
@@ -54,9 +54,9 @@
       "name": "Settle vs cancel race: exactly one wins, consistent final state",
       "fiberMode": "MOCKED_FIBER",
       "pass": true,
-      "durationMs": 3,
+      "durationMs": 148,
       "detail": {
-        "orderId": "ord_ee70166de536dd875e5d46f563a86343",
+        "orderId": "ord_086d8863033c3d480c2428442b021483",
         "settleOutcome": "fulfilled",
         "cancelOutcome": "rejected",
         "finalStatus": "SETTLED"
@@ -67,9 +67,9 @@
       "name": "Hub down during settle fails safely, retry succeeds with single event",
       "fiberMode": "MOCKED_FIBER",
       "pass": true,
-      "durationMs": 3,
+      "durationMs": 141,
       "detail": {
-        "orderId": "ord_1359747173a76723bbb56348f00d33bb",
+        "orderId": "ord_d23ff89555afcc1fa78351be97ce520d",
         "firstErr": "connect ECONNREFUSED (settle_invoice)",
         "finalStatus": "SETTLED",
         "settleEvents": 1
@@ -80,9 +80,9 @@
       "name": "Wrong code x5 rejected by fnn (-32000 Hash mismatch), hold remains intact",
       "fiberMode": "REAL_LOCAL_FNN",
       "pass": true,
-      "durationMs": 225,
+      "durationMs": 771,
       "detail": {
-        "orderId": "ord_7b041680c45b7d06c9f00ec25e28948e",
+        "orderId": "ord_eb5e2324db52a2d4c103d7d468eb4774",
         "wrongRejectCodes": [
           -32000,
           -32000,
@@ -90,6 +90,7 @@
           -32000,
           -32000
         ],
+        "crossOrderRejected": true,
         "finalStatus": "SETTLED"
       }
     },
@@ -98,9 +99,9 @@
       "name": "Expiry while seller offline transitioned by sweeper to EXPIRED",
       "fiberMode": "MOCKED_FIBER",
       "pass": true,
-      "durationMs": 4,
+      "durationMs": 179,
       "detail": {
-        "orderId": "ord_304efa2cc6b3d1069baa88aa8239dfec",
+        "orderId": "ord_8b34e835f4a0263ff4f0a3ab44865939",
         "finalStatus": "EXPIRED",
         "platformFee": 0
       }
@@ -110,9 +111,9 @@
       "name": "Dispatch then buyer refuses: deposit settles to seller, goods refund with 0% fee",
       "fiberMode": "REAL_LOCAL_FNN",
       "pass": true,
-      "durationMs": 234,
+      "durationMs": 480,
       "detail": {
-        "orderId": "ord_4d2143a1c448f43bf59d39136c792447",
+        "orderId": "ord_e08d6348f6d87ade7d0481e2c1f831ed",
         "asset": "TUSD",
         "depositStatus": "SETTLED",
         "goodsStatus": "CANCELLED",
@@ -124,9 +125,9 @@
       "name": "Transient connectivity loss during handover verification recovers cleanly on retry",
       "fiberMode": "MOCKED_FIBER",
       "pass": true,
-      "durationMs": 3,
+      "durationMs": 145,
       "detail": {
-        "orderId": "ord_b74c02c02d891d9df10b4fd2a17e3c9a",
+        "orderId": "ord_c0f5af5a0373fba37d489db20264dcac",
         "offlineStatus": 503,
         "retryPayable": true,
         "finalStatus": "SETTLED"

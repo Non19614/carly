@@ -1,0 +1,163 @@
+{
+  "generatedAt": "2026-12-18T06:51:57.939Z",
+  "summary": {
+    "total": 13,
+    "blockedOrHandled": 13,
+    "failed": 0
+  },
+  "attempts": [
+    {
+      "id": "ADV-01",
+      "role": "seller",
+      "attack": "Create order with 50% deposit tier or deposit > dispatchCost",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "httpStatus": 400,
+        "code": "DEPOSIT_EXCEEDS_DISPATCH_POLICY"
+      }
+    },
+    {
+      "id": "ADV-02",
+      "role": "outsider",
+      "attack": "Impersonate @burnagadget with tampered signed payload",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "httpStatus": 401,
+        "code": "INVALID_SELLER_SIGNATURE"
+      }
+    },
+    {
+      "id": "ADV-03",
+      "role": "outsider",
+      "attack": "Enumerate global /api/orders",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "httpStatus": 403
+      }
+    },
+    {
+      "id": "ADV-04",
+      "role": "rider",
+      "attack": "Use rider capability token on /dispatch, /cancel, /withdraw",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "statuses": {
+          "dispatch": 403,
+          "cancel": 403,
+          "withdraw": 403
+        }
+      }
+    },
+    {
+      "id": "ADV-05",
+      "role": "outsider",
+      "attack": "Tamper payoutAddress in POST /settle body",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "httpStatus": 400,
+        "code": "TAMPERED_PAYOUT_ADDRESS"
+      }
+    },
+    {
+      "id": "ADV-06",
+      "role": "buyer",
+      "attack": "Send deliveryCode / preimage to POST /invoice",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "httpStatus": 400
+      }
+    },
+    {
+      "id": "ADV-07",
+      "role": "carly-operator",
+      "attack": "Inspect persisted orders.json & events.json for secret/token leaks",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "sellerTokenLeaked": false,
+        "buyerSecretLeakedBeforeSettlement": false,
+        "ordersJsonBytes": 2781,
+        "eventsJsonBytes": 1264
+      }
+    },
+    {
+      "id": "ADV-08",
+      "role": "outsider",
+      "attack": "Flood POST /api/orders past per-IP open-order cap",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "rateLimitedWith429": true
+      }
+    },
+    {
+      "id": "ADV-09",
+      "role": "seller",
+      "attack": "Wash-trade reputation using hosted demo buyer node",
+      "mode": "MOCKED_EVENT_FIXTURE",
+      "blockedOrHandled": true,
+      "outcome": {
+        "settled": 0,
+        "demoOrders": 1
+      }
+    },
+    {
+      "id": "ADV-10",
+      "role": "outsider",
+      "attack": "Stored HTML attempts to read a simulated private-code canary",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "evidence": "fixtures/browser_xss.json",
+        "experimentMode": "REAL_CHROME_STORED_XSS",
+        "recordedAt": "2026-12-18T06:40:41.942Z",
+        "boundary": "This record consolidates the referenced dated experiment; it does not rerun that experiment."
+      }
+    },
+    {
+      "id": "ADV-11",
+      "role": "buyer",
+      "attack": "Replay settlement and race settlement against cancellation",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "evidence": "fixtures/failure_matrix.json",
+        "experimentMode": "REAL_FNN_REPLAY_AND_MOCKED_RACE",
+        "recordedAt": "2026-12-18T06:46:42.905Z",
+        "boundary": "This record consolidates the referenced dated experiment; it does not rerun that experiment."
+      }
+    },
+    {
+      "id": "ADV-12",
+      "role": "rider",
+      "attack": "Retry after lost settlement response and intermittent connectivity",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "evidence": "fixtures/buyer_rider_browser.json",
+        "experimentMode": "REAL_CHROME_AND_FNN",
+        "recordedAt": "2026-12-18T06:38:43.047Z",
+        "boundary": "This record consolidates the referenced dated experiment; it does not rerun that experiment."
+      }
+    },
+    {
+      "id": "ADV-13",
+      "role": "carly-operator",
+      "attack": "Interrupt payout broadcast and restart withdrawal",
+      "mode": "REAL_LOCAL_API",
+      "blockedOrHandled": true,
+      "outcome": {
+        "evidence": "fixtures/payout_crash_real.json",
+        "experimentMode": "REAL_CKB_TESTNET_SIGKILL",
+        "recordedAt": "2026-12-18T01:55:27.999Z",
+        "boundary": "This record consolidates the referenced dated experiment; it does not rerun that experiment."
+      }
+    }
+  ]
+}

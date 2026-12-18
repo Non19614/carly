@@ -10,7 +10,7 @@ flowchart LR
   end
 
   subgraph SellerBrowser["Seller Browser"]
-    SId["P-256 Identity Key (sellerId in IndexedDB)"]
+    SId["P-256 non-extractable signing key + encrypted backup in IndexedDB"]
     S1["Dispatch Secret S1 (32-byte)"]
   end
 
@@ -66,6 +66,14 @@ stateDiagram-v2
 | Boundary | Enforced By | What Cannot Be Broken |
 | :--- | :--- | :--- |
 | **Buyer `S₂` -> Carly Server** | Cryptographic hashlock in `fnn` (`H₂ = sha256(S₂)`) | Neither Carly nor the seller can settle the goods hold without `S₂`. Wrong code fails inside `fnn` (`-32000 Hash mismatch`). |
-| **Seller Deposit Cap** | Shared `computeDeposit()` (`packages/escrow-core/shared.mjs`) | Deposit can never exceed `min(declaredDispatchCost, 20%)`; `35%`/`50%` rejected `400`. |
+| **Seller Deposit Cap** | Shared `computeDeposit()` (`packages/escrow-core/constants.mjs`, re-exported by shared.mjs) | Deposit can never exceed `min(declaredDispatchCost, 20%)`; `35%`/`50%` rejected `400`. |
 | **Rider Capability Token** | `X-Carly-Rider-Token` checked in `server/index.mjs` | Rider can ONLY view slip, check handover eligibility, and settle. Rejected `403` on `/dispatch`, `/cancel`, `/withdraw`. |
 | **Post-Settlement Custody (Testnet)** | Immutable `payoutAddress` set at link creation | Cannot be redirected at settle or withdraw. Without an address, settled funds sit on Carly Hub until withdrawn (**disclosed custodial boundary on testnet**). |
+
+## Durable state and identity recovery
+
+The server commits orders and their hash-chained events in one atomic fsynced state.json snapshot. orders.json and events.json are compatibility projections. Restore state.json with the other data-directory files; do not combine projections from different backups. This JSON persistence assumes one server writer per directory. Payout records separately save the signed transaction and hash before broadcasting; uncertain outcomes reserve the withdrawal until reconciliation.
+
+The browser retains a non-extractable CryptoKey for signing. Recovery uses a passphrase-encrypted backup created during enrollment, when raw private bytes exist transiently. Same-origin malicious JavaScript can still request signatures and read decrypted buyer codes. Non-extractability prevents key export, not arbitrary signing or compromised-origin access. See SELLER_KEY_SECURITY.md.
+
+Expiry is reconciled with fnn. A lingering Received hold beyond the application deadline is explicitly cancelled, producing CANCELLED; node-reported expiry produces EXPIRED. A missing invoice is unresolved and does not prove a refund. Paid wins a cancellation race and remains SETTLED.

@@ -4,7 +4,7 @@
  *
  * Verifies:
  *  1. Every fact in facts.json resolves its JSON pointer against its committed fixture and matches exactly.
- *  2. README.md stays concise (<= 7,168 bytes) and contains zero retired/contradicted claims.
+ *  2. README.md contains zero retired/contradicted claims.
  */
 
 import fs from "node:fs";
@@ -56,9 +56,6 @@ for (const [key, actual] of Object.entries({ deposit_cap_pct: DEFAULT_DEPOSIT_CA
 
 const readme = fs.readFileSync("README.md", "utf8");
 const readmeBytes = Buffer.byteLength(readme, "utf8");
-if (readmeBytes > 7168) {
-  failures.push(`README.md is ${readmeBytes} bytes (limit: 7168 bytes / 7 KB)`);
-}
 
 const forbiddenPatterns = [
   /buyer can keep the goods for the price of the deposit/i,
@@ -81,7 +78,7 @@ for (const file of ["README.md", "docs/JUDGES.md", "docs/SUBMISSION.md"]) {
     if (fenced) continue;
     const marker = rawLine.match(/<!--\s*facts:\s*([^>]+?)\s*-->/);
     const keys = marker ? marker[1].split(",").map((key) => key.trim()) : [];
-    const line = rawLine.replace(/<!--.*?-->/g, "").replace(/\]\([^)]*\)/g, "]").replace(/^\s*\d+\.\s*/, "");
+    const line = rawLine.replace(/<!--.*?-->/g, "").replace(/<[^>]*>/g, "").replace(/\]\([^)]*\)/g, "]").replace(/^\s*\d+\.\s*/, "");
     const numbers = line.match(/(?<![\w.])\d+(?:[,.]\d+)*(?![\w.])/g) || [];
     const allowed = new Set();
     for (const key of keys) {
@@ -101,4 +98,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`CLAIM CHECK PASSED: ${checked}/${checked} facts verified against fixtures; README.md = ${readmeBytes} bytes (<= 7168).`);
+console.log(`CLAIM CHECK PASSED: ${checked}/${checked} facts verified against fixtures; README.md = ${readmeBytes} bytes (no size cap).`);

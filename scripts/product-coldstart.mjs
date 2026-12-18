@@ -39,12 +39,16 @@ try {
       else report.rpcTimings.push({ method: payload.method, count: 1, nullResults: data.result === null ? 1 : 0, totalMs: elapsedMs, errors: data.error ? [data.error.message] : [] });
     } catch {}
   });
-  const result = await fetch(`${base}/api/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sellerHandle: "@coldstart", itemName: "Cold start benchmark", amountCkb: 5, dispatchCost: 0, kind: "benchmark" }) }).then((r) => r.json());
+  const result = await fetch(`${base}/api/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sellerHandle: "@coldstart", itemName: "Cold start benchmark", amountCkb: 5, dispatchCost: 0, kind: "benchmark", derivationVersion: process.env.CARLY_LEGACY_WALLET === "1" ? 1 : 2 }) }).then((r) => r.json());
   if (!result.order?.id) throw new Error(JSON.stringify(result));
   await page.goto(`${base}/${direct ? "?direct-testnet-rpc" : ""}#/pay/${result.order.id}`, { waitUntil: "networkidle" });
   const start = Date.now();
   if (await page.locator("#tab-browser").count()) {
     await page.click("#tab-browser");
+    if (process.env.CARLY_LEGACY_WALLET === "1") {
+      await page.waitForSelector("#btn-setup-wasm");
+      await page.click("#btn-setup-wasm");
+    }
   } else {
     await page.waitForSelector("#btn-setup-wasm", { timeout: 30000 });
     await page.click("#btn-setup-wasm");

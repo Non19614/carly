@@ -1,0 +1,138 @@
+{
+  "recordedAt": "2026-12-18T02:22:19.712Z",
+  "method": "Same Chrome, fresh contexts, mobile 375px, CDP 1.6Mbps/750Kbps/150ms. Local static server sends raw JS. Gzip sizes measured separately. One sample per route, no statistical latency claim.",
+  "samples": [
+    {
+      "label": "before",
+      "route": "/",
+      "lcpMs": 606.0349999964237,
+      "dclMs": 83309.61500000954,
+      "scripts": [
+        "index-DUFjcaeD.js"
+      ],
+      "requestedJsGzipBytes": 7594897,
+      "buildAssets": {
+        "index-DUFjcaeD.js": {
+          "rawBytes": 17349782,
+          "gzipBytes": 7594897
+        }
+      }
+    },
+    {
+      "label": "before",
+      "route": "/pay/ord_1260966828f4c31142694d5f35eba9e8",
+      "lcpMs": 591.6850000023842,
+      "dclMs": 83305.62999999523,
+      "scripts": [
+        "index-DUFjcaeD.js"
+      ],
+      "requestedJsGzipBytes": 7594897,
+      "buildAssets": {
+        "index-DUFjcaeD.js": {
+          "rawBytes": 17349782,
+          "gzipBytes": 7594897
+        }
+      }
+    },
+    {
+      "label": "before",
+      "route": "/verify",
+      "lcpMs": 83789.51999998093,
+      "dclMs": 83278.40499997139,
+      "scripts": [
+        "index-DUFjcaeD.js"
+      ],
+      "requestedJsGzipBytes": 7594897,
+      "buildAssets": {
+        "index-DUFjcaeD.js": {
+          "rawBytes": 17349782,
+          "gzipBytes": 7594897
+        }
+      }
+    },
+    {
+      "label": "after",
+      "route": "/",
+      "lcpMs": 606.7399999797344,
+      "dclMs": 1382.4350000023842,
+      "scripts": [
+        "index-qjS-6U2D.js"
+      ],
+      "requestedJsGzipBytes": 53694,
+      "buildAssets": {
+        "browser-C1k1F65c.js": {
+          "rawBytes": 102872,
+          "gzipBytes": 31412
+        },
+        "dist-BmgMmII1.js": {
+          "rawBytes": 16608284,
+          "gzipBytes": 7367420
+        },
+        "dist-DyHG_As8.js": {
+          "rawBytes": 488114,
+          "gzipBytes": 154859
+        },
+        "index-qjS-6U2D.js": {
+          "rawBytes": 192631,
+          "gzipBytes": 53694
+        }
+      }
+    },
+    {
+      "label": "after",
+      "route": "/pay/ord_ba9669c87cf531780dcfedc46de7921c",
+      "lcpMs": 600.0749999880791,
+      "dclMs": 1383.1099999845028,
+      "scripts": [
+        "index-qjS-6U2D.js"
+      ],
+      "requestedJsGzipBytes": 53694,
+      "buildAssets": {
+        "browser-C1k1F65c.js": {
+          "rawBytes": 102872,
+          "gzipBytes": 31412
+        },
+        "dist-BmgMmII1.js": {
+          "rawBytes": 16608284,
+          "gzipBytes": 7367420
+        },
+        "dist-DyHG_As8.js": {
+          "rawBytes": 488114,
+          "gzipBytes": 154859
+        },
+        "index-qjS-6U2D.js": {
+          "rawBytes": 192631,
+          "gzipBytes": 53694
+        }
+      }
+    },
+    {
+      "label": "after",
+      "route": "/verify",
+      "lcpMs": 1939.969999998808,
+      "dclMs": 1386.6949999928474,
+      "scripts": [
+        "index-qjS-6U2D.js"
+      ],
+      "requestedJsGzipBytes": 53694,
+      "buildAssets": {
+        "browser-C1k1F65c.js": {
+          "rawBytes": 102872,
+          "gzipBytes": 31412
+        },
+        "dist-BmgMmII1.js": {
+          "rawBytes": 16608284,
+          "gzipBytes": 7367420
+        },
+        "dist-DyHG_As8.js": {
+          "rawBytes": 488114,
+          "gzipBytes": 154859
+        },
+        "index-qjS-6U2D.js": {
+          "rawBytes": 192631,
+          "gzipBytes": 53694
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+1
+00:00:00,100 --> 00:00:03,200
+You order sneakers from Instagram, pay upfront,
+
+2
+00:00:03,280 --> 00:00:05,620
+and receive something completely different.
+
+3
+00:00:05,750 --> 00:00:07,750
+The seller already has your money.
+
+4
+00:00:07,900 --> 00:00:09,930
+But sellers face a problem too:
+
+5
+00:00:10,000 --> 00:00:12,900
+failed deliveries and wasted dispatch costs.
+
+6
+00:00:13,100 --> 00:00:14,300
+Meet Carly.
+
+7
+00:00:14,320 --> 00:00:17,650
+A delivery-gated payment link powered by Fiber Network.
+
+8
+00:00:17,800 --> 00:00:20,200
+Your money waits until your parcel arrives.
+
+9
+00:00:20,500 --> 00:00:23,600
+The seller enters the product price and dispatch cost,
+
+10
+00:00:23,700 --> 00:00:27,300
+then shares a Carly payment link through WhatsApp or Instagram.
+
+11
+00:00:27,400 --> 00:00:29,060
+No new marketplace.
+
+12
+00:00:29,100 --> 00:00:31,350
+Just a safer way to complete the sale.
+
+13
+00:00:32,000 --> 00:00:34,480
+The buyer locks payment using a Fiber wallet
+
+14
+00:00:34,480 --> 00:00:36,500
+running directly in their browser.
+
+15
+00:00:37,320 --> 00:00:39,050
+The seller sees committed funds,
+
+16
+00:00:39,050 --> 00:00:41,500
+but cannot collect the goods payment yet.
+
+17
+00:00:42,650 --> 00:00:45,220
+Only the buyer controls the release code.
+
+18
+00:00:46,000 --> 00:00:48,500
+At delivery, the buyer inspects the parcel
+
+19
+00:00:48,500 --> 00:00:51,480
+and shares their release code only if satisfied.
+
+20
+00:00:51,800 --> 00:00:53,560
+Carly verifies the code
+
+21
+00:00:53,560 --> 00:00:56,100
+and confirms settlement directly on Fiber.
+
+22
+00:00:57,460 --> 00:01:00,980
+Only then is the rider authorized to hand over the parcel.
+
+23
+00:01:02,500 --> 00:01:04,120
+The seller gets paid.
+
+24
+00:01:05,500 --> 00:01:07,880
+Wrong release code? Rejected.
+
+25
+00:01:07,960 --> 00:01:10,660
+Expired payment? Handover blocked.
+
+26
+00:01:10,800 --> 00:01:12,450
+If the buyer rejects the parcel,
+
+27
+00:01:12,450 --> 00:01:14,520
+the goods payment can be refunded.
+
+28
+00:01:14,610 --> 00:01:17,440
+The dispatch deposit follows the agreed terms,
+
+29
+00:01:17,490 --> 00:01:20,380
+and Carly charges no goods settlement fee.
+
+30
+00:01:21,000 --> 00:01:23,520
+Fiber hold invoices enforce these payment conditions
+
+31
+00:01:23,520 --> 00:01:25,200
+at the network level.
+
+32
+00:01:25,430 --> 00:01:28,060
+Carly combines browser-based Fiber nodes,
+
+33
+00:01:28,110 --> 00:01:31,290
+stablecoin payments, external wallet withdrawals
+
+34
+00:01:31,290 --> 00:01:34,380
+and tamper-evident records anchored to CKB.
+
+35
+00:01:34,500 --> 00:01:37,380
+The protection is built into the payment itself.
+
+36
+00:01:38,000 --> 00:01:40,580
+We're starting with Lagos social-commerce vendors
+
+37
+00:01:40,580 --> 00:01:42,450
+who already accept crypto.
+
+38
+00:01:42,550 --> 00:01:44,770
+Carly earns just zero point five percent
+
+39
+00:01:44,770 --> 00:01:46,820
+on successful goods payments.
+
+40
+00:01:46,980 --> 00:01:49,980
+Next, we'll validate the product with local merchants
+
+41
+00:01:49,980 --> 00:01:52,340
+and prepare for commercial settlement.
+
+42
+00:01:52,420 --> 00:01:53,460
+Carly.
+
+43
+00:01:53,500 --> 00:01:56,350
+Your money waits until your parcel arrives.
+

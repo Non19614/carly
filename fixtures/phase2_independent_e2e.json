@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T09:04:08.076Z",
+  "startedAt": "2026-12-18T02:32:21.410Z",
   "network": "ckb-testnet",
   "fiberVersion": "0.10.1",
   "architectureDisclosure": "Buyer uses genuine independently controlled @nervosnetwork/fiber-js@0.10.1 WASM node in isolated Chromium context for Scenarios A–E (no hosted demo buyer). Seller settled balances are hosted on Carly Hub until withdrawn on CKB Testnet L1 from prefunded float [DISCLOSED]. Scenario F uses independent local fnn v0.10.1 buyer node for test TUSD xUDT (browser WASM currently opens native CKB channels only).",
@@ -7,59 +7,59 @@
   "scenarios": {
     "A_successful_delivery": {
       "pass": true,
-      "orderId": "ord_0ab9a7106eca5ddda0502fc9eaa927ce",
+      "orderId": "ord_943145dd860e414fee48d640b431acad",
       "asset": "CKB",
       "buyerWalletMode": "INDEPENDENT_BROWSER_WASM",
       "usedMockOrFallback": false,
       "goodsAmount": 90,
       "dispatchDeposit": 10,
-      "paymentHashGoods": "0xf31aa2b8812f8793b22a43fbfa4df0da066416667d37f80896b2ed8544864adf",
-      "paymentHashDeposit": "0xae938ff44abff395632b7f89037cef76a7a5ee6b30d63298198601620dd1bc0a",
+      "paymentHashGoods": "0xeb6ddf95af7b6a1f1976fae453fa600ffbb0d83c17f3f7deb1864e41855e271c",
+      "paymentHashDeposit": "0xee5031213ee0a4a3672c204cee89e0efb7502e9f49597c8a79d9b9e232eb28e1",
       "fiberInvoiceStateGoods": "Paid",
       "fiberInvoiceStateDeposit": "Paid",
       "platformFeeCkb": 0.45,
       "netWithdrawalCkb": 99.548,
-      "withdrawalTxHash": "0x11c7521d887acf4c6c866c46be13216f12a017c388a45b846af7c606f166e93d",
+      "withdrawalTxHash": "0x319f62f12ca35cc35ede0f10ed787b86c75e6fe413bdd40418d205486706d3c9",
       "withdrawalTxStatus": "committed",
       "verifyChainMatch": true,
-      "elapsedMs": 115525
+      "elapsedMs": 144980
     },
     "B_rejected_delivery": {
       "pass": true,
-      "orderId": "ord_26d7aa3c24aa87572a8bda82f80ceec4",
+      "orderId": "ord_da8310d6ad0c51444695c21a56d0a269",
       "asset": "CKB",
       "buyerWalletMode": "INDEPENDENT_BROWSER_WASM",
       "usedMockOrFallback": false,
       "goodsAmount": 45,
       "dispatchDeposit": 5,
-      "paymentHashGoods": "0xf4d0b3e0a8573ec848f95c80a9d55e438d9341c8ad9af063ff97c3fdaebb225f",
-      "paymentHashDeposit": "0x6033b3ab34266379ba7cccc27a0639c7236d08a8adb5b955cd273f232b9953ed",
+      "paymentHashGoods": "0x75e67df4b232e7e7e159a3b4474b600f3261de3ab6d11c65d31995975020fffa",
+      "paymentHashDeposit": "0xd5e0a55a9c329e789c8a36105bf73dac3339ce9b8df2a6dedafc824ed6da5f8d",
       "fiberInvoiceStateGoods": "Cancelled",
       "fiberInvoiceStateDeposit": "Paid",
       "platformFeeCkb": 0,
       "outcome": "Goods hold refunded to buyer; dispatch deposit retained by seller per disclosed policy; 0% goods fee.",
-      "elapsedMs": 646
+      "elapsedMs": 3686
     },
     "C_seller_never_dispatches": {
       "pass": true,
-      "orderId": "ord_0382ae1fdc68fcf80b37f6e9fa714bf4",
+      "orderId": "ord_94e04eeb0a0abc558e9717c9a08a8f92",
       "asset": "CKB",
       "buyerWalletMode": "INDEPENDENT_BROWSER_WASM",
       "usedMockOrFallback": false,
       "goodsAmount": 36,
       "dispatchDeposit": 4,
-      "paymentHashGoods": "0xd6984aaaf7fcaea2db18db5557fadb526566b632d0d5638db1c2d79c64eea91d",
-      "paymentHashDeposit": "0xc0692ea10dbd9d303fd18ef6d44746eb1a941f778d7e4a3dcc9bd00b7e30f949",
+      "paymentHashGoods": "0x16cb1772d02f4ef1c2ebad451c769789737619e7cf563b8a7026da0cc2ee519b",
+      "paymentHashDeposit": "0xc4824fedd576c13ec3a7097b567af139be86c3f6e693593ba2d29fd28a087c44",
       "fiberInvoiceStateGoods": "Cancelled",
       "fiberInvoiceStateDeposit": "Cancelled",
       "platformFeeCkb": 0,
       "outcome": "Both dispatch deposit (4 CKB) and goods hold (36 CKB) cancelled & refunded to buyer; 0% fee.",
-      "elapsedMs": 467
+      "elapsedMs": 3573
     },
     "D_incorrect_expired_duplicate_release": {
       "pass": true,
-      "orderId": "ord_806bedd7ded48355aef383dacc139d0a",
-      "expiredOrderId": "ord_ef460108cc129e4a7ef9d7709d7af9b6",
+      "orderId": "ord_e76ab4b697e904224c147d278bfacad5",
+      "expiredOrderId": "ord_0573b689dabb59f8f447c06343f7b8d2",
       "asset": "CKB",
       "buyerWalletMode": "INDEPENDENT_BROWSER_WASM",
       "usedMockOrFallback": false,
@@ -82,11 +82,11 @@
         "error": "Invoice is already paid"
       },
       "heldTlcExpiryNote": "Held 1-hop TLC auto-expiry (160m protocol floor) is separately verified 30/30 in fixtures/pillar3/one_hop_capped_expire_30.json.",
-      "elapsedMs": 3726
+      "elapsedMs": 6768
     },
     "E_hub_interruption": {
       "pass": true,
-      "orderId": "ord_bc8d325d04172304e8143fc9690e7161",
+      "orderId": "ord_06dbadf10a487148a29d53932c5d69ed",
       "asset": "CKB",
       "buyerWalletMode": "INDEPENDENT_BROWSER_WASM",
       "usedMockOrFallback": false,
@@ -100,7 +100,7 @@
         "settledStatus": "SETTLED",
         "platformFeeCkb": 0.125
       },
-      "elapsedMs": 498
+      "elapsedMs": 6651
     },
     "F_stablecoin_tusd_lifecycle": {
       "pass": true,
@@ -108,73 +108,75 @@
       "buyerWalletMode": "INDEPENDENT_LOCAL_FNN_NODE_DISCLOSED",
       "usedMockOrFallback": false,
       "disclosure": "Uses real local fnn v0.10.1 buyer node (127.0.0.1:8227) with real test TUSD xUDT channel; browser WASM currently opens native CKB channels only.",
-      "startingBuyerTusdBalance": 499837,
-      "endingBuyerTusdBalance": 499787,
+      "startingBuyerTusdBalance": 499671,
+      "endingBuyerTusdBalance": 499621,
       "settledOrder": {
-        "orderId": "ord_3c64e5dcf79fca7678e3d2b22961b427",
+        "orderId": "ord_e69664e1fe9b294a7d659cafd94837e5",
         "goodsAmountTusd": 45,
         "dispatchDepositTusd": 5,
-        "paymentHashGoods": "0x5126144a5e789bf7b95afd8dcf2c8a3575de0546e736f9639da7f0504e8aa36f",
-        "paymentHashDeposit": "0x2492e6947e7779cdd7024ac3c7e778622e8121e4f39348cdea8af3dc8c631e94",
+        "paymentHashGoods": "0xdfad7242b500e989f36633914ba8cfbda77891d394073145f119f261613e6671",
+        "paymentHashDeposit": "0xe917dd4d4db2ce9c9365f9da373dadc6fd2cd1583f1898831c8f66f53e2e8668",
         "fiberInvoiceStateGoods": "Paid",
         "fiberInvoiceStateDeposit": "Paid",
         "platformFeeTusd": 0.225,
         "netWithdrawalTusd": 49.775,
-        "withdrawalTxHash": "0x676748a5af6fce6d6f4391f3b2e3fd751b5430e857f162538b18bde04d0d8d44",
+        "withdrawalTxHash": "0x903dc1f984e5876c2920b60e5c14eecec808cccfad6d1c90d0290f084b1feb37",
         "withdrawalTxStatus": "committed"
       },
       "refundedOrder": {
-        "orderId": "ord_e1d223ac1dd98dce9d313c8e69e96d42",
+        "orderId": "ord_0fac53e82e38a641dfb19c3eeb71b403",
         "goodsAmountTusd": 27,
         "dispatchDepositTusd": 3,
-        "paymentHashGoods": "0xef2bffb01f98686772e91b72119c6561d6078d1a0d52c47eab0056f9dc7d7304",
-        "paymentHashDeposit": "0x618475bf3a00208425729d3f14d38b07c7d532fdc60246f4c8f2e6edc875e689",
+        "paymentHashGoods": "0xea2e51f0ea739278a09c5bd7563d304317ed0b0d2c2fea9204570f0e1cad417c",
+        "paymentHashDeposit": "0xb7198523d51c092aa9a2c442904d93d2a0a157ca563a0569be8fbf924c339d6f",
         "fiberInvoiceStateGoods": "Cancelled",
         "fiberInvoiceStateDeposit": "Cancelled",
         "platformFeeTusd": 0
       },
-      "elapsedMs": 21143
+      "elapsedMs": 40311
     }
   },
   "finalReconciliation": {
     "ok": true,
     "healthy": true,
-    "generatedAt": "2026-12-17T09:06:32.661Z",
+    "generatedAt": "2026-12-18T02:35:49.963Z",
     "custodyDisclosure": "Buyer locked holds are non-custodial on Fiber and excluded from withdrawable seller liabilities. Settled seller balances are hosted on Carly Hub until withdrawn from a prefunded CKB Testnet L1 float [DISCLOSED].",
     "assets": {
       "CKB": {
         "counts": {
-          "totalOrders": 9,
+          "totalOrders": 6,
           "lockedOrders": 0,
-          "settledOrders": 4,
-          "cancelledOrders": 4,
+          "settledOrders": 3,
+          "cancelledOrders": 2,
           "expiredOrders": 1,
           "pendingWithdrawals": 0,
-          "completedWithdrawals": 2
+          "completedWithdrawals": 1,
+          "autoForwardedWithdrawals": 0,
+          "autoForwardFallbackOrders": 0
         },
         "baseUnits": {
           "lockedGoodsHold": "0",
           "lockedDeposits": "0",
-          "settledDeposits": "3000000000",
-          "settledGoodsGross": "23500000000",
-          "platformFeesEarned": "117500000",
-          "sellerEntitlementNet": "26382500000",
+          "settledDeposits": "1500000000",
+          "settledGoodsGross": "14500000000",
+          "platformFeesEarned": "72500000",
+          "sellerEntitlementNet": "15927500000",
           "withdrawalsPending": "0",
-          "withdrawalsCompleted": "19910000000",
-          "availableSellerLiability": "6472500000",
-          "refundedAndExpired": "18000000000"
+          "withdrawalsCompleted": "9955000000",
+          "availableSellerLiability": "5972500000",
+          "refundedAndExpired": "9500000000"
         },
         "display": {
           "lockedGoodsHold": 0,
           "lockedDeposits": 0,
-          "settledDeposits": 30,
-          "settledGoodsGross": 235,
-          "platformFeesEarned": 1.175,
-          "sellerEntitlementNet": 263.825,
+          "settledDeposits": 15,
+          "settledGoodsGross": 145,
+          "platformFeesEarned": 0.725,
+          "sellerEntitlementNet": 159.275,
           "withdrawalsPending": 0,
-          "withdrawalsCompleted": 199.1,
-          "availableSellerLiability": 64.725,
-          "refundedAndExpired": 180
+          "withdrawalsCompleted": 99.55,
+          "availableSellerLiability": 59.725,
+          "refundedAndExpired": 95
         }
       },
       "TUSD": {
@@ -185,7 +187,9 @@
           "cancelledOrders": 1,
           "expiredOrders": 0,
           "pendingWithdrawals": 0,
-          "completedWithdrawals": 1
+          "completedWithdrawals": 1,
+          "autoForwardedWithdrawals": 0,
+          "autoForwardFallbackOrders": 0
         },
         "baseUnits": {
           "lockedGoodsHold": "0",
@@ -217,38 +221,38 @@
       "hubFiberChannels": {
         "note": "Fiber channel liquidity on Carly Hub. NOT counted as immediately withdrawable L1 payout float.",
         "CKB": {
-          "readyChannels": 14,
-          "localShannons": "1021099999999",
-          "localCkb": 10211,
-          "remoteShannons": "488900000001",
-          "remoteCkb": 4889,
-          "pendingTlcCount": 30
+          "readyChannels": 20,
+          "localShannons": "1011599999999",
+          "localCkb": 10116,
+          "remoteShannons": "738400000001",
+          "remoteCkb": 7384,
+          "pendingTlcCount": 29
         },
         "TUSD": {
           "readyChannels": 1,
-          "localBaseUnits": "213000000",
-          "localTusd": 213,
-          "remoteBaseUnits": "499787000000",
-          "remoteTusd": 499787,
+          "localBaseUnits": "379000000",
+          "localTusd": 379,
+          "remoteBaseUnits": "499621000000",
+          "remoteTusd": 499621,
           "pendingTlcCount": 2
         }
       },
       "l1PayoutFloat": {
         "note": "Prefunded throwaway CKB Testnet L1 withdrawal float [DISCLOSED].",
         "CKB": {
-          "reserveShannons": "161690990172",
-          "reserveCkb": 1616.909902,
+          "reserveShannons": "39722977428",
+          "reserveCkb": 397.229774,
           "coversAvailableLiability": true
         },
         "TUSD": {
-          "reserveBaseUnits": "4850450000",
-          "reserveTusd": 4850.45,
+          "reserveBaseUnits": "4701125000",
+          "reserveTusd": 4701.125,
           "coversAvailableLiability": true
         }
       }
     },
     "anomalies": []
   },
-  "finishedAt": "2026-12-17T09:06:32.662Z",
+  "finishedAt": "2026-12-18T02:35:49.967Z",
   "allPassed": true
 }

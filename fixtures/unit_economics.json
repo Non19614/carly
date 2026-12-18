@@ -1,0 +1,70 @@
+{
+  "mode": "ASSUMPTION_MODEL",
+  "inputs": {
+    "ordersPerMonth": 40,
+    "aovNgn": 50000,
+    "dispatchNgn": 4000,
+    "failureRate": 0.2,
+    "feePct": 0.5,
+    "offrampPct": 1,
+    "ngnPerUsd": 1500,
+    "annualCostOfCapital": 0.12,
+    "holdHours": 12
+  },
+  "base": {
+    "settled": 32,
+    "failed": 8,
+    "deposit": 4000,
+    "goods": 46000,
+    "recoveredDispatch": 32000,
+    "lossWithoutCarly": 32000,
+    "carlyFee": 7360,
+    "offrampCost": 16000,
+    "netSavingBeforeOfframp": 24640,
+    "netSavingAfterOfframp": 8640,
+    "breakEvenBeforeOfframp": 0.054373522458628844,
+    "breakEvenAfterOfframp": 0.1543340380549683
+  },
+  "merchantsScenarios": [
+    {
+      "merchants": 20,
+      "settledGmvUsd": 21333,
+      "grossRevUsd": 98.13,
+      "concurrentOpenOrders": 13.3,
+      "requiredHubChannels": 1,
+      "lockedLiquidityUsd": 667,
+      "monthlyCapitalCostUsd": 6.67,
+      "estInfraUsd": 25
+    },
+    {
+      "merchants": 100,
+      "settledGmvUsd": 106667,
+      "grossRevUsd": 490.67,
+      "concurrentOpenOrders": 66.7,
+      "requiredHubChannels": 2,
+      "lockedLiquidityUsd": 3333,
+      "monthlyCapitalCostUsd": 33.33,
+      "estInfraUsd": 25
+    },
+    {
+      "merchants": 500,
+      "settledGmvUsd": 533333,
+      "grossRevUsd": 2453.33,
+      "concurrentOpenOrders": 333.3,
+      "requiredHubChannels": 8,
+      "lockedLiquidityUsd": 16667,
+      "monthlyCapitalCostUsd": 166.67,
+      "estInfraUsd": 80
+    },
+    {
+      "merchants": 1000,
+      "settledGmvUsd": 1066667,
+      "grossRevUsd": 4906.67,
+      "concurrentOpenOrders": 666.7,
+      "requiredHubChannels": 15,
+      "lockedLiquidityUsd": 33333,
+      "monthlyCapitalCostUsd": 333.33,
+      "estInfraUsd": 180
+    }
+  ]
+}

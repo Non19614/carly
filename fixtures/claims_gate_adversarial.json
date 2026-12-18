@@ -1,0 +1,7 @@
+{
+  "recordedAt": "2026-12-18T02:17:41.342Z",
+  "baselineExit": 0,
+  "unbackedNumberExit": 1,
+  "unbackedNumberOutput": "CLAIM CHECK FAILED:\n - README.md:78: numeric claim 123456 needs a matching fixture-backed fact marker\n",
+  "pass": true
+}

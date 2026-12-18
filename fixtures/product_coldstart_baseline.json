@@ -1,0 +1,285 @@
+{
+  "recordedAt": "2026-12-18T06:50:07.217Z",
+  "base": "http://127.0.0.1:4194",
+  "mode": "REAL_PRODUCT_BROWSER_WASM_TESTNET",
+  "stages": [
+    {
+      "stage": "wasm-boot-start",
+      "at": "2026-12-18T06:50:11.742Z",
+      "elapsedMs": 4041.219999998808
+    },
+    {
+      "stage": "key-generation-start",
+      "at": "2026-12-18T06:50:11.782Z",
+      "elapsedMs": 4080.8199999928474
+    },
+    {
+      "stage": "keys-ready",
+      "at": "2026-12-18T06:50:11.782Z",
+      "elapsedMs": 4080.875
+    },
+    {
+      "stage": "wasm-ready",
+      "at": "2026-12-18T06:50:13.891Z",
+      "elapsedMs": 6189.890000015497
+    },
+    {
+      "stage": "faucet-start",
+      "at": "2026-12-18T06:50:13.899Z",
+      "elapsedMs": 6197.370000004768
+    },
+    {
+      "stage": "funds-detected",
+      "at": "2026-12-18T06:50:35.359Z",
+      "elapsedMs": 27658.05000001192
+    },
+    {
+      "stage": "channel-request-start",
+      "at": "2026-12-18T06:50:35.361Z",
+      "elapsedMs": 27659.25499999523
+    }
+  ],
+  "rpcTimings": [
+    {
+      "method": "get_cells",
+      "count": 4,
+      "nullResults": 0,
+      "totalMs": 1952.802,
+      "errors": []
+    },
+    {
+      "method": "get_cells_capacity",
+      "count": 16,
+      "nullResults": 0,
+      "totalMs": 6692.789000000001,
+      "errors": []
+    },
+    {
+      "method": "get_transaction",
+      "count": 1196,
+      "nullResults": 0,
+      "totalMs": 567836.3640000005,
+      "errors": []
+    },
+    {
+      "method": "get_header",
+      "count": 1196,
+      "nullResults": 0,
+      "totalMs": 525933.1099999999,
+      "errors": []
+    },
+    {
+      "method": "get_block_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 1799.324,
+      "errors": []
+    },
+    {
+      "method": "get_tip_block_number",
+      "count": 3,
+      "nullResults": 0,
+      "totalMs": 1208.08,
+      "errors": []
+    },
+    {
+      "method": "get_consensus",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 409.779,
+      "errors": []
+    },
+    {
+      "method": "get_tip_header",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 406.617,
+      "errors": []
+    },
+    {
+      "method": "get_epoch_by_number",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 405.958,
+      "errors": []
+    },
+    {
+      "method": "get_indexer_tip",
+      "count": 1,
+      "nullResults": 0,
+      "totalMs": 399.141,
+      "errors": []
+    },
+    {
+      "method": "get_live_cell",
+      "count": 2,
+      "nullResults": 0,
+      "totalMs": 802.8140000000001,
+      "errors": []
+    }
+  ],
+  "browserWarnings": [
+    "Passkey optional notice: SecurityError: This is an invalid domain.",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:708%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]ef) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c crates/fiber-lib/src/fiber/channel.rs:5491%c Trying to open a channel to Pubkey([REDACTED_HASH_OR_SECRET]a2) color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit",
+    "%cINFO%c /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ractor-0.15.13/src/actor.rs:791%c Actor; id=\"0.7\" name=\"Channel-0 Pubkey([REDACTED_HASH_OR_SECRET]ef) <-> Pubkey([REDACTED_HASH_OR_SECRET]a2)\" color: white; padding: 0 3px; background: green; font-weight: bold; color: inherit background: inherit; color: inherit"
+  ],
+  "rpcSamples": [
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0xf7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f494401f7e458887495cf70dd30d1543cad47dc1dfe9d874177bf19291e4db478d5751b00000000015c0dbf0000000100000000"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x3cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f4944013cb7c0304fe53f75bb5727e2484d0beae4bd99d979813c6fc97c3cca569f10f6000000000125bae10000000200000001"
+      }
+    },
+    {
+      "method": "get_cells",
+      "params": [
+        {
+          "filter": null,
+          "group_by_transaction": false,
+          "script": {
+            "args": "0x97d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f",
+            "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+            "hash_type": "type"
+          },
+          "script_search_mode": "exact",
+          "script_type": "type",
+          "with_data": false
+        },
+        "desc",
+        "0x1",
+        null
+      ],
+      "result": {
+        "objects": 1,
+        "lastCursor": "0x6000000000000000000000000000000000000000000000000000545950455f49440197d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f0000000000df2a600000000200000000"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0xc5eda0849e43ec6edc6ecafc897a994195b26cede8aaa24be5e8ec9f1bbbcfbe",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0x260c5d415f04e46915cbc6bde96812163844d4cdf4e460604db29236d4ee3b40",
+          "block_number": "0x16323bd",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x5"
+        },
+        "cycles": "0x326917",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0x5c68bbdcc7519b4a57a1f6960fa34007e5633a4163badfb1193266cf2b17a816",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0x3aaa3b50344a2423b709e2db4dac6c6c3684fd0b564897d081ffa03956b1dbe1",
+          "block_number": "0x16323d0",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0xa"
+        },
+        "cycles": "0x321792",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_transaction",
+      "params": [
+        "0xef74734e4ffa0cea36bbe604aea42c2b1e4019adcc77aa119773c3d4264d1ee1",
+        "0x0",
+        true
+      ],
+      "result": {
+        "status": {
+          "block_hash": "0x698ba70d64de6d52ee241bac5ff9c2c1624db4aa4a3bbcfff2c12744aecc9434",
+          "block_number": "0x1632659",
+          "reason": null,
+          "status": "committed",
+          "tx_index": "0x5"
+        },
+        "cycles": "0x31cbd4",
+        "transactionType": "string"
+      }
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x260c5d415f04e46915cbc6bde96812163844d4cdf4e460604db29236d4ee3b40",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x3aaa3b50344a2423b709e2db4dac6c6c3684fd0b564897d081ffa03956b1dbe1",
+        "0x0"
+      ],
+      "result": {}
+    },
+    {
+      "method": "get_header",
+      "params": [
+        "0x698ba70d64de6d52ee241bac5ff9c2c1624db4aa4a3bbcfff2c12744aecc9434",
+        "0x0"
+      ],
+      "result": {}
+    }
+  ],
+  "directTestnetRpc": false,
+  "elapsedMs": 265258,
+  "error": "Product wallet setup failed"
+}

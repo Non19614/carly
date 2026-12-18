@@ -1,0 +1,90 @@
+{
+  "recordedAt": "2026-12-18T07:29:42.618Z",
+  "health": {
+    "ok": true,
+    "hubOnline": true,
+    "startedAt": "2026-12-18T07:28:10.378Z",
+    "network": "ckb-testnet"
+  },
+  "stats": {
+    "ok": true,
+    "network": "ckb-testnet",
+    "fiberVersion": "0.10.1",
+    "totalOrders": 30,
+    "locked": 0,
+    "staleLockedCount": 0,
+    "settled": 10,
+    "cancelled": 11,
+    "expired": 1,
+    "depositSettled": 11,
+    "depositCancelled": 7,
+    "medianLockMs": 315,
+    "medianDepositSettleMs": 182,
+    "medianSettleMs": 164,
+    "medianCancelMs": 65,
+    "openOrders": 9,
+    "totalEvents": 291,
+    "productOrders": {
+      "totalOrders": 30,
+      "locked": 0,
+      "staleLockedCount": 0,
+      "settled": 10,
+      "cancelled": 11,
+      "expired": 1,
+      "depositSettled": 11,
+      "depositCancelled": 7,
+      "medianLockMs": 315,
+      "medianDepositSettleMs": 182,
+      "medianSettleMs": 164,
+      "medianCancelMs": 65
+    },
+    "benchmarkOrders": {
+      "totalOrders": 24,
+      "locked": 0,
+      "staleLockedCount": 0,
+      "settled": 13,
+      "cancelled": 7,
+      "expired": 3,
+      "depositSettled": 3,
+      "depositCancelled": 4,
+      "medianLockMs": 178,
+      "medianDepositSettleMs": 174,
+      "medianSettleMs": 156,
+      "medianCancelMs": 37
+    },
+    "outsideTesters": {
+      "privacyNote": "Anonymous consented outside-tester metrics only. Zero identity, zero IP storage, never mixed with harness benchmarks.",
+      "started": 0,
+      "completed": 0,
+      "failed": 0,
+      "completionRatePct": null,
+      "medianTimeMs": null,
+      "failuresByStep": {},
+      "byPath": {},
+      "byBrowserClass": {},
+      "recentFeedback": []
+    },
+    "latestAnchor": {
+      "txHash": "0xfe079b900a407643c2c96f86af2301c84d5fea608783c65eefa34ddf2ad07305",
+      "network": "ckb-testnet",
+      "anchoredSeq": 263,
+      "anchoredHeadHash": "0xdfa96dfdf5701b037ae7ed91c15894d46f17ed761907a3e680272d5b6d8e7d45",
+      "payload": "CARLY-ANCHOR-V1|263|0xdfa96dfdf5701b037ae7ed91c15894d46f17ed761907a3e680272d5b6d8e7d45",
+      "anchoredAt": "2026-12-17T21:38:10.125Z",
+      "explorerUrl": "https://pudge.explorer.nervos.org/transaction/0xfe079b900a407643c2c96f86af2301c84d5fea608783c65eefa34ddf2ad07305"
+    },
+    "hubVolumeUsage": {
+      "mountPath": "/data",
+      "usedMB": 166.74,
+      "totalMB": 433.25,
+      "availMB": 256.79,
+      "usedPct": 38.49,
+      "checkedAt": "2026-12-18T07:29:42.683Z"
+    },
+    "hubVolumeAlert": {
+      "thresholdPct": 70,
+      "triggered": false,
+      "usedPct": 38.49
+    }
+  }
+}

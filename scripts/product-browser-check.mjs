@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 
 const base = process.env.CARLY_WEB_URL || "http://127.0.0.1:4187";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const report = { recordedAt: new Date().toISOString(), base, mode: "REAL_BROWSER_LOCAL_PRODUCT", routes: [], sellerKey: {} };
+const report = { recordedAt: new Date().toISOString(), base, mode: "REAL_BROWSER_PRODUCT", routes: [], sellerKey: {} };
 try {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const page = await context.newPage();
@@ -79,6 +79,6 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  fs.writeFileSync("fixtures/product_browser.json", JSON.stringify(report, null, 2) + "\n");
+  fs.writeFileSync(process.env.CARLY_BROWSER_OUT || "fixtures/product_browser.json", JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify({ pass: report.pass, error: report.error, routes: report.routes.length, sellerKey: report.sellerKey }));
 }

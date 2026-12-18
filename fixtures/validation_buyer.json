@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T02:37:09.284Z",
+  "mode": "REAL_CKB_TESTNET_ISOLATED_VALIDATION_BUYER",
+  "rpc": "http://127.0.0.1:19137",
+  "address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0ymhfygfjcwuq4c7v3uzrdjkwz6p4qfecqqdy3l",
+  "version": "0.10.1",
+  "pubkey": "027cd2ceb7e35c285bfdc03fa461b16a8d149e24ccdca5c7b70aabb09df08a953c",
+  "ready": true,
+  "channelId": "0xaa3d671c43e68727b130ff8bd5065a7e1c29dc11215d38a4c45b7d6f7b767c50"
+}

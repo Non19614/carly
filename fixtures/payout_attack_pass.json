@@ -1,6 +1,6 @@
 {
   "baseUrl": "https://carly-five.vercel.app",
-  "date": "2026-12-16T22:05:56.089Z",
+  "date": "2026-12-17T15:35:56.405Z",
   "passed": 10,
   "total": 10,
   "results": [
@@ -53,7 +53,7 @@
       "pass": true,
       "detail": {
         "status": 400,
-        "error": "Settled total (20 CKB minus ~0.002 CKB fee) is below CKB's measured minimum output capacity of 61 CKB for this address (61 bytes). Create an order of at least 62 CKB to withdraw."
+        "error": "Settled net total (19.900 CKB minus ~0.002 CKB fee) is below CKB's measured minimum output capacity of 61 CKB for this address (61 bytes). Create an order of at least 63 CKB to withdraw."
       }
     },
     {
@@ -63,9 +63,9 @@
       "detail": {
         "http200Count": 20,
         "uniqueTxHashes": [
-          "0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235"
+          "0xacb40fd92478ab2fe037ca08834f9f88a393b59db1607ce9c047d5c39314a9b5"
         ],
-        "explorerUrl": "https://pudge.explorer.nervos.org/transaction/0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235"
+        "explorerUrl": "https://pudge.explorer.nervos.org/transaction/0xacb40fd92478ab2fe037ca08834f9f88a393b59db1607ce9c047d5c39314a9b5"
       }
     },
     {
@@ -74,7 +74,7 @@
       "pass": true,
       "detail": {
         "idempotent": true,
-        "txHash": "0x6ce0fc5f4a813e37b6b4a37a8194b9a2b205d166fa14ef577b49a4ddf4371235"
+        "txHash": "0xacb40fd92478ab2fe037ca08834f9f88a393b59db1607ce9c047d5c39314a9b5"
       }
     },
     {
@@ -85,7 +85,7 @@
         "hasSaltedHash": true,
         "rawAddressLeaked": false,
         "onChainMatch": true,
-        "amountShannons": "9999800000"
+        "amountShannons": "9954800000"
       }
     },
     {

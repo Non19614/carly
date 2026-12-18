@@ -90,6 +90,351 @@
       "value": 4,
       "fixture": "fixtures/failure_matrix.json",
       "pointer": "/summary/mockedFaultCases"
+    },
+    "v011_funded_pass": {
+      "value": true,
+      "fixture": "fixtures/spike_v011_funded.json",
+      "pointer": "/pass"
+    },
+    "model_orders": {
+      "value": 40,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/inputs/ordersPerMonth"
+    },
+    "model_aov": {
+      "value": 50000,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/inputs/aovNgn"
+    },
+    "model_dispatch": {
+      "value": 4000,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/inputs/dispatchNgn"
+    },
+    "model_failed": {
+      "value": 8,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/failed"
+    },
+    "model_settled": {
+      "value": 32,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/settled"
+    },
+    "model_loss": {
+      "value": 32000,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/lossWithoutCarly"
+    },
+    "model_fee": {
+      "value": 7360,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/carlyFee"
+    },
+    "model_saving": {
+      "value": 24640,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/netSavingBeforeOfframp"
+    },
+    "model_offramp_pct": {
+      "value": 1,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/inputs/offrampPct"
+    },
+    "model_saving_after": {
+      "value": 8640,
+      "fixture": "fixtures/unit_economics.json",
+      "pointer": "/base/netSavingAfterOfframp"
+    },
+    "delivery_code_entropy_bits": {
+      "value": 80,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/delivery_code_entropy_bits"
+    },
+    "model_failure_pct": {
+      "value": 20.0,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/model_failure_pct"
+    },
+    "model_break_even_pct": {
+      "value": 5.44,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/model_break_even_pct"
+    },
+    "pilot_vendors": {
+      "value": 10,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/pilot_vendors"
+    },
+    "pilot_min_accept": {
+      "value": 4,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/pilot_min_accept"
+    },
+    "pilot_test_orders": {
+      "value": 5,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/pilot_test_orders"
+    },
+    "testers_vendors": {
+      "value": 2,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/testers_vendors"
+    },
+    "testers_discord": {
+      "value": 5,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/testers_discord"
+    },
+    "testers_friend": {
+      "value": 1,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/testers_friend"
+    },
+    "independent_scenarios": {
+      "value": 6,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/independent_scenarios"
+    },
+    "automated_tests": {
+      "value": 40,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/automated_tests"
+    },
+    "perf_before_js": {
+      "value": 7594897,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/perf_before_js"
+    },
+    "perf_after_js": {
+      "value": 53694,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/perf_after_js"
+    },
+    "perf_before_dcl": {
+      "value": 83310,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/perf_before_dcl"
+    },
+    "perf_after_dcl": {
+      "value": 1382,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/perf_after_dcl"
+    },
+    "live_route_checks": {
+      "value": 10,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/live_route_checks"
+    },
+    "adversarial_total": {
+      "value": 13,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/adversarial_total"
+    },
+    "cold_ms": {
+      "value": 136648,
+      "fixture": "fixtures/product_coldstart_full.json",
+      "pointer": "/userBlockedMs"
+    },
+    "warm_recovery_ms": {
+      "value": 2887,
+      "fixture": "fixtures/product_coldstart_full.json",
+      "pointer": "/warmRecoveryMs"
+    },
+    "warm_lock_ms": {
+      "value": 3213,
+      "fixture": "fixtures/product_coldstart_full.json",
+      "pointer": "/warmLockMs"
+    },
+    "e2e_net_tusd": {
+      "value": 49.775,
+      "fixture": "fixtures/phase2_independent_e2e.json",
+      "pointer": "/scenarios/F_stablecoin_tusd_lifecycle/settledOrder/netWithdrawalTusd"
+    },
+    "imf_inflows_billion": {
+      "value": 59,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/imf_inflows_billion"
+    },
+    "market_2023": {
+      "value": 2023,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/market_2023"
+    },
+    "market_2024": {
+      "value": 2024,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/market_2024"
+    },
+    "tam_billion": {
+      "value": 3.81,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/tam_billion"
+    },
+    "market_2026": {
+      "value": 2026,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/market_2026"
+    },
+    "upstream_count": {
+      "value": 5,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/upstream_count"
+    },
+    "issue_1872": {
+      "value": 1872,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/issue_1872"
+    },
+    "issue_1873": {
+      "value": 1873,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/issue_1873"
+    },
+    "issue_1874": {
+      "value": 1874,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/issue_1874"
+    },
+    "issue_1875": {
+      "value": 1875,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/issue_1875"
+    },
+    "issue_1876": {
+      "value": 1876,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/issue_1876"
+    },
+    "sam_sellers_min": {
+      "value": 5000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_sellers_min"
+    },
+    "sam_sellers_max": {
+      "value": 15000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_sellers_max"
+    },
+    "sam_crypto_min": {
+      "value": 10,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_crypto_min"
+    },
+    "sam_crypto_max": {
+      "value": 20,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_crypto_max"
+    },
+    "sam_min": {
+      "value": 500,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_min"
+    },
+    "sam_max": {
+      "value": 3000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/sam_max"
+    },
+    "som_min": {
+      "value": 20,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_min"
+    },
+    "som_max": {
+      "value": 100,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_max"
+    },
+    "som_goods_usd": {
+      "value": 35,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_goods_usd"
+    },
+    "som_completion_pct": {
+      "value": 80,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_completion_pct"
+    },
+    "som_gmv_min": {
+      "value": 268800.0,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_gmv_min"
+    },
+    "som_gmv_max": {
+      "value": 1344000.0,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/som_gmv_max"
+    },
+    "roadmap_months": {
+      "value": 12,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_months"
+    },
+    "roadmap_days_30": {
+      "value": 30,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_days_30"
+    },
+    "roadmap_days_90": {
+      "value": 90,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_days_90"
+    },
+    "roadmap_completion": {
+      "value": 70,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_completion"
+    },
+    "roadmap_month_3": {
+      "value": 3,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_month_3"
+    },
+    "roadmap_month_6": {
+      "value": 6,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_month_6"
+    },
+    "roadmap_retention": {
+      "value": 50,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/roadmap_retention"
+    },
+    "budget_validation": {
+      "value": 6000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_validation"
+    },
+    "budget_engineering": {
+      "value": 10000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_engineering"
+    },
+    "budget_review": {
+      "value": 7000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_review"
+    },
+    "budget_infra": {
+      "value": 4000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_infra"
+    },
+    "budget_support": {
+      "value": 3000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_support"
+    },
+    "budget_total": {
+      "value": 30000,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_total"
+    },
+    "budget_repeat_merchants": {
+      "value": 15,
+      "fixture": "fixtures/readme_claims.json",
+      "pointer": "/budget_repeat_merchants"
     }
   }
 }
