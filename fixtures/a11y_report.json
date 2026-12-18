@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-18T01:22:12.401Z",
+  "tool": "axe-core",
+  "viewport": "375x812",
+  "seriousOrCriticalTotal": 0,
+  "routes": [
+    {
+      "route": "home",
+      "url": "/",
+      "viewport": "375x812",
+      "passes": 23,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
+    {
+      "route": "create",
+      "url": "/#/create",
+      "viewport": "375x812",
+      "passes": 21,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    },
+    {
+      "route": "verify",
+      "url": "/#/verify",
+      "viewport": "375x812",
+      "passes": 17,
+      "violationsTotal": 0,
+      "seriousOrCriticalCount": 0,
+      "violations": []
+    }
+  ]
+}

@@ -176,3 +176,27 @@ export function computeSellerAggregates(events = []) {
       (a.settled + a.refundedBeforeDispatch + a.refundedAfterDispatch)
   );
 }
+
+/**
+ * P3.4: Pure NGN illustrative reference formatter (never presented as settled value).
+ */
+export function formatIllustrativeNgn(tusdAmount, fx) {
+  const amt = Number(tusdAmount);
+  if (!Number.isFinite(amt) || amt <= 0) {
+    return { ok: false, ngnAmount: null, text: "rate unavailable" };
+  }
+  if (!fx || !fx.ok || !Number.isFinite(Number(fx.rate)) || Number(fx.rate) <= 0) {
+    return { ok: false, ngnAmount: null, text: "NGN reference rate unavailable (testnet, no real money)" };
+  }
+  const rate = Number(fx.rate);
+  const ngnAmount = Math.round(amt * rate);
+  const formattedNgn = ngnAmount.toLocaleString("en-NG");
+  const formattedRate = Math.round(rate).toLocaleString("en-NG");
+  const source = fx.source || "open.er-api.com";
+  const timeStr = fx.fetchedAt ? String(fx.fetchedAt).slice(11, 16) + " UTC" : "cached";
+  return {
+    ok: true,
+    ngnAmount,
+    text: `~NGN ${formattedNgn} (illustrative; 1 TUSD = NGN ${formattedRate} from ${source} at ${timeStr}; testnet, no real money)`,
+  };
+}

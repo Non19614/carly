@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { EscrowService, FNN_RANDOM_EXPIRY_RESERVE_MS } from "../packages/escrow-core/escrow-service.mjs";
 import { FiberRpcError } from "../packages/escrow-core/fiber-client.mjs";
 import { generateDeliverySecret, decodeDeliveryCode, hashChainEntry } from "../packages/escrow-core/crypto.mjs";
+import { formatIllustrativeNgn } from "../packages/escrow-core/shared.mjs";
 
 function makeTmpDir(prefix = "carly-p2-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -268,4 +269,17 @@ test("P2.5 Crash durability: SIGKILL during rapid create/settle/persist preserve
       settledOrderIds.add(ev.orderId);
     }
   }
+});
+
+test("P3.4 NGN illustrative reference pricing: rounds cleanly and falls back when rate unavailable", () => {
+  const ok = formatIllustrativeNgn(35.5, { ok: true, rate: 1550.25, source: "open.er-api.com", fetchedAt: "2026-12-18T09:00:00.000Z" });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.ngnAmount, Math.round(35.5 * 1550.25));
+  assert.match(ok.text, /illustrative/i);
+  assert.match(ok.text, /testnet, no real money/i);
+
+  const fallback = formatIllustrativeNgn(35.5, { ok: false, rate: null });
+  assert.equal(fallback.ok, false);
+  assert.equal(fallback.ngnAmount, null);
+  assert.match(fallback.text, /rate unavailable/i);
 });

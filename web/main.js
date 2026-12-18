@@ -1,8 +1,33 @@
-import { Fiber, randomSecretKey } from "@nervosnetwork/fiber-js";
-import { parseDocument } from "yaml";
 import QRCode from "qrcode";
-import { ccc } from "@ckb-ccc/core";
-import { computeDeposit, computeSellerAggregates } from "../packages/escrow-core/shared.mjs";
+import { computeDeposit, computeSellerAggregates, formatIllustrativeNgn } from "../packages/escrow-core/shared.mjs";
+
+let fxRateCache = null;
+async function getFxRate() {
+  if (fxRateCache) return fxRateCache;
+  try {
+    fxRateCache = await api("GET", "/api/fx-rate");
+  } catch {
+    fxRateCache = { ok: false, rate: null };
+  }
+  return fxRateCache;
+}
+
+// P3.1: Lazy-load heavy Fiber WASM, yaml, and CKB CCC chunks ONLY when user opens Own Browser Wallet
+let _fiberJsPromise = null;
+function loadFiberJs() {
+  if (!_fiberJsPromise) _fiberJsPromise = import("@nervosnetwork/fiber-js");
+  return _fiberJsPromise;
+}
+let _yamlPromise = null;
+function loadYaml() {
+  if (!_yamlPromise) _yamlPromise = import("yaml");
+  return _yamlPromise;
+}
+let _cccPromise = null;
+function loadCcc() {
+  if (!_cccPromise) _cccPromise = import("@ckb-ccc/core");
+  return _cccPromise;
+}
 
 const appEl = document.getElementById("app");
 const healthPill = document.getElementById("health-pill");
@@ -728,13 +753,13 @@ async function refreshHealth() {
   }
 }
 
-function getOrCreateBrowserKeys() {
+function getOrCreateBrowserKeys(randomSecretKeyFn) {
   // Persisted locally in browser storage for IndexedDB channel recovery; NEVER logged.
   let fk = localStorage.getItem("carly_wasm_fk");
   let ck = localStorage.getItem("carly_wasm_ck");
   if (!fk || !ck) {
-    fk = bytesToHex(randomSecretKey());
-    ck = bytesToHex(randomSecretKey());
+    fk = bytesToHex(randomSecretKeyFn());
+    ck = bytesToHex(randomSecretKeyFn());
     localStorage.setItem("carly_wasm_fk", fk);
     localStorage.setItem("carly_wasm_ck", ck);
   }
@@ -758,6 +783,7 @@ async function bootBrowserWasmNode(onUpdate) {
   wasmBootPromise = (async () => {
     try {
       const t0 = performance.now();
+      const [{ Fiber, randomSecretKey }, { parseDocument }] = await Promise.all([loadFiberJs(), loadYaml()]);
       const fiber = new Fiber();
       const ckbRpcUrl = `${location.origin}/api/ckb-rpc`;
       const config = parseDocument(fiber.getDefaultConfig("testnet", ckbRpcUrl), {
@@ -768,7 +794,7 @@ async function bootBrowserWasmNode(onUpdate) {
       config.setIn(["fiber", "bootnode_addrs"], [hubWs]);
       config.setIn(["fiber", "announce_listening_addr"], "false");
 
-      const { fiberKey, ckbKey } = getOrCreateBrowserKeys();
+      const { fiberKey, ckbKey } = getOrCreateBrowserKeys(randomSecretKey);
       await fiber.start(config.toString({ lineWidth: 0 }), fiberKey, ckbKey, undefined, "info", "/wasm");
       const info = await fiber.invokeCommand("node_info", []);
       await fiber.invokeCommand("connect_peer", [{ address: hubWs, save: true }]);
@@ -908,6 +934,7 @@ async function runPasskeyAndPreopenChannel(onUpdate) {
         coldStartState.message = coldStartState.techSubStatus;
         notifyColdStartUi(true);
 
+        const { ccc } = await loadCcc();
         const client = new ccc.ClientPublicTestnet({ url: `${location.origin}/api/ckb-rpc` });
         const lock = ccc.Script.from({
           codeHash: info.default_funding_lock_script.code_hash,
@@ -1180,7 +1207,7 @@ function renderLandingView() {
               <p class="hp-eyebrow">The dispatch slip</p>
               <h2>One paper waybill <span class="head-italic">three clear states.</span></h2>
             </div>
-            <div class="slip-state-bar" role="tablist" aria-label="Dispatch slip states" style="margin-bottom:0;">
+            <div class="slip-state-bar" role="group" aria-label="Dispatch slip states" style="margin-bottom:0;">
               <button class="slip-state-btn ${isLocked ? "active" : ""}" data-slip-state="LOCKED" type="button">Locked</button>
               <button class="slip-state-btn ${isReleased ? "active" : ""}" data-slip-state="RELEASED" type="button">Released</button>
               <button class="slip-state-btn ${isVoid ? "active" : ""}" data-slip-state="VOID" type="button">Void</button>
@@ -1504,34 +1531,39 @@ async function renderCreateView() {
           <div style="background:var(--surface);border-radius:var(--radius-card);padding:14px 16px 8px;margin-bottom:14px;">
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:10px;">
-                <label>Seller handle</label>
-                <input name="sellerHandle" value="@lagos_kicks" required />
+                <label for="create-seller-handle">Seller handle</label>
+                <input id="create-seller-handle" name="sellerHandle" value="@lagos_kicks" required />
               </div>
               <div class="field" style="margin-bottom:10px;">
-                <label>Item</label>
-                <input name="itemName" value="Air Max 90 — Size 43" required />
+                <label for="create-item-name">Item</label>
+                <input id="create-item-name" name="itemName" value="Air Max 90 — Size 43" required />
               </div>
             </div>
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:10px;">
-                <label>Testnet asset</label>
+                <label for="create-asset">Testnet asset</label>
                 <select name="asset" id="create-asset">
                   <option value="CKB" selected>Testnet CKB</option>
                   <option value="TUSD">test TUSD (testnet xUDT)</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:10px;">
-                <label>Order amount</label>
+                <label for="create-amount">Order amount</label>
                 <input name="amountCkb" id="create-amount" type="number" step="0.1" min="1" max="400" value="100" required />
               </div>
             </div>
+            <div class="field" style="margin-bottom:10px;" id="ngn-helper-wrap">
+              <label for="create-ngn-ref">Optional: enter price in NGN (fills test TUSD automatically)</label>
+              <input id="create-ngn-ref" type="number" min="0" step="100" placeholder="e.g., 50000" />
+              <p class="muted" id="ngn-ref-note" style="margin:4px 0 0;font-size:11.5px;">Loading illustrative NGN/USD rate...</p>
+            </div>
             <div class="grid-2" style="gap:10px;">
               <div class="field" style="margin-bottom:6px;">
-                <label>Your dispatch cost (required when deposit &gt; 0)</label>
+                <label for="create-dispatch-cost">Your dispatch cost (required when deposit &gt; 0)</label>
                 <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
               </div>
               <div class="field" style="margin-bottom:6px;">
-                <label>Max deposit cap</label>
+                <label for="create-deposit-rate">Max deposit cap</label>
                 <select name="depositRatePct" id="create-deposit-rate">
                   <option value="20" selected>Default: min(dispatch cost, 20%)</option>
                   <option value="10">Lower cap: min(dispatch cost, 10%)</option>
@@ -1539,8 +1571,8 @@ async function renderCreateView() {
               </div>
             </div>
             <div class="field" style="margin-bottom:6px;">
-              <label>Delivery window</label>
-              <select name="deliveryWindowMs">
+              <label for="create-delivery-window">Delivery window</label>
+              <select id="create-delivery-window" name="deliveryWindowMs">
                 <option value="${3 * 3600 * 1000}">3 hours · Express</option>
                 <option value="${12 * 3600 * 1000}" selected>12 hours · Same-Day</option>
                 <option value="${24 * 3600 * 1000}">24 hours · Next-Day</option>
@@ -1552,7 +1584,7 @@ async function renderCreateView() {
               Dispatch deposit: <strong>2 test CKB</strong> — defaults to min(dispatch cost, 20% of order), refundable until dispatch.
             </p>
             <div class="field" style="margin-bottom:4px;">
-              <label>Optional payout address (CKB testnet <code>ckt1...</code>)</label>
+              <label for="create-payout-addr">Optional payout address (CKB testnet <code>ckt1...</code>)</label>
               <input name="payoutAddress" id="create-payout-addr" class="mono" placeholder="Leave blank to withdraw later, or paste ckt1... to auto-forward" />
               <p class="muted" style="margin:4px 0 0;font-size:11.5px;">
                 Settled funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong>.
@@ -1657,6 +1689,25 @@ async function renderCreateView() {
     if (costInput) costInput.oninput = calcDeposit;
     if (rateInput) rateInput.onchange = calcDeposit;
     if (assetInput) assetInput.onchange = calcDeposit;
+    const ngnInput = document.getElementById("create-ngn-ref");
+    const ngnNote = document.getElementById("ngn-ref-note");
+    getFxRate().then((fx) => {
+      if (ngnNote) {
+        ngnNote.textContent = fx?.ok
+          ? `Illustrative reference: 1 TUSD ≈ NGN ${Math.round(fx.rate).toLocaleString("en-NG")} (${fx.source}; testnet, no real money).`
+          : "NGN reference rate unavailable (you can still enter test TUSD or test CKB directly).";
+      }
+      if (ngnInput && fx?.ok) {
+        ngnInput.oninput = () => {
+          const ngnVal = Number(ngnInput.value || 0);
+          if (ngnVal > 0 && amtInput) {
+            if (assetInput) assetInput.value = "TUSD";
+            amtInput.value = +(ngnVal / fx.rate).toFixed(2);
+            calcDeposit();
+          }
+        };
+      }
+    });
     calcDeposit();
 
     document.getElementById("create-form").onsubmit = async (e) => {
@@ -1727,7 +1778,10 @@ async function renderCreateView() {
 // VIEW 2: Buyer Checkout & Own-Browser WASM Node (#/pay/:orderId)
 // =========================================================================
 async function renderBuyerView(orderId) {
-  const { order } = await api("GET", `/api/orders/${orderId}`);
+  const [{ order }, fx] = await Promise.all([
+    api("GET", `/api/orders/${orderId}`),
+    getFxRate().catch(() => ({ ok: false, rate: null })),
+  ]);
   let secret = await getOrCreateOrderSecret(orderId, order.derivationVersion || 1);
   let qrDeepLink = `${location.origin}/#/seller/${orderId}?code=${encodeURIComponent(secret.deliveryCode)}`;
   let qrDataUrl = await QRCode.toDataURL(qrDeepLink, { margin: 1, width: 220 });
@@ -2061,8 +2115,13 @@ async function renderBuyerView(orderId) {
             <p class="tabular" style="margin:0;font-size:40px;font-weight:600;line-height:1.05;letter-spacing:-0.035em;">${amtLabel}</p>
             <img src="/art/carly-hero.png" alt="" class="spot-art-sm" style="width:76px;height:52px;" />
           </div>
+          ${
+            order.asset === "TUSD"
+              ? `<p class="muted" id="buyer-ngn-ref" style="margin:4px 0 6px;font-size:12px;">${formatIllustrativeNgn(order.amountTusd ?? order.amountCkb, fx).text}</p>`
+              : ""
+          }
           <p class="muted" style="margin:6px 0 12px;font-size:14px;">
-            Locked until your parcel arrives. Only you hold the delivery code.
+            Your money stays locked until your parcel arrives. Only your delivery code can release it to the seller.
           </p>
 
           <div class="prelock-warn" role="note">
@@ -3010,7 +3069,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             "banner-danger",
             check.empty
               ? "Enter or scan the buyer's release code first."
-              : "<strong>Rejected locally (Fiber not called):</strong> Code does not match <code>H₂</code>. Do NOT hand over the parcel."
+              : "<strong>Invalid code:</strong> That code does not match this order. Do NOT hand over the parcel."
           );
           return;
         }

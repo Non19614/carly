@@ -618,8 +618,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { error: "Not found" });
   }
 
-  // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks, /api/reconciliation)
-  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks" && p !== "/api/reconciliation" && p !== "/api/selftest/status") {
+  // Apply per-IP rate limits (skip /api/health, /api/replay, /api/ckb-rpc, /api/stats, /api/verify-log, /api/benchmarks, /api/reconciliation, /api/fx-rate)
+  if (p !== "/api/health" && p !== "/api/replay" && p !== "/api/ckb-rpc" && p !== "/api/stats" && p !== "/api/verify-log" && p !== "/api/benchmarks" && p !== "/api/reconciliation" && p !== "/api/selftest/status" && p !== "/api/fx-rate") {
     const genLimit = checkRateLimit(ip, "general", 60, 60_000);
     if (!genLimit.allowed) {
       return sendJson(res, 429, { error: "Rate limit exceeded (60 req/min per IP)" }, { "Retry-After": String(genLimit.retryAfterSec) });
@@ -899,6 +899,41 @@ const server = http.createServer(async (req, res) => {
         floatBalances,
       });
       return sendJson(res, 200, report);
+    }
+
+    if (req.method === "GET" && p === "/api/fx-rate") {
+      const now = Date.now();
+      if (!globalThis.__carlyFxCache || now - globalThis.__carlyFxCache.ts > 10 * 60 * 1000) {
+        try {
+          const r = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(4000) });
+          const j = await r.json();
+          const ngn = Number(j?.rates?.NGN);
+          if (Number.isFinite(ngn) && ngn > 0) {
+            globalThis.__carlyFxCache = {
+              ts: now,
+              data: {
+                ok: true,
+                pair: "USD/NGN",
+                rate: +ngn.toFixed(2),
+                source: "open.er-api.com",
+                fetchedAt: new Date(now).toISOString(),
+                disclaimer: "Illustrative reference only; settled on CKB Testnet in test TUSD (no real money).",
+              },
+            };
+          }
+        } catch {}
+      }
+      if (globalThis.__carlyFxCache?.data) {
+        return sendJson(res, 200, globalThis.__carlyFxCache.data);
+      }
+      return sendJson(res, 200, {
+        ok: false,
+        pair: "USD/NGN",
+        rate: null,
+        source: "open.er-api.com",
+        fetchedAt: null,
+        disclaimer: "rate unavailable — illustrative reference only; testnet has no real money",
+      });
     }
 
     if (req.method === "GET" && p === "/api/verify-log") {

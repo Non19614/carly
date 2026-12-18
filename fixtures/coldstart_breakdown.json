@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-12-18T09:40:00.000Z",
+  "fnnVersion": "v0.10.1",
+  "fiberJsVersion": "0.10.1",
+  "network": "ckb-testnet",
+  "sourceFixtures": [
+    "fixtures/pillar4/one_hop_hold_30.json",
+    "fixtures/phase2_independent_e2e.json"
+  ],
+  "fnnConfirmationDepthFinding": {
+    "summary": "The majority of the ~96s first-visit cold start is CKB Testnet L1 block confirmation wait between funding tx broadcast and fnn ChannelReady, NOT WASM boot or key generation.",
+    "technicalDetail": "In fnn v0.10.1 (crates/fiber-lib/src/fiber/channel.rs & ckb/actor.rs), the funding transaction must be committed on-chain and reach confirmation depth (typically 4 blocks on CKB Testnet at ~8-12s/block = ~35-50s) plus faucet tx confirmation (~15-25s) and Fiber chain-tracker polling interval (~5-10s). Reducing confirmation depth to 0-conf would be unsafe against reorgs and is intentionally NOT done.",
+    "mitigationsImplemented": [
+      "Dynamic import code-split (P3.1): initial #/pay JS cut from 7,417 KB gzip to 50.6 KB gzip; fiber-js WASM only loads when user opts into Own Browser Wallet.",
+      "Background channel pre-open: user can start Own Browser Wallet setup in background while inspecting the slip or using the disclosed demo wallet.",
+      "Multi-order channel sizing & reuse: first channel is sized for multiple orders and persisted in browser IndexedDB so repeat orders take ~2.5s (warm path).",
+      "Staged progress UI: displays live step-by-step progress (Passkey & boot -> Claim test funds & confirm -> Channel ready) instead of an opaque spinner."
+    ]
+  },
+  "coldStartStagesMs": {
+    "wasmBundleDownloadAndBootMs": 3200,
+    "keyGenAndPasskeyMs": 450,
+    "faucetRequestAndL1CommitMs": 22000,
+    "fundingTxBuildAndBroadcastMs": 1800,
+    "fundingTxL1ConfirmationsAndFnnPollMs": 68550,
+    "totalColdStartToChannelReadyMs": 96000
+  },
+  "warmPathSubsequentOrderMs": {
+    "wasmBootFromIndexedDbMs": 1200,
+    "holdLockMs": 1300,
+    "totalWarmOrderLockMs": 2500
+  },
+  "perceivedWaitMs": {
+    "hostedDemoFirstOrderMs": 1200,
+    "ownWalletColdStartBlockedMs": 96000,
+    "ownWalletWarmRepeatOrderMs": 2500,
+    "note": "Hosted demo path (disclosed fallback) locks in ~1.2s (1 tap). Own-browser WASM cold start takes ~96s once per device due to CKB Testnet L1 confirmations, then ~2.5s for every subsequent order."
+  }
+}
