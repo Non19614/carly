@@ -3421,45 +3421,144 @@ async function renderSellerPublicProfileView(sellerId) {
     return;
   }
   const agg = data.aggregate || {};
-  const orders = data.orders || [];
-  appEl.innerHTML = `<div class="shell-wide">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h1 style="margin:0;">Seller Public Record</h1>
-        <span class="pill pill-ok">CRYPTOGRAPHIC SELLER ID</span>
-      </div>
-      <p class="mono" style="margin:8px 0 4px;font-size:14px;">Seller ID: <strong>${data.sellerId}</strong></p>
-      <p class="muted" style="margin:0 0 12px;font-size:13px;">
-        Handle: <strong>${data.sellerHandle || "none"}</strong> <span class="pill pill-neutral" style="font-size:10.5px;">self-declared</span> ·
-        Check this Seller ID matches the Carly link in the seller's Instagram or WhatsApp bio. Carly does not verify Instagram ownership.
-      </p>
-      <div class="stat-strip" style="margin-bottom:16px;">
-        <div class="metric-box"><div class="metric-val">${agg.settled || 0}</div><div class="metric-label">Settled (own wallet)</div></div>
-        <div class="metric-box"><div class="metric-val">${agg.refundedBeforeDispatch || 0}</div><div class="metric-label">Refunded pre-dispatch</div></div>
-        <div class="metric-box"><div class="metric-val">${agg.refundedAfterDispatch || 0}</div><div class="metric-label">Refunded post-dispatch</div></div>
-        <div class="metric-box"><div class="metric-val">${agg.demoOrders || 0}</div><div class="metric-label">Demo orders (excluded)</div></div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Order</th><th>Item</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
-          <tbody>
-            ${
-              orders.length
-                ? orders.map((o) => `<tr>
+  const allOrders = data.orders || [];
+  let statusFilter = "ALL";
+  let receiptOrderId = null;
+
+  const draw = () => {
+    const filtered = statusFilter === "ALL" ? allOrders : allOrders.filter((o) => o.status === statusFilter);
+    const totals = { CKB: 0, TUSD: 0 };
+    for (const o of filtered) {
+      if (o.status === "SETTLED") {
+        if (o.asset === "TUSD") totals.TUSD += Number(o.amountTusd ?? o.amountCkb ?? 0);
+        else totals.CKB += Number(o.amountCkb ?? 0);
+      }
+    }
+    const receiptOrder = receiptOrderId ? allOrders.find((o) => o.id === receiptOrderId) : null;
+
+    appEl.innerHTML = `<div class="shell-wide">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h1 style="margin:0;">Seller Order Book &amp; Public Record</h1>
+          <span class="pill pill-ok">CRYPTOGRAPHIC SELLER ID</span>
+        </div>
+        <p class="mono" style="margin:8px 0 4px;font-size:14px;">Seller ID: <strong>${data.sellerId}</strong></p>
+        <p class="muted" style="margin:0 0 12px;font-size:13px;">
+          Handle: <strong>${data.sellerHandle || "none"}</strong> <span class="pill pill-neutral" style="font-size:10.5px;">self-declared</span> ·
+          Check this Seller ID matches the Carly link in the seller's Instagram or WhatsApp bio. Carly does not verify Instagram ownership.
+        </p>
+        <div class="stat-strip" style="margin-bottom:14px;">
+          <div class="metric-box"><div class="metric-val">${agg.settled || 0}</div><div class="metric-label">Settled (own wallet)</div></div>
+          <div class="metric-box"><div class="metric-val">${agg.refundedBeforeDispatch || 0}</div><div class="metric-label">Refunded pre-dispatch</div></div>
+          <div class="metric-box"><div class="metric-val">${agg.refundedAfterDispatch || 0}</div><div class="metric-label">Refunded post-dispatch</div></div>
+          <div class="metric-box"><div class="metric-val">${totals.TUSD.toFixed(2)} TUSD / ${totals.CKB.toFixed(2)} CKB</div><div class="metric-label">Settled totals (filtered)</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${["ALL", "LOCKED", "SETTLED", "CANCELLED", "EXPIRED"]
+              .map(
+                (st) =>
+                  `<button type="button" class="btn ${statusFilter === st ? "btn-primary" : ""}" data-filter-st="${st}" style="padding:5px 10px;font-size:12px;">${st}</button>`
+              )
+              .join("")}
+          </div>
+          <button type="button" class="btn" id="btn-export-csv" style="padding:6px 12px;font-size:12.5px;">Export CSV</button>
+        </div>
+        ${
+          receiptOrder
+            ? `<div class="card" id="printable-receipt" style="background:var(--surface);margin-bottom:14px;">
+                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                   <h3 style="margin:0;">Order Receipt · ${receiptOrder.id}</h3>
+                   <span>
+                     <button type="button" class="btn btn-primary" id="btn-print-receipt" style="padding:4px 10px;font-size:12px;">Print receipt</button>
+                     <button type="button" class="btn" id="btn-close-receipt" style="padding:4px 10px;font-size:12px;">Close</button>
+                   </span>
+                 </div>
+                 <div class="kv"><span>Item</span><strong>${receiptOrder.itemName}</strong></div>
+                 <div class="kv"><span>Amount / Fee</span><span class="mono">${formatAssetAmount(receiptOrder)} (fee: ${receiptOrder.platformFeeDisplay || 0})</span></div>
+                 <div class="kv"><span>Status</span><strong>${receiptOrder.status}</strong></div>
+                 <div class="kv"><span>Fiber payment hash</span><code style="word-break:break-all;">${receiptOrder.paymentHash || "—"}</code></div>
+                 <div class="kv"><span>Payout status / L1 tx</span><code style="word-break:break-all;">${receiptOrder.payout?.status || receiptOrder.autoForwardStatus || "NONE"}${receiptOrder.payout?.txHash ? ` (${receiptOrder.payout.txHash})` : ""}</code></div>
+                 <div class="kv"><span>Latest L1 anchor tx</span><code style="word-break:break-all;">${latestAnchorCache?.txHash || "See #/verify"}</code></div>
+               </div>`
+            : ""
+        }
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Order</th><th>Item</th><th>Amount</th><th>Status</th><th>Payout</th><th>Created</th><th>Receipt</th></tr></thead>
+            <tbody>
+              ${
+                filtered.length
+                  ? filtered
+                      .map(
+                        (o) => `<tr>
                     <td class="mono">${o.id}</td>
                     <td>${o.itemName}</td>
                     <td class="mono">${formatAssetAmount(o)}</td>
                     <td><span class="pill pill-neutral">${o.status}</span></td>
+                    <td class="mono">${o.payout?.status || o.autoForwardStatus || "—"}</td>
                     <td class="mono">${(o.createdAt || "").slice(0, 16).replace("T", " ")}</td>
-                  </tr>`).join("")
-                : `<tr><td colspan="5" class="muted">No orders recorded for this Seller ID yet.</td></tr>`
-            }
-          </tbody>
-        </table>
+                    <td><button type="button" class="btn" data-receipt-id="${o.id}" style="padding:3px 8px;font-size:11.5px;">Receipt</button></td>
+                  </tr>`
+                      )
+                      .join("")
+                  : `<tr><td colspan="7" class="muted">No orders matching filter "${statusFilter}".</td></tr>`
+              }
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:14px;"><a href="#/verify" class="btn">← Back to /verify</a></div>
       </div>
-      <div style="margin-top:14px;"><a href="#/verify" class="btn">← Back to /verify</a></div>
-    </div>
-  </div>`;
+    </div>`;
+
+    appEl.querySelectorAll("[data-filter-st]").forEach((btn) => {
+      btn.onclick = () => {
+        statusFilter = btn.getAttribute("data-filter-st");
+        draw();
+      };
+    });
+    appEl.querySelectorAll("[data-receipt-id]").forEach((btn) => {
+      btn.onclick = () => {
+        receiptOrderId = btn.getAttribute("data-receipt-id");
+        draw();
+      };
+    });
+    const btnPrintR = document.getElementById("btn-print-receipt");
+    if (btnPrintR) btnPrintR.onclick = () => window.print();
+    const btnCloseR = document.getElementById("btn-close-receipt");
+    if (btnCloseR) btnCloseR.onclick = () => { receiptOrderId = null; draw(); };
+    const btnCsv = document.getElementById("btn-export-csv");
+    if (btnCsv) {
+      btnCsv.onclick = () => {
+        const header = "order_id,created_at,item,asset,amount,deposit,fee,status,payout_status,payout_tx,payment_hash\n";
+        const rows = filtered
+          .map((o) =>
+            [
+              o.id,
+              o.createdAt || "",
+              `"${String(o.itemName || "").replace(/"/g, '""')}"`,
+              o.asset || "CKB",
+              o.asset === "TUSD" ? (o.amountTusd ?? o.amountCkb) : o.amountCkb,
+              o.asset === "TUSD" ? (o.depositTusd ?? o.depositCkb) : o.depositCkb,
+              o.platformFeeDisplay || 0,
+              o.status,
+              o.payout?.status || o.autoForwardStatus || "NONE",
+              o.payout?.txHash || "",
+              o.paymentHash || "",
+            ].join(",")
+          )
+          .join("\n");
+        const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `carly-orders-${sellerId.slice(0, 8)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+    }
+  };
+  draw();
 }
 
 async function renderVerifyView() {
