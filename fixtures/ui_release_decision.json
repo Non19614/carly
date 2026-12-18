@@ -1,0 +1,9 @@
+{
+  "recordedAt": "2026-12-18T08:53:47.405Z",
+  "sourceRestored": true,
+  "beforeSha256": "bd8703f784a8e6cd921cacf09441a8584e15cd6dc1caaf48d0ac28462c0e177c",
+  "restoredSha256": "bd8703f784a8e6cd921cacf09441a8584e15cd6dc1caaf48d0ac28462c0e177c",
+  "deployed": false,
+  "reason": "Independent browser-WASM readiness timed out; user required revert and no deploy on any failure",
+  "candidatePatch": "docs/UI_SIMPLIFICATION_CANDIDATE.patch"
+}

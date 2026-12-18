@@ -1,0 +1,46 @@
+{
+  "recordedAt": "2026-12-18T08:38:45.538Z",
+  "base": "http://127.0.0.1:4183",
+  "mode": "REAL_CHROME_PUBLIC_TESTNET_API",
+  "checks": {
+    "uiCreate": true,
+    "demoLock": true,
+    "riderVerifySettle": true,
+    "cancelRefund": true
+  },
+  "accessibility": [
+    {
+      "name": "rider-locked",
+      "violations": []
+    },
+    {
+      "name": "seller-locked",
+      "violations": []
+    },
+    {
+      "name": "/create",
+      "violations": []
+    },
+    {
+      "name": "buyer-refunded",
+      "violations": []
+    },
+    {
+      "name": "/seller",
+      "violations": []
+    },
+    {
+      "name": "/how-it-works",
+      "violations": []
+    },
+    {
+      "name": "/verify",
+      "violations": []
+    },
+    {
+      "name": "/selftest",
+      "violations": []
+    }
+  ],
+  "pass": true
+}

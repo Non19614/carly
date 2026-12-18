@@ -1,0 +1,57 @@
+{
+  "verifiedAt": "2026-12-18T08:43:48.156Z",
+  "apiUrl": "http://127.0.0.1:4183",
+  "webUrl": "http://127.0.0.1:4183",
+  "checks": {
+    "healthUptimeAndCredit": {
+      "ok": true,
+      "hubOnline": true,
+      "hubUptimeLine": "Hub uptime: 100% (60/60 checks, up 4538s) · Railway credit: $4.1297 / $5.00 remaining (17.4% used, 2026-12-17)",
+      "railwayCredit": {
+        "dateUtc": "2026-12-17",
+        "plan": "HOBBY (Trial=true)",
+        "usedUsd": 0.8703,
+        "creditUsd": 5,
+        "remainingUsd": 4.1297,
+        "usedPct": 17.4,
+        "warning": "OK (stop warning triggers at <= $1.50 remaining)"
+      }
+    },
+    "selftest": {
+      "statusOk": true,
+      "runOk": true,
+      "passed": 10,
+      "total": 10,
+      "summary": {
+        "settlePassed": 5,
+        "settleTotal": 5,
+        "cancelPassed": 5,
+        "cancelTotal": 5,
+        "medianLockMs": 215,
+        "medianSettleMs": 196,
+        "medianCancelMs": 106
+      },
+      "excludedFromProductStats": false,
+      "cooldownEnforced429": true,
+      "cooldownMsg": "[SELF-TEST] Per-IP cooldown active (1 run per IP per 10 minutes). Retry in 595s."
+    },
+    "autoForwardLive": {
+      "orderCreatedWithAddress": true,
+      "tamperSettleRejected400": true,
+      "settledOk": true,
+      "autoForwardStatus": "FORWARDED",
+      "autoForwardTxHash": "0x02de27dd6d78f627fc6c5226d49c2515f11caae56cd744fbfed9cf1397c42f5d",
+      "autoForwardError": null,
+      "tamperWithdrawRejected409": true
+    },
+    "uiChecks": {
+      "selftestPageOk": true,
+      "buyerDepositRuleOk": true,
+      "buyerDepositRule": {
+        "text": "If rejected after dispatch, the seller keeps 10 test CKB for the rider. The other 90 test CKB returns to you.",
+        "hasExactRule": true,
+        "isBeforeLockButton": true
+      }
+    }
+  }
+}

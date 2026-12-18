@@ -1,0 +1,141 @@
+{
+  "recordedAt": "2026-12-18T08:50:33.612Z",
+  "status": 200,
+  "before": 41,
+  "after": 41,
+  "run": {
+    "label": "[SELF-TEST]",
+    "kind": "benchmark",
+    "excludedFromProductStats": true,
+    "topology": "Public Hub + Hosted Demo Buyer (10 cycles: 5 settle + 5 cancel)",
+    "startedAt": "2026-12-18T08:50:27.738Z",
+    "finishedAt": "2026-12-18T08:50:33.145Z",
+    "passed": 10,
+    "total": 10,
+    "summary": {
+      "settlePassed": 5,
+      "settleTotal": 5,
+      "cancelPassed": 5,
+      "cancelTotal": 5,
+      "medianLockMs": 220,
+      "medianSettleMs": 225,
+      "medianCancelMs": 130
+    },
+    "cycles": [
+      {
+        "idx": 1,
+        "mode": "settle",
+        "orderId": "ord_2a1945e58c02e3c47759bf0da4268bb7",
+        "lockMs": 209,
+        "actionMs": 203,
+        "totalMs": 492,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 2,
+        "mode": "cancel",
+        "orderId": "ord_c282cd7ca52a042ed4d61e3a65c4581d",
+        "lockMs": 216,
+        "actionMs": 116,
+        "totalMs": 422,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 3,
+        "mode": "settle",
+        "orderId": "ord_a1a71dd7f95e7d487f0ad1c14b364f9c",
+        "lockMs": 236,
+        "actionMs": 230,
+        "totalMs": 658,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 4,
+        "mode": "cancel",
+        "orderId": "ord_974d32b804a07a7b52e10bbec1a89063",
+        "lockMs": 210,
+        "actionMs": 130,
+        "totalMs": 445,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 5,
+        "mode": "settle",
+        "orderId": "ord_079b185c74094c1c48120a19d26fd5f9",
+        "lockMs": 328,
+        "actionMs": 223,
+        "totalMs": 638,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 6,
+        "mode": "cancel",
+        "orderId": "ord_49ac9befec9afb0184ba61c059dfa689",
+        "lockMs": 205,
+        "actionMs": 225,
+        "totalMs": 567,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 7,
+        "mode": "settle",
+        "orderId": "ord_0fbb3fab78fff994734d68b717056e7f",
+        "lockMs": 333,
+        "actionMs": 315,
+        "totalMs": 773,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 8,
+        "mode": "cancel",
+        "orderId": "ord_f0f46521274e1e45b0f1c039f0b5f16d",
+        "lockMs": 220,
+        "actionMs": 133,
+        "totalMs": 444,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 9,
+        "mode": "settle",
+        "orderId": "ord_cf2647ba803cb16d3a84b8eb94ac5e81",
+        "lockMs": 236,
+        "actionMs": 225,
+        "totalMs": 571,
+        "ok": true,
+        "error": null
+      },
+      {
+        "idx": 10,
+        "mode": "cancel",
+        "orderId": "ord_d4ff9914d4ff5122b17311cd5d894104",
+        "lockMs": 192,
+        "actionMs": 101,
+        "totalMs": 397,
+        "ok": true,
+        "error": null
+      }
+    ],
+    "caps": {
+      "label": "[SELF-TEST]",
+      "cyclesPerRun": 10,
+      "perIpCooldownSec": 600,
+      "ipCooldownRemainingSec": 595,
+      "ipAllowed": false,
+      "globalUsedToday": 2,
+      "globalMaxPerDay": 12,
+      "globalRemainingToday": 10,
+      "globalAllowed": true,
+      "inFlight": false,
+      "dateUtc": "2026-12-18"
+    }
+  },
+  "excludedFromProductStats": true
+}

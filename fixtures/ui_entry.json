@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T08:43:53.150Z",
+  "base": "http://127.0.0.1:4183",
+  "mode": "LIVE_PRODUCT_ENTRY",
+  "pass": true,
+  "testOrderCreated": true,
+  "identitySurvivesReload": true,
+  "optionalBackupDownloads": true,
+  "noBlockingDialogs": true
+}
