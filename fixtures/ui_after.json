@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-18T08:44:31.107Z",
+  "recordedAt": "2026-12-18T11:36:40.841Z",
   "base": "http://127.0.0.1:4183",
   "phase": "after",
   "results": [
@@ -260,16 +260,15 @@
     {
       "name": "orders",
       "width": 375,
-      "words": 35,
+      "words": 30,
       "wordsBeforeLock": null,
       "visibleTexts": [
-        "← New link",
+        "Create a link",
         "TEST MODE",
         "My seller slips",
         "About this list",
         "Loaded from seller links saved in this browser.",
         "No seller slips stored in this browser yet.",
-        "Create a Pay-Safely link →",
         "How it works"
       ],
       "overflow": false,
@@ -278,16 +277,15 @@
     {
       "name": "orders",
       "width": 1440,
-      "words": 35,
+      "words": 30,
       "wordsBeforeLock": null,
       "visibleTexts": [
-        "← New link",
+        "Create a link",
         "TEST MODE",
         "My seller slips",
         "About this list",
         "Loaded from seller links saved in this browser.",
         "No seller slips stored in this browser yet.",
-        "Create a Pay-Safely link →",
         "How it works"
       ],
       "overflow": false,

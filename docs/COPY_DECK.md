@@ -26,3 +26,8 @@ This deck records the reviewed core payment copy. Technical protocol fields rema
 The exact before/after messages, dynamic summaries, disclosure locations and per-screen measurements are recorded in [UI_SIMPLIFICATION.md](UI_SIMPLIFICATION.md), including a source diff of every changed template. The payment implementation is unchanged. Buyer main copy: “Your money stays locked. Check your parcel before sharing your delivery code.” Rejection copy retains the exact seller-kept deposit and buyer-returned goods amounts. Optional controls use native More options, Seller account and Details disclosures.
 
 Release gate failed on independent browser-WASM readiness. The candidate UI and modified existing scripts were reverted. The proposed copy appendix is historical candidate evidence, not shipped copy.
+
+
+## Simplified UI reapplied for production
+
+At the user’s explicit request, the saved simplification is reapplied. The exact messages remain in UI_SIMPLIFICATION.md and the saved patch. More options, Seller account, buyer Details and secondary wallet controls use the same element IDs. Fresh demo lock/settle/refund and accessibility checks pass. See fixtures/ui_production_release.json for deployment status; the prior independent-wallet readiness timeout is not claimed resolved.

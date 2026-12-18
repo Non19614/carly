@@ -11,6 +11,7 @@ try {
     page.on("dialog", (dialog) => dialog.accept("deterministic NGN browser backup"));
     await page.route("**/api/fx-rate", (route) => route.fulfill({ json: available ? { ok: true, rate: 1550.25, source: "deterministic-test-source", fetchedAt: "2026-12-18T06:00:00.000Z" } : { ok: false, rate: null } }));
     await page.goto(`${base}/#/create`, { waitUntil: "networkidle" });
+    await page.getByText("More options", { exact: true }).click();
     const note = await page.locator("#ngn-ref-note").innerText();
     if (available) {
       assert.match(note, /deterministic-test-source/);

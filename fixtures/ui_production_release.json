@@ -1,0 +1,9 @@
+{
+  "startedAt": "2026-12-18T11:36:41.949549+00:00",
+  "status": "verification",
+  "layoutApplied": true,
+  "deployed": false,
+  "request": "User explicitly requested the simplified local UI be published to production",
+  "knownLimitation": "Earlier independent browser-WASM readiness timed out; this layout-only release does not resolve or claim to resolve funding/channel readiness.",
+  "safetyAudit": "fixtures/ui_safety_audit.json"
+}

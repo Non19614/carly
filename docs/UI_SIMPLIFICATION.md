@@ -1,3 +1,5 @@
+> CURRENT UPDATE: The user subsequently explicitly requested this simplified UI be used in production. The saved candidate has been reapplied without payment-code changes. Fresh local Chrome checks pass UI creation, demo lock, rider settlement, cancellation/refund, NGN fallback and axe. The earlier wallet-readiness timeout remains a known limitation; it is not claimed fixed. Current release status is recorded in fixtures/ui_production_release.json. The previous rollback decision below is retained as history.
+
 > RELEASE DECISION: NOT DEPLOYED. The independent real browser-WASM suite timed out waiting for #btn-pay-wasm after four minutes. In accordance with the user's fail/revert rule, web/main.js and touched existing verification scripts were restored to their pre-pass versions. Screenshots/counts below describe the proposed candidate, not the current working UI or public deployment. The exact candidate is retained in UI_SIMPLIFICATION_CANDIDATE.patch. No cause beyond the observed timeout is asserted. No local node store was reset to force a pass.
 
 # UI simplification — candidate reverted, not deployed

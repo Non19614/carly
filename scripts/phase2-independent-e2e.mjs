@@ -134,6 +134,7 @@ async function createOrderAsSeller(sellerPage, { itemName, amount, deposit, asse
   await sellerPage.waitForFunction(() => document.querySelector("#seller-id-label")?.textContent?.length === 32);
   await sellerPage.fill('input[name="sellerHandle"]', "@lagos_kicks_e2e");
   await sellerPage.fill('input[name="itemName"]', itemName);
+  await sellerPage.getByText("More options", { exact: true }).click();
   await sellerPage.selectOption('#create-asset', asset);
   await sellerPage.fill('#create-amount', String(amount));
   await sellerPage.fill('#create-dispatch-cost', String(deposit));

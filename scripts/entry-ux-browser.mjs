@@ -14,10 +14,11 @@ try {
  report.testOrderCreated=true;
  await page.goto(base+'/#/create',{waitUntil:'networkidle'});
  await page.waitForFunction(()=>document.querySelector('#seller-id-label')?.textContent?.length===32);
- const id=await page.locator('#seller-id-label').innerText();
+ const id=await page.locator('#seller-id-label').textContent();
  await page.reload({waitUntil:'networkidle'});
  await page.waitForFunction(id=>document.querySelector('#seller-id-label')?.textContent===id,id);
  report.identitySurvivesReload=true;
+ if(await page.getByText('Seller account',{exact:true}).count())await page.getByText('Seller account',{exact:true}).click();
  const download=page.waitForEvent('download');await page.click('#btn-export-seller-key');
  await download;
  assert.equal(await page.locator('input[aria-label="Seller recovery code"]').count(),1);

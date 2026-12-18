@@ -590,7 +590,7 @@ function renderOrderStepTracker(order, role, payout = null) {
     } else {
       turnTag = "Your turn";
       turnClass = "is-your-turn";
-      turnText = "Lock payment on this slip to confirm your order.";
+      turnText = "Lock payment to order.";
     }
   } else {
     const withdrawn = payout && (payout.status === "SENT" || payout.status === "CONFIRMED");
@@ -619,7 +619,7 @@ function renderOrderStepTracker(order, role, payout = null) {
     } else {
       turnTag = "Waiting";
       turnClass = "is-waiting";
-      turnText = "Waiting for buyer to lock payment on the link.";
+      turnText = "Waiting for buyer payment.";
     }
   }
 
@@ -1507,49 +1507,34 @@ async function renderCreateView() {
         </div>
 
         <form id="create-form">
-          <div style="background:var(--surface);border-radius:var(--radius-card);padding:14px 16px 8px;margin-bottom:14px;">
-            <div class="grid-2" style="gap:10px;">
-              <div class="field" style="margin-bottom:10px;">
+          <div class="grid-2" style="gap:10px;"><div class="field" style="margin-bottom:10px;">
                 <label for="create-seller-handle">Seller handle</label>
                 <input id="create-seller-handle" name="sellerHandle" value="@lagos_kicks" required />
-              </div>
-              <div class="field" style="margin-bottom:10px;">
+              </div><div class="field" style="margin-bottom:10px;">
                 <label for="create-item-name">Item</label>
                 <input id="create-item-name" name="itemName" value="Air Max 90 — Size 43" required />
-              </div>
-            </div>
-            <div class="grid-2" style="gap:10px;">
-              <div class="field" style="margin-bottom:10px;">
+              </div></div>
+          <div class="grid-2" style="gap:10px;"><div class="field" style="margin-bottom:10px;">
+                <label for="create-amount">Order amount</label>
+                <input name="amountCkb" id="create-amount" type="number" step="0.1" min="1" max="400" value="100" required />
+              </div><div class="field" style="margin-bottom:6px;">
+                <label for="create-dispatch-cost">Dispatch cost</label>
+                <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
+              </div></div>
+          <p class="muted" id="deposit-calc-note" style="background:var(--surface);padding:10px;border-radius:var(--radius-control);font-size:13px;"></p>
+          <button type="submit" class="btn btn-primary btn-full">Create Pay-Safely link</button>
+          <details class="settings-drawer"><summary>More options</summary><div class="settings-body">
+<div class="field" style="margin-bottom:10px;">
                 <label for="create-asset">Testnet asset</label>
                 <select name="asset" id="create-asset">
                   <option value="CKB" selected>Testnet CKB</option>
                   <option value="TUSD">test TUSD (test dollars)</option>
                 </select>
-              </div>
-              <div class="field" style="margin-bottom:10px;">
-                <label for="create-amount">Order amount</label>
-                <input name="amountCkb" id="create-amount" type="number" step="0.1" min="1" max="400" value="100" required />
-              </div>
-            </div>
-            <div class="field" style="margin-bottom:10px;" id="ngn-helper-wrap">
+              </div><div class="field" style="margin-bottom:10px;" id="ngn-helper-wrap">
               <label for="create-ngn-ref">Optional: enter price in NGN (fills test TUSD automatically)</label>
               <input id="create-ngn-ref" type="number" min="0" step="100" placeholder="e.g., 50000" />
               <p class="muted" id="ngn-ref-note" style="margin:4px 0 0;font-size:11.5px;">Loading illustrative NGN/USD rate...</p>
-            </div>
-            <div class="grid-2" style="gap:10px;">
-              <div class="field" style="margin-bottom:6px;">
-                <label for="create-dispatch-cost">Your dispatch cost (required when deposit &gt; 0)</label>
-                <input name="dispatchCost" id="create-dispatch-cost" type="number" step="0.1" min="0" max="400" value="10" required />
-              </div>
-              <div class="field" style="margin-bottom:6px;">
-                <label for="create-deposit-rate">Max deposit cap</label>
-                <select name="depositRatePct" id="create-deposit-rate">
-                  <option value="20" selected>Default: min(dispatch cost, 20%)</option>
-                  <option value="10">Lower cap: min(dispatch cost, 10%)</option>
-                </select>
-              </div>
-            </div>
-            <div class="field" style="margin-bottom:6px;">
+            </div><div class="field" style="margin-bottom:6px;">
               <label for="create-delivery-window">Delivery window</label>
               <select id="create-delivery-window" name="deliveryWindowMs">
                 <option value="${3 * 3600 * 1000}">3 hours · Express</option>
@@ -1558,20 +1543,21 @@ async function renderCreateView() {
                 <option value="${72 * 3600 * 1000}">72 hours · Interstate</option>
                 <option value="${168 * 3600 * 1000}">7 days</option>
               </select>
-            </div>
-            <p class="muted" id="deposit-calc-note" style="margin:2px 0 10px;font-size:12px;">
-              Dispatch deposit: <strong>2 test CKB</strong> — defaults to min(dispatch cost, 20% of order), refundable until dispatch.
-            </p>
-            <div class="field" style="margin-bottom:4px;">
+            </div><div class="field" style="margin-bottom:4px;">
               <label for="create-payout-addr">Optional payout address (CKB testnet <code>ckt1...</code>)</label>
               <input name="payoutAddress" id="create-payout-addr" class="mono" placeholder="Leave blank to withdraw later, or paste ckt1... to auto-forward" />
               <p class="muted" style="margin:4px 0 0;font-size:11.5px;">
                 Settled funds are <strong>forwarded at settlement if you set an address, otherwise held until withdrawn</strong>.
               </p>
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-full">Create Pay-Safely link</button>
+            </div><div class="field" style="margin-bottom:6px;">
+                <label for="create-deposit-rate">Max deposit cap</label>
+                <select name="depositRatePct" id="create-deposit-rate">
+                  <option value="20" selected>Standard (up to 20%)</option>
+                  <option value="10">Lower (10%)</option>
+                </select>
+              </div>
+          <p class="muted">Carly takes a fee only from successfully paid goods. No fee on rider deposits, cancellations or expired payments. A payout uses a separate testnet wallet.</p>
+          </div></details>
         </form>
         <div id="create-result"></div>
 
@@ -1579,7 +1565,7 @@ async function renderCreateView() {
           <a href="#/seller">My seller slips (${myOrders.length})</a>
           <a href="#/how-it-works">How it works</a>
         </div>
-        <div id="seller-id-box" style="margin-top:12px;padding:10px 12px;background:var(--surface);border-radius:var(--radius-control);font-size:12px;">
+        <details class="settings-drawer"><summary>Seller account</summary><div id="seller-id-box" style="margin-top:12px;padding:10px 12px;background:var(--surface);border-radius:var(--radius-control);font-size:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span>Seller ID: <code id="seller-id-label">loading...</code></span>
             <span style="display:flex;gap:8px;">
@@ -1589,8 +1575,8 @@ async function renderCreateView() {
             </span>
           </div>
           <input type="file" id="import-seller-key-input" accept=".json,.enc.json,application/json" style="display:none;" />
-          <div id="seller-key-msg" class="muted" style="margin-top:4px;">Put your public record link in your Instagram/WhatsApp bio so buyers can verify your Seller ID.</div>
-        </div>
+          <div id="seller-key-msg" class="muted" style="margin-top:4px;">Put your public record link in your Instagram bio so buyers can check you.</div>
+        </div></details>
       </div>
     `);
 
@@ -1677,7 +1663,7 @@ async function renderCreateView() {
         const fee = +((goods * 0.005)).toFixed(6);
         const net = +(amt - fee).toFixed(6);
         if (calcNote) {
-          calcNote.innerHTML = `Dispatch deposit: <strong>${dep} ${unit}</strong> (min of your dispatch cost &amp; ${maxCapPct}% cap — refundable until dispatch).<br/>Carly fee: <strong>0.5% on settled goods (${fee} ${unit})</strong> · 0% on deposit &amp; cancelled/expired orders · Est. net on delivery: <strong>${net} ${unit}</strong>.`;
+          calcNote.innerHTML = `Buyer pays <strong>${amt} ${unit}</strong>. Rider deposit <strong>${dep} ${unit}</strong> (refundable until dispatch). You receive <strong>${net} ${unit}</strong> after Carly’s 0.5% fee, before any withdrawal costs.`;
         }
         return { dep, cost, maxCapPct };
       } catch {
@@ -2106,12 +2092,11 @@ async function renderBuyerView(orderId) {
       const bgRunning = coldStartState.step === 1 || coldStartState.step === 2;
       appEl.innerHTML = wrapPhoneShell(`
         <div class="phone-pad" style="padding-top:12px;">
-          ${consentBar}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span class="muted" style="font-size:13px;">${escapeHtml(order.sellerHandle)} · ${escapeHtml(order.itemName)}</span>
             <span class="test-mode-stamp">TEST MODE</span>
           </div>
-          <div style="font-size:11.5px;margin-bottom:12px;" class="muted">
+          <details style="font-size:11px;margin:4px 0;"><summary>Unverified seller</summary>          <div style="font-size:11.5px;margin-bottom:12px;" class="muted">
             ${
               order.sellerId
                 ? `Seller ID: <a href="#/s/${order.sellerId}" class="mono" style="text-decoration:underline;">${order.sellerId}</a> — Check this matches the Carly link in the seller's Instagram bio.`
@@ -2119,6 +2104,7 @@ async function renderBuyerView(orderId) {
             }
           </div>
 
+</details>
           ${renderOrderStepTracker(order, "buyer")}
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
@@ -2131,38 +2117,53 @@ async function renderBuyerView(orderId) {
               : ""
           }
           <p class="muted" style="margin:6px 0 12px;font-size:14px;">
-            Your money stays locked until your parcel arrives. Only your delivery code can release it to the seller.
+            Your money stays locked. Check your parcel before sharing your delivery code.
           </p>
-
-          <div class="prelock-warn" role="note">
-            <span>⚠</span>
-            <span><strong>Give the delivery code only after you've checked the parcel.</strong> Nobody can release your money without it.</span>
-          </div>
 
           <div style="background:var(--surface);border-radius:var(--radius-card);padding:6px 16px;margin-bottom:12px;">
             <div class="kv">
-              <span>Goods payment (locked until handover)</span>
+              <span>Item payment (locked)</span>
               <strong class="tabular">${formatAssetAmount(order, "goods")}</strong>
             </div>
             ${
               depLabel
                 ? `<div class="kv">
-                     <span>Dispatch deposit (refundable until dispatch)</span>
+                     <span>Rider deposit</span>
                      <strong class="tabular">${depLabel}</strong>
                    </div>`
                 : ""
             }
-            <div class="kv">
+          </div>
+          <p id="buyer-deposit-rule" style="font-size:12px;margin:6px 0 12px;">If rejected after dispatch, the seller keeps ${formatAssetAmount(order, "deposit")} for the rider. The other ${formatAssetAmount(order, "goods")} returns to you.</p>
+          ${
+            ownWalletReady
+              ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ${amtLabel} (Own wallet)</button>`
+              : `<button class="btn btn-primary btn-full" id="btn-pay-demo" type="button">Lock ${amtLabel}</button>`
+          }
+          <div id="pay-status"></div>
+          <details class="settings-drawer"><summary>Details · <strong id="active-wallet-badge">${ownWalletReady ? "Own browser wallet (non-custodial)" : "Demo wallet (hosted testnet fallback)"}</strong></summary><div class="settings-body">            <div class="kv">
               <span>Paying with</span>
-              <strong id="active-wallet-badge">${ownWalletReady ? "Own browser wallet (non-custodial)" : "Demo wallet (hosted testnet fallback)"}</strong>
+              <span>Wallet shown above</span>
             </div>
             <div class="kv">
               <span>Auto-refund cap</span>
               <span class="tabular">${maxRefundHours} hours</span>
             </div>
+          <div class="prelock-warn" role="note">
+            <span>⚠</span>
+            <span><strong>Give the delivery code only after you've checked the parcel.</strong> Nobody can release your money without it.</span>
           </div>
 
           ${
+            order.depositCkb > 0
+              ? `<div class="banner banner-info"  style="margin:0 0 12px;font-size:12.5px;">
+                   <strong>Exact forfeit if rejected after dispatch: ${depLabel}${order.depositRatePct ? ` (${order.depositRatePct}%)` : ""}</strong> — 100% refundable until seller dispatches; kept by the seller to cover dispatch/commitment if the parcel is rejected after dispatch. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
+                 </div>`
+              : ""
+          }
+
+</div></details>
+          <div style="font-size:12px;margin-top:8px;">          ${
             bgRunning
               ? `<div class="wallet-progress-wrap" style="margin-bottom:12px;" role="status" aria-live="polite">
                    <div class="wallet-progress-meta">
@@ -2186,8 +2187,8 @@ async function renderBuyerView(orderId) {
           ${
             demoAvailable
               ? `<div class="tabs" role="tablist" aria-label="Choose wallet" style="margin-bottom:14px;">
-                   <button class="tab ${walletMode === "hosted-demo" ? "active" : ""}" id="tab-demo" type="button">Demo wallet</button>
-                   <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" type="button">${
+                   <button class="tab ${walletMode === "hosted-demo" ? "active" : ""}" id="tab-demo" role="tab" aria-selected="${walletMode === "hosted-demo"}" type="button">Demo wallet</button>
+                   <button class="tab ${walletMode === "browser" ? "active" : ""}" id="tab-browser" role="tab" aria-selected="${walletMode === "browser"}" type="button">${
                      wasmReadyChannel
                        ? "Own wallet · Ready"
                        : bgRunning
@@ -2198,20 +2199,8 @@ async function renderBuyerView(orderId) {
               : ""
           }
 
-          ${
-            order.depositCkb > 0
-              ? `<div class="banner banner-info" id="buyer-deposit-rule" style="margin:0 0 12px;font-size:12.5px;">
-                   <strong>Exact forfeit if rejected after dispatch: ${depLabel}${order.depositRatePct ? ` (${order.depositRatePct}%)` : ""}</strong> — 100% refundable until seller dispatches; kept by the seller to cover dispatch/commitment if the parcel is rejected after dispatch. Remaining goods (${formatAssetAmount(order, "goods")}) release only when you share your code.
-                 </div>`
-              : ""
-          }
+</details>
 
-          ${
-            ownWalletReady
-              ? `<button class="btn btn-primary btn-full" id="btn-pay-wasm" type="button">Lock ${amtLabel} (Own wallet)</button>`
-              : `<button class="btn btn-primary btn-full" id="btn-pay-demo" type="button">Lock ${amtLabel}</button>`
-          }
-          <div id="pay-status"></div>
 
           <div class="inline-actions" style="margin-top:8px;">
             ${
@@ -2222,7 +2211,8 @@ async function renderBuyerView(orderId) {
           </div>
 
           <p class="muted" style="margin:14px 0 0;font-size:12px;text-align:center;">
-            ${walletFootLine} <a href="#/how-it-works" style="text-decoration:underline;">How it works</a>
+            <details><summary>Wallet information</summary>${walletFootLine} <a href="#/how-it-works" style="text-decoration:underline;">How it works</a></details>
+            ${consentBar}
           </p>
         </div>
       `);
@@ -2610,16 +2600,15 @@ async function renderSellerListView() {
   appEl.innerHTML = wrapPhoneShell(`
     <div class="phone-pad" style="padding-top:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-        <a href="#/create" class="quiet-link">← New link</a>
+        <a href="#/create" class="btn btn-primary">Create a link</a>
         <span class="test-mode-stamp">TEST MODE</span>
       </div>
       <h1 style="margin:0 0 6px;font-size:28px;font-weight:600;letter-spacing:-0.03em;">My seller slips</h1>
-      <p class="muted" style="margin:0 0 16px;font-size:13.5px;">Loaded from seller links saved in this browser.</p>
+      <p class="muted" style="margin:0 0 16px;font-size:13.5px;"><details><summary>About this list</summary>Loaded from seller links saved in this browser.</details></p>
       <div id="seller-list-body" style="background:var(--surface);border-radius:var(--radius-card);padding:6px 16px;">
         <p class="muted" style="padding:12px 0;margin:0;font-size:14px;">${stored.length ? "Loading live order statuses..." : "No seller slips stored in this browser yet."}</p>
       </div>
       <div class="inline-actions" style="margin-top:12px;">
-        <a href="#/create">Create a Pay-Safely link →</a>
         <a href="#/how-it-works">How it works</a>
       </div>
     </div>
@@ -2733,8 +2722,8 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         <div class="waybill-body">
           <div class="waybill-top">
             <div class="waybill-meta">
-              <strong>CARLY DISPATCH SLIP · SELLER COPY</strong>
-              SLIP #${order.id.slice(-8).toUpperCase()} · ${windowHours}H WINDOW
+              <strong>Seller order</strong>
+              <details><summary>Order details</summary>SLIP #${order.id.slice(-8).toUpperCase()} · ${windowHours}H WINDOW</details>
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
               <span class="test-mode-stamp">TEST MODE</span>
@@ -2746,8 +2735,8 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             <div>
               <p class="waybill-item">${escapeHtml(order.itemName)}</p>
               <p class="waybill-seller">
-                Seller: <strong>${escapeHtml(order.sellerHandle)}</strong> ·
-                ${sellerAuthorized ? "Verified seller link" : "Settle-by-code"}
+                <details><summary>Seller link</summary>Seller: <strong>${escapeHtml(order.sellerHandle)}</strong> ·
+                ${sellerAuthorized ? "Verified seller link" : "Settle-by-code"}</details>
               </p>
             </div>
             <img src="/art/carly-locked.png" alt="" class="spot-art-sm" width="52" height="52" />
@@ -2796,13 +2785,13 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
               <input id="code-input" class="mono" value="${scannedCode ? scannedCode.replace(/"/g, "&quot;") : ""}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" aria-label="Buyer's delivery code" />
             </div>
             <div id="local-code-check"></div>
-            <button class="btn btn-primary btn-full" id="btn-settle" type="button">Confirm payment &amp; authorize handover</button>
-            <div class="inline-actions">
+            <button class="btn btn-primary btn-full" id="btn-settle" type="button">Confirm payment</button>
+            <details class="settings-drawer"><summary>More actions</summary><div class="inline-actions">
               ${sellerAuthorized ? `<button id="btn-rider-link" type="button">Create rider link (handover only)</button>` : ""}
               <button id="btn-wrong" type="button">Judge proof: send wrong code to Fiber</button>
               <button id="btn-cancel" class="danger-link" type="button">Void slip &amp; refund</button>
             </div>
-            <div id="rider-link-box"></div>
+            </details><div id="rider-link-box"></div>
             <div id="seller-feedback"></div>
           `
               : isReleased
@@ -2864,7 +2853,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
             ${
               isVoid
                 ? `<div class="banner banner-danger" style="margin:0 0 12px;"><strong>Return parcel to seller.</strong> Slip ${statusBadge.toLowerCase()} — locked goods funds (${formatAssetAmount(order, "goods")}) were returned to the buyer.</div>`
-                : `<p class="muted" style="margin:0 0 12px;font-size:0.88rem;">Share the buyer slip link so the buyer can lock funds before you dispatch.</p>`
+                : `<p class="muted" style="margin:0 0 12px;font-size:0.88rem;">Send the buyer link before dispatch.</p>`
             }
             <div class="btn-row">
               <a class="btn btn-primary" href="#/pay/${order.id}">Open buyer slip</a>
@@ -3040,7 +3029,7 @@ async function renderSellerView(orderId, urlToken = "", scannedCode = "") {
         }
         if (live.payable) {
           if (localCheckEl) {
-            localCheckEl.innerHTML = `<div class="banner banner-warn" id="code-valid-awaiting-settle-banner" style="margin:0 0 10px;"><strong>Code valid &amp; payment locked on Fiber.</strong> Tap <em>Confirm payment &amp; authorize handover</em> below — <strong>do NOT hand over the parcel until settlement is confirmed.</strong></div>`;
+            localCheckEl.innerHTML = `<div class="banner banner-warn" id="code-valid-awaiting-settle-banner" style="margin:0 0 10px;"><strong>Code valid &amp; payment locked on Fiber.</strong> Tap <em>Confirm payment</em> below — <strong>do NOT hand over the parcel until settlement is confirmed.</strong></div>`;
           }
           if (btnSettle) btnSettle.disabled = false;
           return { matched: true, empty: false, payable: true };
@@ -3855,22 +3844,23 @@ async function renderHowItWorksView(initialTab = null) {
     if (judgeTab === "overview") {
       tabBody = `
         <div class="card">
-          <h2>5-Minute Live Judge Walkthrough</h2>
+          <h2>Try a delivery</h2>
+          <p>TEST MODE · No real money.</p>
           <ol class="judge-steps">
-            <li><span class="step-num">01</span><span>Click <strong>Launch live test order</strong> below (or open <a href="#/create">Create a link</a>) to generate a real testnet dispatch slip.</span></li>
-            <li><span class="step-num">02</span><span>Lock funds with <strong>Demo wallet (instant)</strong> or switch directly on the slip to <strong>Own browser wallet</strong> (Passkey + Fiber WASM).</span></li>
-            <li><span class="step-num">03</span><span>Open the <strong>seller handover view</strong> and click <strong>Judge proof: try wrong code</strong> — live <code>fnn</code> rejects with <code>-32000: Hash mismatch</code>.</span></li>
-            <li><span class="step-num">04</span><span>Enter the buyer's real <code>CARLY-XXXX-...</code> stub to settle, then switch to the <strong>2. Public Verify &amp; Chain</strong> tab to verify the hash chain &amp; CKB anchor.</span></li>
+            <li><span class="step-num">01</span><span>Create a test order or <a href="#/create" style="text-decoration:underline;">your own link</a>.</span></li>
+            <li><span class="step-num">02</span><span>Lock payment with the demo wallet. Your own wallet is optional.</span></li>
+            <li><span class="step-num">03</span><span>Check the parcel before sharing the delivery code. A wrong code cannot release payment.</span></li>
+            <li><span class="step-num">04</span><span>The rider enters the code and waits for SAFE TO HAND OVER. The seller gets the goods payment after confirmation.</span></li>
           </ol>
           <div class="btn-row">
-            <button class="btn btn-primary" id="btn-judge-test-order" type="button">Launch live test order →</button>
-            <a class="btn" href="#/create">Create custom seller link</a>
+            <details><summary>Test-order tool</summary><button class="btn" id="btn-judge-test-order" type="button">Launch live test order →</button></details>
+            <a class="btn btn-primary" href="#/create">Create a link</a>
             <a class="btn" href="#/">Back to Homepage</a>
           </div>
           <div id="judge-launch-status"></div>
         </div>
 
-        <div class="grid-2">
+        <details class="settings-drawer"><summary>Technical details and custody</summary><div class="grid-2">
           <div class="card">
             <h2>Cryptographic Rule (Fiber v${healthCache?.fiberVersion || "0.10.1"})</h2>
             <div class="kv"><span>Buyer secret</span><code>S₂ = sha256("carly-v1:" + 80-bit stub)</code></div>
@@ -3891,7 +3881,7 @@ async function renderHowItWorksView(initialTab = null) {
             <div class="kv"><span>Fiat / Naira conversion</span><span class="pill pill-neutral">NONE (TESTNET CKB &amp; TEST TUSD ONLY)</span></div>
           </div>
         </div>
-      `;
+</details>      `;
     } else if (judgeTab === "verify") {
       tabBody = `
         <div class="card">
@@ -4042,15 +4032,23 @@ async function renderHowItWorksView(initialTab = null) {
     appEl.innerHTML = `<div class="shell-wide">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
         <div>
-          <p class="hp-eyebrow" style="margin-bottom:6px;">Judges &amp; Protocol Dashboard</p>
+          <p class="hp-eyebrow" style="margin-bottom:6px;">TEST MODE</p>
           <h1 style="margin:0;font-size:clamp(1.6rem,3.5vw,2.2rem);font-weight:600;letter-spacing:-0.03em;line-height:1.1;">
-            How Carly works <span style="font-weight:400;font-style:italic;color:var(--ink-muted);">verified on live CKB Fiber.</span>
+            How Carly works
           </h1>
         </div>
-        <span class="pill pill-ok">fnn v${healthCache?.fiberVersion || "0.10.1"} · Testnet Live</span>
+        <details><summary>Network</summary><span class="pill pill-ok">fnn v${healthCache?.fiberVersion || "0.10.1"} · Testnet Live</span></details>
       </div>
 
-      <div class="stat-strip">
+      <div class="tabs" role="tablist" aria-label="Judge dashboard sections" style="margin-bottom:20px;">
+        <button class="tab ${judgeTab === "overview" ? "active" : ""}" data-jtab="overview" role="tab" aria-selected="${judgeTab === "overview"}" type="button">1. Start Here &amp; Flow</button>
+        <button class="tab ${judgeTab === "verify" ? "active" : ""}" data-jtab="verify" role="tab" aria-selected="${judgeTab === "verify"}" type="button">2. Public Verify &amp; Chain</button>
+        <button class="tab ${judgeTab === "benchmarks" ? "active" : ""}" data-jtab="benchmarks" role="tab" aria-selected="${judgeTab === "benchmarks"}" type="button">3. Benchmarks &amp; Limits</button>
+        <button class="tab ${judgeTab === "wallet" ? "active" : ""}" data-jtab="wallet" role="tab" aria-selected="${judgeTab === "wallet"}" type="button">4. Own Browser Wallet</button>
+      </div>
+
+      ${tabBody}
+      <details class="settings-drawer"><summary>Technical measurements</summary>      <div class="stat-strip">
         <div class="metric-box">
           <div class="metric-val">100/100</div>
           <div class="metric-label">1-hop settles (${r300?.settle?.settleMs?.p50 ?? 27} ms p50) · ${stats?.productOrders?.totalOrders ?? 0} live product orders</div>
@@ -4065,14 +4063,7 @@ async function renderHowItWorksView(initialTab = null) {
         </div>
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Judge dashboard sections" style="margin-bottom:20px;">
-        <button class="tab ${judgeTab === "overview" ? "active" : ""}" data-jtab="overview" type="button">1. Start Here &amp; Flow</button>
-        <button class="tab ${judgeTab === "verify" ? "active" : ""}" data-jtab="verify" type="button">2. Public Verify &amp; Chain</button>
-        <button class="tab ${judgeTab === "benchmarks" ? "active" : ""}" data-jtab="benchmarks" type="button">3. Benchmarks &amp; Limits</button>
-        <button class="tab ${judgeTab === "wallet" ? "active" : ""}" data-jtab="wallet" type="button">4. Own Browser Wallet</button>
-      </div>
-
-      ${tabBody}
+</details>
     </div>`;
 
     appEl.querySelectorAll("[data-jtab]").forEach((btn) => {
@@ -4350,7 +4341,7 @@ async function renderRiderView(orderId, riderToken) {
     appEl.innerHTML = wrapPhoneShell(`
       <div class="phone-pad" style="padding-top:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span class="muted" style="font-size:12.5px;">RIDER HANDOVER VIEW</span>
+          <span class="muted" style="font-size:12.5px;">Rider handover · TEST MODE</span>
           <span class="pill ${riderAuthorized ? "pill-ok" : "pill-warn"}">${riderAuthorized ? "RIDER LINK ACTIVE" : "READ-ONLY"}</span>
         </div>
 
@@ -4372,14 +4363,14 @@ async function renderRiderView(orderId, riderToken) {
             <input id="rider-code-input" class="mono" value="${lastCode.replace(/"/g, "&quot;")}" placeholder="CARLY-XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
           </div>
           <button class="btn btn-primary btn-full" id="btn-rider-confirm" type="button" ${busy ? "disabled" : ""} style="padding:14px;font-size:15px;">
-            ${busy ? "Confirming payment..." : "Confirm payment & authorize handover"}
+            ${busy ? "Confirming payment..." : "Confirm payment"}
           </button>
           <div id="rider-status-box" style="margin-top:10px;">${statusBanner}</div>
         `
             : `<button class="btn btn-full" id="btn-rider-refresh" type="button">Refresh status</button>`
         }
         <p class="muted" style="margin:12px 0 0;font-size:12px;text-align:center;">
-          Rider link can only confirm delivery. It cannot cancel, refund, or withdraw funds.
+          <details><summary>Rider permissions</summary>Rider link can only confirm delivery. It cannot cancel, refund, or withdraw funds.</details>
         </p>
       </div>
     `);
