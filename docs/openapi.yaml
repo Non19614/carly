@@ -1,0 +1,157 @@
+openapi: 3.0.3
+info:
+  title: Carly Delivery-Gated Escrow API
+  version: 1.0.0
+  description: >
+    Delivery-gated escrow on CKB Fiber hold invoices (Testnet).
+    Global order enumeration is disabled; all mutations require scoped capability tokens
+    (X-Carly-Seller-Token, X-Carly-Buyer-Token, or X-Carly-Rider-Token).
+servers:
+  - url: https://app-production-cad57e53.up.railway.app
+    description: Live CKB Testnet deployment (Railway)
+  - url: http://127.0.0.1:4000
+    description: Local development server
+paths:
+  /api/health:
+    get:
+      summary: Hub health, Fiber version, liquidity, and uptime watchdog
+      responses:
+        "200":
+          description: Health snapshot
+  /api/fx-rate:
+    get:
+      summary: Cached (10 min) illustrative USD/NGN reference rate with explicit fallback
+      responses:
+        "200":
+          description: Illustrative rate or rate unavailable fallback
+  /api/orders:
+    post:
+      summary: Create a delivery-gated Pay-Safely order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sellerHandle, itemName, amountCkb]
+              properties:
+                sellerHandle: { type: string }
+                itemName: { type: string }
+                asset: { type: string, enum: [CKB, TUSD] }
+                amountCkb: { type: number }
+                dispatchCost: { type: number, description: "Required when deposit > 0; deposit <= min(dispatchCost, 20%)" }
+                depositCkb: { type: number }
+                depositRatePct: { type: integer, enum: [10, 20] }
+                depositPaymentHash: { type: string, description: "0x-prefixed 32-byte sha256(S1)" }
+                payoutAddress: { type: string, nullable: true, description: "Immutable ckt1... testnet address" }
+                deliveryWindowMs: { type: integer }
+                sellerPubkeySpkiB64: { type: string }
+                sellerSignatureB64: { type: string }
+                sellerSignedAt: { type: string }
+      responses:
+        "201": { description: Order created with sellerToken }
+        "400": { description: Policy violation (e.g., DEPOSIT_EXCEEDS_DISPATCH_POLICY, DISPATCH_COST_REQUIRED) }
+        "401": { description: INVALID_SELLER_SIGNATURE }
+  /api/orders/{orderId}:
+    get:
+      summary: Get sanitized order state (synced with Fiber)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Order, payout, and capability flags }
+  /api/orders/{orderId}/invoice:
+    post:
+      summary: Issue Fiber hold invoices using buyer's H2 = sha256(S2) (never accepts S2)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Hold invoices issued with buyerToken }
+        "400": { description: SECURITY_VIOLATION if preimage/secret supplied }
+  /api/orders/{orderId}/dispatch:
+    post:
+      summary: Seller marks dispatched by revealing S1 (requires X-Carly-Seller-Token; 403 for rider token)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Dispatch deposit settled }
+        "403": { description: Forbidden for non-seller or rider token }
+  /api/orders/{orderId}/rider-link:
+    post:
+      summary: Seller issues scoped rider capability token (handover & settle only)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Returns riderToken }
+  /api/orders/{orderId}/verify-handover:
+    post:
+      summary: Check live Fiber payment eligibility before handover (cached 3s; logs HANDOVER_ATTEMPT only with seller/rider token, capped at 10/order)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Eligibility result (payable, handoverAuthorized, fiberStatus) }
+  /api/orders/{orderId}/settle:
+    post:
+      summary: Settle goods hold with buyer's delivery code (accepts seller or rider token; triggers L1 auto-forward if configured)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Settled order and auto-forward payout result }
+        "422": { description: Fiber RPC rejection (-32000 Hash mismatch, expired, or cancelled) }
+  /api/orders/{orderId}/cancel:
+    post:
+      summary: Seller voids unsettled hold (requires X-Carly-Seller-Token; 403 for rider token)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Cancelled order }
+  /api/orders/{orderId}/withdraw:
+    post:
+      summary: Seller withdraws settled balance to external ckt1... address (requires X-Carly-Seller-Token; 403 for rider token)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: L1 CKB or test TUSD payout record }
+  /api/sellers/{sellerId}/orders:
+    get:
+      summary: Public seller order book and protocol-provable aggregates for cryptographic sellerId
+      parameters:
+        - name: sellerId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Seller aggregate and sanitized orders }
+  /api/verify-log:
+    get:
+      summary: Full SHA-256 hash-chained public event log and latest CKB Testnet L1 anchor
+      responses:
+        "200": { description: Hash-chained events }
+  /api/reconciliation:
+    get:
+      summary: Financial reconciliation report separating CKB and test TUSD liabilities, fees, and float balances
+      responses:
+        "200": { description: Reconciliation report }

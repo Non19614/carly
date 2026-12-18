@@ -69,3 +69,20 @@ Seller Independent Node / LSP Tenant (holds RootSigner key)
 Per **Rule 7 (Deadline awareness)** and **Phase 3.3**:
 - **Submission deadline:** December 18, 2026, 23:59 UTC (~38 hours remaining).
 - **Recommendation (Option B):** **Do NOT migrate the live `v0.10.1` hub or build a fragile RC2 LSP integration before submission.** Preserve the verified `fnn v0.10.1` architecture and working external CKB + `test TUSD` L1 seller withdrawal flow, and present this verified `v0.11.0-rc2` technical analysis + atomic trampoline-fee path as Carly's concrete post-hackathon architecture.
+
+---
+
+## Verified `fnn v0.11.0-rc2` Isolated Spike Addendum (`2026-12-18`)
+
+Executed via `node scripts/spike-v011.mjs` against an isolated `fnn Fiber v0.11.0-rc2 (b6f722f 2026-12-02)` node in `/tmp` (production `v0.10.1` Railway Hub untouched). Raw RPC evidence committed in [`fixtures/spike_v011.json`](../fixtures/spike_v011.json).
+
+- **Verified directly on `fnn v0.11.0-rc2`:**
+  - `node_info` boots cleanly on CKB Testnet (`v0.11.0-rc2`).
+  - Hold invoice creation (`new_invoice` with `payment_hash` only, no `payment_preimage`) succeeds.
+  - `settle_invoice` with wrong preimage is rejected inside `fnn`.
+  - `cancel_invoice` transitions hold invoice to `Cancelled`.
+  - `send_payment` recognizes `trampoline_hops` RPC field.
+  - `open_channel` recognizes `tlc_fee_proportional_millionths: "0x1388"` (`5000` ppm = `0.5%` forwarding fee).
+- **Not yet verified / blocking production migration today:**
+  - Full 3-node funded L1 channel trampoline settle (`Buyer -> Carly(5000ppm) -> Seller`) was not funded/run in this spike.
+  - `@nervosnetwork/fiber-js` browser WASM on npm is still `0.10.1`; migrating the Railway Hub to `v0.11.0-rc2` before a matching browser WASM release risks breaking browser-to-Hub channel compatibility. Production remains on `v0.10.1`.
