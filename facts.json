@@ -1,0 +1,75 @@
+{
+  "generatedAt": "2026-12-18T09:30:00.000Z",
+  "facts": {
+    "railway_hub_total_ok": {
+      "value": 300,
+      "fixture": "fixtures/railway_public_hub_300.json",
+      "pointer": "/summary/totalOk"
+    },
+    "railway_hub_settle_ok": {
+      "value": 150,
+      "fixture": "fixtures/railway_public_hub_300.json",
+      "pointer": "/summary/settle/ok"
+    },
+    "railway_hub_cancel_ok": {
+      "value": 150,
+      "fixture": "fixtures/railway_public_hub_300.json",
+      "pointer": "/summary/cancel/ok"
+    },
+    "capped_expire_refunded": {
+      "value": 30,
+      "fixture": "fixtures/pillar3/one_hop_capped_expire_30.json",
+      "pointer": "/refundedCount"
+    },
+    "phase2_e2e_all_passed": {
+      "value": true,
+      "fixture": "fixtures/phase2_independent_e2e.json",
+      "pointer": "/allPassed"
+    },
+    "failure_matrix_total": {
+      "value": 9,
+      "fixture": "fixtures/failure_matrix.json",
+      "pointer": "/summary/total"
+    },
+    "failure_matrix_passed": {
+      "value": 9,
+      "fixture": "fixtures/failure_matrix.json",
+      "pointer": "/summary/passed"
+    },
+    "failure_matrix_real_fnn_cases": {
+      "value": 5,
+      "fixture": "fixtures/failure_matrix.json",
+      "pointer": "/summary/realLocalFnnCases"
+    },
+    "a11y_serious_or_critical": {
+      "value": 0,
+      "fixture": "fixtures/a11y_report.json",
+      "pointer": "/seriousOrCriticalTotal"
+    },
+    "phase1_red_exit_code": {
+      "value": 1,
+      "fixture": "fixtures/phase1_red_green.json",
+      "pointer": "/redAgainstBaseline/exitCode"
+    },
+    "phase1_green_exit_code": {
+      "value": 0,
+      "fixture": "fixtures/phase1_red_green.json",
+      "pointer": "/greenAfterPhase1/exitCode"
+    },
+    "v011_spike_hold_invoice": {
+      "value": true,
+      "fixture": "fixtures/spike_v011.json",
+      "pointer": "/verifiedOnV011Rc2/holdInvoiceCreationPaymentHashOnly"
+    },
+    "v011_spike_trampoline_field": {
+      "value": true,
+      "fixture": "fixtures/spike_v011.json",
+      "pointer": "/verifiedOnV011Rc2/trampolineHopsFieldRecognizedByRpc"
+    },
+    "v011_spike_5000ppm_field": {
+      "value": true,
+      "fixture": "fixtures/spike_v011.json",
+      "pointer": "/verifiedOnV011Rc2/tlcFeeProportional5000PpmRecognizedByRpc"
+    }
+  }
+}

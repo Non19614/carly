@@ -4,7 +4,8 @@
   "main": "server/index.mjs",
   "scripts": {
     "build": "vite build --config web/vite.config.mjs",
-    "lint": "eslint server packages web/main.js && node --check scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs scripts/phase2-lifecycle.test.mjs scripts/e2e-failure-matrix.mjs scripts/phase5-webhooks.test.mjs",
+    "check-claims": "node scripts/check-claims.mjs",
+    "lint": "eslint server packages web/main.js && node --check scripts/ci-invariants.mjs scripts/phase1-financial-safety.test.mjs scripts/phase1-adversarial.test.mjs scripts/phase2-lifecycle.test.mjs scripts/e2e-failure-matrix.mjs scripts/phase5-webhooks.test.mjs scripts/check-claims.mjs",
     "start": "node server/index.mjs",
     "test:invariants": "node --test scripts/ci-invariants.mjs",
     "test:safety": "node --test scripts/phase1-financial-safety.test.mjs",
